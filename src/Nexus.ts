@@ -26,7 +26,8 @@ import type { MaterialLibraryApi } from './materials/types.js';
 import { PerformanceManager } from './performance/PerformanceManager.js';
 import type { PerformanceApi } from './performance/types.js';
 import { Pipeline } from './pipeline/Pipeline.js';
-import type { PipelineApi } from './pipeline/types.js';
+import type { PipelineApi, PipelineState, ResolvedPipelineOptions } from './pipeline/types.js';
+import type { SceneRuntimeContext } from './scene/context.js';
 import { SceneManager } from './scene/SceneManager.js';
 import type { SceneManagerApi } from './scene/types.js';
 import { TextureManager } from './textures/TextureManager.js';
@@ -36,6 +37,83 @@ import type { WorldManagerApi } from './world/types.js';
 
 function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function pipelineOptionsFromState(state: PipelineState): ResolvedPipelineOptions {
+  return {
+    quality: state.quality,
+    bloom: {
+      enabled: state.bloom.enabled,
+      strength: state.bloom.strength,
+      radius: state.bloom.radius,
+      threshold: state.bloom.threshold,
+      fallback: state.bloom.fallback,
+    },
+    vignette: {
+      enabled: state.vignette.enabled,
+      strength: state.vignette.strength,
+      softness: state.vignette.softness,
+    },
+    ao: {
+      enabled: state.ao.enabled,
+      radius: state.ao.radius,
+      thickness: state.ao.thickness,
+      intensity: state.ao.intensity,
+      samples: state.ao.samples,
+      resolutionScale: state.ao.resolutionScale,
+      fallback: state.ao.fallback,
+    },
+    ssr: {
+      enabled: state.ssr.enabled,
+      intensity: state.ssr.intensity,
+      maxDistance: state.ssr.maxDistance,
+      thickness: state.ssr.thickness,
+      quality: state.ssr.quality,
+      resolutionScale: state.ssr.resolutionScale,
+      fallback: state.ssr.fallback,
+    },
+    gi: {
+      enabled: state.gi.enabled,
+      intensity: state.gi.intensity,
+      radius: state.gi.radius,
+      thickness: state.gi.thickness,
+      slices: state.gi.slices,
+      steps: state.gi.steps,
+      resolutionScale: state.gi.resolutionScale,
+      fallback: state.gi.fallback,
+    },
+    fog: {
+      enabled: state.fog.enabled,
+      density: state.fog.density,
+      color: state.fog.color,
+      scattering: state.fog.scattering,
+      height: state.fog.height,
+      falloff: state.fog.falloff,
+      maxDistance: state.fog.maxDistance,
+      fallback: state.fog.fallback,
+    },
+    dof: {
+      enabled: state.dof.enabled,
+      focusDistance: state.dof.focusDistance,
+      focalLength: state.dof.focalLength,
+      bokehScale: state.dof.bokehScale,
+      fallback: state.dof.fallback,
+    },
+    colorGrading: {
+      enabled: state.colorGrading.enabled,
+      brightness: state.colorGrading.brightness,
+      contrast: state.colorGrading.contrast,
+      saturation: state.colorGrading.saturation,
+      temperature: state.colorGrading.temperature,
+      tint: state.colorGrading.tint,
+      fallback: state.colorGrading.fallback,
+    },
+    antiAliasing: {
+      enabled: state.antiAliasing.enabled,
+      mode: state.antiAliasing.mode,
+      fallback: state.antiAliasing.fallback,
+    },
+  };
 }
 
 /** The public engine handle. Create one with {@link createNexus}. */
@@ -150,10 +228,26 @@ export class Nexus {
       isEngineDisposed: () => this.disposedFlag,
     });
     this.animations = this.animationManager;
+    const sceneContext: SceneRuntimeContext = {
+      textures: {
+        create: (options) => this.textureManager.create(options),
+        load: (url, options) => this.textureManager.load(url, options),
+      },
+      loadAsset: (url) => this.assetManager.load(url),
+      getToneMapping: () => this.toneMappingImpl.snapshot(),
+      configureToneMapping: (options) => {
+        this.toneMappingImpl.configure(options);
+      },
+      getPipeline: () => pipelineOptionsFromState(this.pipelineImpl.snapshot()),
+      configurePipeline: (options) => {
+        this.pipelineImpl.configure(options);
+      },
+    };
     this.sceneManager = new SceneManager(
       () => (this.viewport.height > 0 ? this.viewport.width / this.viewport.height : 1),
       () => this.disposedFlag,
       this.materialLibrary,
+      sceneContext,
     );
     this.scenes = this.sceneManager;
     this.worldManager = new WorldManager({

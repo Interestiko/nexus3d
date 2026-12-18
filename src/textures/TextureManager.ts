@@ -82,6 +82,7 @@ export class TextureManager implements TextureManagerApi {
       width,
       height,
       this.ownerToken,
+      url,
     );
     this.handles.push(handle);
     return handle;

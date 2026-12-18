@@ -93,6 +93,12 @@ export class MaterialLibrary implements MaterialLibraryApi {
     this.probeCamera.lookAt(0, 0, 0);
   }
 
+  /** @internal Validates that resolved material textures belong to this engine. */
+  validateResolvedMaterial(resolved: ResolvedMaterialOptions, path = 'material'): void {
+    this.assertAlive();
+    this.assertResolvedTexturesOwned(resolved, path);
+  }
+
   /** @internal Checks that a texture belongs to the engine that owns this library. */
   assertTextureOwned(texture: TextureHandle, path = 'texture'): void {
     if (this.isTextureOwned !== null && !this.isTextureOwned(texture)) {
@@ -110,7 +116,11 @@ export class MaterialLibrary implements MaterialLibraryApi {
   }
 
   /** @internal Creates or reuses a built-in material from validated options. */
-  createFromResolved(resolved: ResolvedMaterialOptions, path = 'material'): MaterialHandle {
+  createFromResolved(
+    resolved: ResolvedMaterialOptions,
+    path = 'material',
+    created?: MaterialHandle[],
+  ): MaterialHandle {
     this.assertAlive();
     this.assertResolvedTexturesOwned(resolved, path);
     const key = serializeMaterialOptions(resolved);
@@ -131,11 +141,32 @@ export class MaterialLibrary implements MaterialLibraryApi {
       resolved.preset ?? null,
       false,
       nativeMaterial,
+      resolved,
     );
     this.handles.push(handle);
     this.byId.set(id, handle);
     this.byCacheKey.set(key, handle);
+    created?.push(handle);
     return handle;
+  }
+
+  /** @internal Removes and disposes a material created during a failed operation. */
+  discard(handle: MaterialHandle): void {
+    if (handle.disposed) return;
+    const index = this.handles.indexOf(handle);
+    if (index >= 0) this.handles.splice(index, 1);
+    this.byId.delete(handle.id);
+    for (const [key, existing] of [...this.byCacheKey]) {
+      if (existing === handle) this.byCacheKey.delete(key);
+    }
+    for (const key of [...this.compileCache.keys()]) {
+      if (key.endsWith(`:${handle.id}`)) this.compileCache.delete(key);
+    }
+    try {
+      handle.nativeMaterial.dispose();
+    } finally {
+      handle.markDisposed();
+    }
   }
 
   createCustom(material: Material, options: CustomMaterialOptions = {}): NexusMaterial {
@@ -165,7 +196,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
       typeof material.name === 'string' && material.name.length > 0 ? material.name : undefined;
     const name = requestedName ?? materialName ?? id;
     material.name = name;
-    const handle = new MaterialHandle(id, name, 'custom', null, true, material);
+    const handle = new MaterialHandle(id, name, 'custom', null, true, material, null);
     this.handles.push(handle);
     this.byId.set(id, handle);
     this.customByMaterial.set(material, handle);

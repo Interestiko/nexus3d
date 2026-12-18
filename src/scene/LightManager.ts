@@ -41,6 +41,11 @@ export class LightManager implements LightManagerApi {
     return this.items.slice();
   }
 
+  /** @internal Returns all internal light handles of this scene. */
+  listHandles(): readonly LightHandle[] {
+    return this.items.slice();
+  }
+
   clear(): void {
     this.items.length = 0;
   }

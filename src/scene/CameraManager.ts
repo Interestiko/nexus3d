@@ -54,6 +54,11 @@ export class CameraManager implements CameraManagerApi {
     return this.items.slice();
   }
 
+  /** @internal Returns all internal camera handles of this scene. */
+  listHandles(): readonly CameraHandle[] {
+    return this.items.slice();
+  }
+
   updateAspect(aspect: number): void {
     this.aspect = aspect;
     for (const item of this.items) {

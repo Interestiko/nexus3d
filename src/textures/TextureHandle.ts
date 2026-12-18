@@ -37,6 +37,7 @@ export class TextureHandle {
   private readonly transform: TextureTransform;
   private readonly proceduralOptions: ResolvedProceduralTextureOptions | null;
   private readonly proceduralType: ProceduralTextureType | null;
+  private readonly sourceUrl: string | null;
   private proceduralData: Uint8Array | null;
   private readonly loadedBase: Texture | null;
   private readonly ownerToken: object;
@@ -54,6 +55,7 @@ export class TextureHandle {
     proceduralData: Uint8Array | null,
     loadedBase: Texture | null,
     ownerToken: object,
+    sourceUrl: string | null = null,
   ) {
     this.id = id;
     this.name = name;
@@ -66,6 +68,7 @@ export class TextureHandle {
     this.proceduralData = proceduralData;
     this.loadedBase = loadedBase;
     this.ownerToken = ownerToken;
+    this.sourceUrl = sourceUrl;
   }
 
   static procedural(
@@ -96,6 +99,7 @@ export class TextureHandle {
     width: number,
     height: number,
     ownerToken: object,
+    url: string,
   ): TextureHandle {
     base.colorSpace = NoColorSpace;
     return new TextureHandle(
@@ -109,7 +113,31 @@ export class TextureHandle {
       null,
       base,
       ownerToken,
+      url,
     );
+  }
+
+  /** @internal Returns the serialization data for scene documents. Works after disposal. */
+  getDocumentInfo(): {
+    readonly source: 'procedural' | 'loaded';
+    readonly width: number;
+    readonly height: number;
+    readonly procedural: ResolvedProceduralTextureOptions | null;
+    readonly url: string | null;
+    readonly repeat: readonly [number, number];
+    readonly offset: readonly [number, number];
+    readonly wrap: TextureWrap;
+  } {
+    return {
+      source: this.source,
+      width: this.widthValue,
+      height: this.heightValue,
+      procedural: this.proceduralOptions,
+      url: this.sourceUrl,
+      repeat: this.transform.repeat,
+      offset: this.transform.offset,
+      wrap: this.transform.wrap,
+    };
   }
 
   /** @internal Checks whether this handle belongs to a texture manager token. */

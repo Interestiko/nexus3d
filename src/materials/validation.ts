@@ -495,6 +495,67 @@ export function validateMaterialOptions(
   return resolved;
 }
 
+/** @internal Converts resolved material options back into clean public MaterialOptions. */
+export function materialOptionsFromResolved(resolved: ResolvedMaterialOptions): MaterialOptions {
+  const options: MaterialOptions = {
+    type: resolved.type,
+    ...(resolved.preset !== undefined ? { preset: resolved.preset } : {}),
+    ...(resolved.name !== undefined ? { name: resolved.name } : {}),
+    color: resolved.color,
+    metalness: resolved.metalness,
+    roughness: resolved.roughness,
+    emissive: resolved.emissive,
+    emissiveIntensity: resolved.emissiveIntensity,
+    opacity: resolved.opacity,
+    transparent: resolved.transparent,
+    alphaTest: resolved.alphaTest,
+    depthWrite: resolved.depthWrite,
+    side: resolved.side,
+    normalScale: [resolved.normalScale[0], resolved.normalScale[1]],
+    displacementScale: resolved.displacementScale,
+    displacementBias: resolved.displacementBias,
+    aoMapIntensity: resolved.aoMapIntensity,
+  };
+  if (resolved.type !== 'standard') {
+    options.transmission = resolved.transmission;
+    options.thickness = resolved.thickness;
+    options.ior = resolved.ior;
+    options.attenuationColor = resolved.attenuationColor;
+    if (Number.isFinite(resolved.attenuationDistance)) {
+      options.attenuationDistance = resolved.attenuationDistance;
+    }
+    options.clearcoat = resolved.clearcoat;
+    options.clearcoatRoughness = resolved.clearcoatRoughness;
+    options.sheen = resolved.sheen;
+    options.sheenColor = resolved.sheenColor;
+    options.sheenRoughness = resolved.sheenRoughness;
+    options.specularIntensity = resolved.specularIntensity;
+    options.specularColor = resolved.specularColor;
+    options.iridescence = resolved.iridescence;
+    options.anisotropy = resolved.anisotropy;
+    options.dispersion = resolved.dispersion;
+  }
+  if (resolved.type === 'subsurface') {
+    options.subsurface = { ...resolved.subsurface };
+  }
+  for (const key of [
+    'map',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'emissiveMap',
+    'displacementMap',
+    'aoMap',
+    'alphaMap',
+    'transmissionMap',
+    'thicknessMap',
+  ] as const) {
+    const texture = resolved[key];
+    if (texture !== undefined) options[key] = texture;
+  }
+  return options;
+}
+
 /** @internal Stable cache key for a validated material configuration. */
 export function serializeMaterialOptions(options: ResolvedMaterialOptions): string {
   const textureId = (texture: TextureHandle | undefined): string | null => texture?.id ?? null;

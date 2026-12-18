@@ -68,24 +68,24 @@ Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts).
 
 ## `INVALID_OPTION`
 
-- **Cause:** An option, argument, or setter value has the wrong type, an out-of-range number, an unknown enum value, an invalid color or vector, invalid option combinations, a pool item released twice, or a built-in material handle was passed to `disposeCustom()`.
-- **Path:** The failing field or call, such as `options.pixelRatio`, `options.performance.budget.frameMs`, `scene.lods.levels[0].object`, `world.batching.options.lod[0].distance`, `pool.release`, `material.metalness`, `scene.environment.rotation`, `toneMapping.exposure`, `physics.body.type`, `world.weather.type`, or `animations.player.play`.
+- **Cause:** An option, argument, or setter value has the wrong type, an out-of-range number, an unknown enum value, an invalid color or vector, invalid option combinations, a pool item released twice, a built-in material handle was passed to `disposeCustom()`, a scene document or `scene.apply()` change failed validation, a custom material handle is missing for deserialization, or a LOD-protected object is removed through a change.
+- **Path:** The failing field or call, such as `options.pixelRatio`, `options.performance.budget.frameMs`, `scene.lods.levels[0].object`, `world.batching.options.lod[0].distance`, `pool.release`, `material.metalness`, `scene.environment.rotation`, `toneMapping.exposure`, `physics.body.type`, `world.weather.type`, `animations.player.play`, `objects[2].materialId`, `changes.objects.remove[0]`, or `deserialize.rendering`.
 - **Fix:** Read `error.message` (it includes the path and, for numeric ranges, the received value) and `error.hint` (it names the accepted values or range). Pass a valid value. The failed call leaves existing state unchanged.
-- **Example:** [errors.ts](examples/errors.ts), [scene.ts](examples/scene.ts), [physics.ts](examples/physics.ts).
+- **Example:** [errors.ts](examples/errors.ts), [scene.ts](examples/scene.ts), [physics.ts](examples/physics.ts), and [scene-intelligence.ts](examples/scene-intelligence.ts).
 
 ## `DISPOSED`
 
-- **Cause:** Code used the engine or a handle after disposal. Examples: rendering after `nx.dispose()`, calling a material, texture, object, camera, light, particle, LOD group, pool, world, asset, instance, clip, player, body, collider, joint, or physics world after it was disposed, or using a disposed texture or material in a new object.
+- **Cause:** Code used the engine or a handle after disposal. Examples: rendering after `nx.dispose()`, calling a material, texture, object, camera, light, particle, LOD group, pool, world, asset, instance, clip, player, body, collider, joint, or physics world after it was disposed, using a disposed texture or material in a new object, serializing a scene that references a disposed texture or material, or deserializing a document with a disposed external custom material handle.
 - **Path:** Present when a specific handle or argument is involved.
 - **Fix:** Do not keep handles after calling `dispose()`. Create a new engine or handle, or reuse a live one. Check the `hint` for the method that creates a replacement.
-- **Example:** [errors.ts](examples/errors.ts) and [minimal.ts](examples/minimal.ts).
+- **Example:** [errors.ts](examples/errors.ts), [minimal.ts](examples/minimal.ts), and [scene-intelligence.ts](examples/scene-intelligence.ts).
 
 ## `SCENE_DISPOSED`
 
-- **Cause:** Code used a scene or a system attached to it after the scene was disposed. Examples: adding objects, cameras, or LOD groups, creating a world for that scene, instantiating an asset into it, warming up a disposed scene, or updating a world whose scene was disposed.
+- **Cause:** Code used a scene or a system attached to it after the scene was disposed. Examples: adding objects, cameras, or LOD groups, creating a world for that scene, instantiating an asset into it, warming up a disposed scene, updating a world whose scene was disposed, or calling `scene.serialize()` or `scene.apply()` on a disposed scene.
 - **Path:** Usually absent; the message names the disposed scene or world.
 - **Fix:** Create a new scene with `nx.scenes.create()`, attach cameras, lights, objects, and worlds to the new scene, and render that scene.
-- **Example:** [errors.ts](examples/errors.ts) and [scene.ts](examples/scene.ts).
+- **Example:** [errors.ts](examples/errors.ts), [scene.ts](examples/scene.ts), and [scene-intelligence.ts](examples/scene-intelligence.ts).
 
 ## `UNKNOWN_SCENE`
 

@@ -23,6 +23,20 @@ Version 1.0.0. This page collects the supported scope and known limits of Nexus3
 - **Scene object transforms** are set with `setPosition`, `setRotation`, and `setScale`. There is no public per-object hierarchy builder; `instance.object` exposes the Three.js group for advanced access to asset instances only.
 - **Particles** are a small built-in effect type with limited options (count, size, speed, spread, height, opacity, blending); they are not a general particle editor.
 
+## Scene intelligence
+
+- **Schema version:** scene documents support schema version `1` only. Unknown or missing versions report `invalid-document`; there are no migration helpers between schema versions.
+- **Not embedded:** scene documents reference image textures and assets by URL. Deserialization reloads them through the texture and asset managers, so the URLs must stay reachable and unchanged; binaries are not embedded in the document. Procedural textures are regenerated from their stored options.
+- **Custom materials are external:** custom Three.js materials serialize only kind, type, and name. Pass handles with `options.materials` on deserialization; their GPU state and internal uniforms are not stored.
+- **Worlds are not serialized:** world terrain, weather, batching, and other world attachments are omitted from documents. Validation reports a `world-not-serialized` warning, and `scene.inspect().worldAttachmentCount` reports how many attachments exist. Recreate worlds in game code after loading.
+- **Asset instances:** only the asset reference and instance-level pose, shadow flags, visibility, and the active animation clip name are stored. Mutable animation time, mixer state, scene-graph edits made through `instance.object`, and non-public template state are not restored. Asset URLs must be reloaded.
+- **Partial changes are limited:** `scene.apply()` covers background, environment, rendering settings, objects (add, update, material replacement, duplicate, remove), lights (add, update, remove), and cameras (update, setActive). Particle systems, LOD groups, asset instances, asset loading, and resource table edits have no change operations; use the corresponding managers. Removing an object owned by a LOD group is rejected until the LOD group is disposed.
+- **Runtime ids:** document ids are document-local and deterministic (`object-1`, `material-1`, and so on); runtime handle ids change on every deserialize. `scene.apply()` uses runtime ids, not document ids.
+- **Engine-global rendering:** tone mapping and pipeline settings in a document are engine-wide. Deserializing a document with `rendering: true` changes the engine settings for every scene; pass `rendering: false` to leave them unchanged.
+- **Validation scope:** validation checks document structure, field ranges, duplicate ids, references, and external material state. It does not check that asset or texture URLs respond, that geometry is visually correct, or that LOD switching looks right.
+- **Serialization preconditions:** `scene.serialize()` throws `SCENE_DISPOSED` on a disposed scene and `DISPOSED` when a referenced texture or material was disposed after being added. Disposed resources make `scene.validate()` and `scene.inspect()` report `disposed-resource` issues.
+- **Metadata-only asset scan:** `resources.assets` lists assets referenced by live instances; loading the same URL through the shared cache creates one resource entry per URL.
+
 ## Materials, textures, and effects
 
 - **Procedural textures** are checker, gradient, noise, and normal maps, with a maximum size of 1024 pixels per side. Loaded textures come from URLs. Procedural canvas/video texture sources are not exposed.

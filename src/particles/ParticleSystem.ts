@@ -31,7 +31,7 @@ import { createId } from '../core/ids.js';
 import { NexusError } from '../core/errors.js';
 import { readBoolean } from '../core/readers.js';
 import { readNumber } from '../core/validation.js';
-import type { NexusParticles, ResolvedParticleOptions } from './types.js';
+import type { NexusParticles, ParticleOptions, ResolvedParticleOptions } from './types.js';
 
 function createRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -64,6 +64,8 @@ export class ParticleSystem implements NexusParticles {
   private readonly pointsMaterial: PointsNodeMaterial;
   private readonly pointsGeometry: BufferGeometry;
   private readonly opacityUniform: UniformNode<'float'>;
+  private readonly baseOptions: ResolvedParticleOptions;
+  private opacityValue: number;
   private positionValue: [number, number, number];
   private enabledFlag: boolean;
   private fallbackFlag: boolean;
@@ -74,6 +76,8 @@ export class ParticleSystem implements NexusParticles {
     this.id = createId('particles');
     this.name = options.name ?? this.id;
     this.count = options.count;
+    this.baseOptions = options;
+    this.opacityValue = options.opacity;
     this.positionValue = [options.position[0], options.position[1], options.position[2]];
     this.enabledFlag = true;
     this.fallbackFlag = options.fallback;
@@ -231,11 +235,32 @@ export class ParticleSystem implements NexusParticles {
 
   setOpacity(opacity: number): this {
     assertAlive(this.disposedFlag);
-    this.opacityUniform.value = readNumber(opacity, 'particles.opacity', {
+    this.opacityValue = readNumber(opacity, 'particles.opacity', {
       min: 0,
       max: 1,
     });
+    this.opacityUniform.value = this.opacityValue;
     return this;
+  }
+
+  /** @internal Returns the current particle settings for serialization. */
+  describe(): { readonly options: ParticleOptions; readonly enabled: boolean } {
+    return {
+      options: {
+        name: this.name,
+        count: this.count,
+        position: [this.positionValue[0], this.positionValue[1], this.positionValue[2]],
+        color: this.baseOptions.color,
+        size: this.baseOptions.size,
+        speed: this.baseOptions.speed,
+        spread: this.baseOptions.spread,
+        height: this.baseOptions.height,
+        opacity: this.opacityValue,
+        blending: this.baseOptions.blending,
+        fallback: this.fallbackFlag,
+      },
+      enabled: this.enabledFlag,
+    };
   }
 
   dispose(): void {

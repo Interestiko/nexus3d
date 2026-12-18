@@ -99,6 +99,53 @@ The tables below list every public export by module area. All names are exported
 | `ParticleManagerApi` | interface | Scene particle systems. | [scene.ts](examples/scene.ts) |
 | `ParticleOptions` | interface | Options for ParticleManagerApi.add. | [scene.ts](examples/scene.ts) |
 
+### Scene intelligence
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `validateSceneDocument` | function | Validates a scene document and returns errors and warnings without throwing for document content. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneDocument` | interface | Versioned JSON scene document produced by scene.serialize and accepted by nx.scenes.deserialize. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneEnvironmentDocument` | interface | Lighting environment section of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneRenderingDocument` | interface | Rendering settings captured with a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneResourcesDocument` | interface | Resource table of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneTextureDocument` | interface | One texture resource of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneMaterialDocument` | interface | One material resource of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneAssetDocument` | interface | One asset resource referenced by scene instances. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneCameraDocument` | interface | Camera entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLightDocument` | interface | Light entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectDocument` | interface | Geometry object entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneParticleDocument` | interface | Particle system entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLodLevelDocument` | interface | One level of a LOD group document entry. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLodDocument` | interface | LOD group entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneInstanceDocument` | interface | Asset instance entry of a scene document. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneValidateOptions` | interface | Options for validateSceneDocument and nx.scenes.validate. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneDeserializeOptions` | interface | Options for nx.scenes.deserialize. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneValidationIssueSeverity` | type | Severity of one scene validation issue. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneValidationIssueCode` | type | Stable issue codes returned by scene validation and inspection. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneValidationIssue` | interface | One validation or inspection finding. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneValidationReport` | interface | Result of validating a scene document or a live scene. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneDependencyKind` | type | Kind of a scene dependency edge. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneDependency` | interface | One reference edge between scene entries and resources. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneInspectedCamera` | interface | Camera entry of scene.inspect with active state. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneInspectedObject` | interface | Object entry of scene.inspect with resolved material and LOD details. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneInspectionSummary` | interface | Counts of top-level scene entries. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneInspection` | interface | Read-only analysis of one scene returned by scene.inspect. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectUpdate` | interface | Partial update for one scene object. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectMaterialReplacement` | interface | Material replacement for one scene object. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectDuplicate` | interface | Duplicate operation for one scene object. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectChanges` | interface | Object changes for scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLightUpdate` | interface | Partial update for one scene light. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLightChanges` | interface | Light changes for scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneCameraUpdate` | interface | Partial update for one scene camera. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneCameraChanges` | interface | Camera changes for scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneRenderingChanges` | interface | Rendering changes for scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneChanges` | interface | Partial scene changes applied atomically by scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneDuplicatedObject` | interface | One duplicated object entry in a modification report. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneObjectModificationSummary` | interface | Object part of SceneModificationReport. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneLightModificationSummary` | interface | Light part of SceneModificationReport. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneCameraModificationSummary` | interface | Camera part of SceneModificationReport. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+| `SceneModificationReport` | interface | Report returned by scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
+
 ### Textures and materials
 
 | Export | Kind | Summary | Example |
@@ -407,11 +454,11 @@ Example: [minimal.ts](examples/minimal.ts).
 
 ### Scenes
 
-`nx.scenes.create(options?)` creates a `NexusScene`; the first scene becomes active. `setActive(scene)` selects one, `active` returns the active scene or `null`, `list()` returns a copy, and `remove(scene)` removes and disposes it.
+`nx.scenes.create(options?)` creates a `NexusScene`; the first scene becomes active. `setActive(scene)` selects one, `active` returns the active scene or `null`, `list()` returns a copy, and `remove(scene)` removes and disposes it. `nx.scenes.deserialize(document, options?)` rebuilds a scene from a `SceneDocument` or JSON string and returns a promise; `nx.scenes.validate(document, options?)` validates a document or JSON string without creating a scene.
 
 `SceneOptions`: `name?`, `background?: ColorInput | null`, `environment?: EnvironmentOptions`. Default background is `#0b0d12`; `null` clears it.
 
-`NexusScene` members: `id`, `name`, `cameras`, `lights`, `objects`, `particles`, `lods`, `environment` (`EnvironmentState | null`), `disposed`, `resourceCount`, `setBackground(color | null)`, `setEnvironment(options | null)`, and `dispose()`. `resourceCount` counts tracked scene resources: cameras, lights, objects, particle systems, asset instances, and world resources attached to the scene.
+`NexusScene` members: `id`, `name`, `cameras`, `lights`, `objects`, `particles`, `lods`, `environment` (`EnvironmentState | null`), `disposed`, `resourceCount`, `setBackground(color | null)`, `setEnvironment(options | null)`, `serialize()`, `inspect()`, `validate()`, `apply(changes)`, and `dispose()`. `resourceCount` counts tracked scene resources: cameras, lights, objects, particle systems, asset instances, and world resources attached to the scene.
 
 ### Cameras
 
@@ -466,6 +513,40 @@ Example: [minimal.ts](examples/minimal.ts).
 `scene.setEnvironment(options | null)` changes image-based lighting. `EnvironmentOptions`: `preset?` (`studio`, `neutral`, `sunset`, `night`; default `studio`), `texture?` (equirectangular `NexusTexture` from the same engine), `intensity?` (`0` to `20`, default `1`), and `rotation?` (degrees around Y, `-360` to `360`, default `0`). `preset` and `texture` cannot be combined. Omitted fields keep their values; `null` clears the environment. `scene.environment` returns `{ preset, textureId, intensity, rotation }` or `null`.
 
 Example: [scene.ts](examples/scene.ts).
+
+## Scene intelligence
+
+Scene intelligence adds scene serialization, deserialization, inspection, validation, and atomic partial changes. All document ids are document-local ids such as `object-1`, `material-1`, and `texture-1`; runtime handles of a deserialized scene get new ids.
+
+### Documents and serialization
+
+`scene.serialize()` returns a `SceneDocument` with `schemaVersion: 1`, `name`, `background` (`ColorInput | null`), `environment` (`SceneEnvironmentDocument | null`: `preset`, `textureId`, `intensity`, `rotation`), `rendering` (`SceneRenderingDocument`: `toneMapping` and complete `pipeline` options), `resources` (`SceneResourcesDocument`: `textures`, `materials`, `assets`), `cameras` (`SceneCameraDocument[]`: `id`, `name`, `fov`, `near`, `far`, `position`, `lookAt`), `activeCameraId`, `lights` (`SceneLightDocument[]`), `objects` (`SceneObjectDocument[]`: resolved `geometry`, `materialId`, transforms, shadow flags, visibility), `particles` (`SceneParticleDocument[]`), `lods` (`SceneLodDocument[]` with `SceneLodLevelDocument` entries `{ distance, objectId }`), and `instances` (`SceneInstanceDocument[]`: `assetId`, transforms, shadow flags, visibility, active animation clip name). The document is deterministic and fully JSON-serializable. `scene.serialize()` works only on a live scene and throws `SCENE_DISPOSED` after disposal; disposed referenced materials or textures throw `DISPOSED` with the failing path. World attachments are not serialized; serialization omits them and validation reports a `world-not-serialized` warning.
+
+`SceneTextureDocument` entries have `id`, `name`, `source` (`procedural` or `loaded`), `width`, `height`, `procedural` (complete options or `null`), `url` (image URL or `null`), `repeat`, `offset`, and `wrap`. `SceneMaterialDocument` entries have `id`, `name`, `kind` (`builtin` or `custom`), `type`, `preset`, `options` (complete built-in fields without texture handles, or `null`), and `textures` (slot names such as `map`, `normalMap`, and `transmissionMap` mapped to document texture ids). Built-in materials serialize completely. Custom materials serialize only their kind, Three.js type, and name; their internals are not stored and the material resource needs an external handle. `SceneAssetDocument` entries store `id`, `name`, `url`, and `format`.
+
+### Validation
+
+`validateSceneDocument(document, options?)` and `nx.scenes.validate(document, options?)` accept a `SceneDocument` or JSON text and return a `SceneValidationReport`: `{ valid, errors, warnings, issues }`. `valid` is true when `errors` is empty. Every `SceneValidationIssue` has `severity` (`error` or `warning`), `code`, `path`, `message`, and optional `hint`. Issue codes are `invalid-document`, `invalid-field`, `duplicate-id`, `missing-reference`, `custom-material-external`, `missing-external-material`, `disposed-resource`, `world-not-serialized`, and `invalid-change`. Validation checks the schema version, required fields, ranges, duplicate ids across all entries, references (`objects[].materialId`, material texture slots, `environment.textureId`, `activeCameraId`, `lods[].levels[].objectId`, `instances[].assetId`), LOD level ordering and object uniqueness, rendering options, and material options. Light entries reject fields that do not apply to their light type, and texture entries must have positive integer dimensions (procedural textures up to 1024 pixels per side, loaded image textures up to 65536). Invalid JSON text and non-object documents produce an `invalid-document` issue. The function never throws for invalid document content. `SceneValidateOptions.materials` maps document material ids to external handles for custom materials: when omitted, each custom material produces a `custom-material-external` warning; when provided, a missing or invalid entry produces `missing-external-material` and a disposed handle produces `disposed-resource`. `scene.validate()` validates the live scene, including runtime issues such as disposed materials or textures and `world-not-serialized` warnings; it remains readable after scene disposal.
+
+### Deserialization
+
+`nx.scenes.deserialize(document, options?)` validates the document, rebuilds its textures, materials, cameras, lights, objects, particles, LOD groups, asset instances, environment, and background, and returns the new scene. `SceneDeserializeOptions`: `materials?` (custom material handles keyed by document material id), `rendering?` (apply the document tone mapping and pipeline settings to the engine, default `true`), `activate?` (make the new scene active, default `true`), and `name?` (overrides the document scene name). Procedural textures are regenerated from their options; image textures are loaded again from their stored URL through `nx.textures`; asset instances reload their asset URLs through `nx.assets` and restore name, transforms, shadow flags, visibility, and the active animation clip name. Asset load leases are released after the instances are created. Invalid documents reject with `INVALID_OPTION` and the path of the first error; missing external custom materials reject with `INVALID_OPTION`; a disposed custom handle rejects with `DISPOSED`; engine ownership failures reject with `UNKNOWN_MATERIAL`. A failed deserialization disposes every resource it created and adds no scene.
+
+### Inspection
+
+`scene.inspect()` returns a `SceneInspection` without changing engine or scene state: `sceneId`, `name`, `disposed`, `background` (hex string or `null`), `environment`, `rendering`, `cameras` (`SceneInspectedCamera[]` with `active`), `activeCameraId`, `lights`, `objects` (`SceneInspectedObject[]` with `materialId`, `materialName`, `materialResolved`, `materialCustom`, `textureIds`, and `lodId`), `particles`, `lods`, `instances`, `resources`, `dependencies` (`SceneDependency[]` edges `{ from, to, kind }` with kind `material`, `texture`, `asset`, or `environment`), `worldAttachmentCount`, `issues`, and `summary` (`SceneInspectionSummary` counts). Inspection also works after scene disposal.
+
+### Partial changes
+
+`scene.apply(changes)` validates every change before mutating the scene and then applies them in deterministic order. Invalid changes throw `INVALID_OPTION` with the failing change path and leave the scene unchanged; a disposed scene throws `SCENE_DISPOSED`. `SceneChanges`: `background?` (`ColorInput | null`; `null` clears), `environment?` (`EnvironmentOptions | null`; omitted fields keep their values, `null` turns environment lighting off), `rendering?` (`SceneRenderingChanges`: `toneMapping?` and `pipeline?` applied to the engine), `objects?` (`SceneObjectChanges`), `lights?` (`SceneLightChanges`), and `cameras?` (`SceneCameraChanges`).
+
+- `SceneObjectChanges`: `add?` (`ObjectOptions[]`), `update?` (`SceneObjectUpdate[]`: `id`, optional `name`, `position`, `rotation`, `scale`, `visible`, `castShadow`, `receiveShadow`), `replaceMaterial?` (`SceneObjectMaterialReplacement[]`: `id` and `material`), `duplicate?` (`SceneObjectDuplicate[]`: `id` and optional `name`, `position`, `rotation`, `scale`; default name is the source name followed by ` copy`), and `remove?` (object ids; objects used by a LOD group are rejected with a hint to dispose the LOD group first). Objects update by runtime id. Apply order is add, update, replaceMaterial, duplicate, remove.
+- `SceneLightChanges`: `add?` (`LightOptions[]`), `update?` (`SceneLightUpdate[]`: `id` plus `intensity`, `color`, `skyColor`, `groundColor`, `position`, `target`, `distance`, `decay`, `angle`, `penumbra`), and `remove?` (light ids). Fields that the light type does not support are rejected. Apply order is add, update, remove.
+- `SceneCameraChanges`: `update?` (`SceneCameraUpdate[]`: `id` plus `position`, `lookAt`, `fov`, `near`, `far`) and `setActive?` (camera id). Combined `near` and `far` values must keep `far` greater than `near`.
+
+`scene.apply()` returns a `SceneModificationReport`: `sceneId`, `backgroundChanged`, `environmentChanged`, `renderingChanged`, `objects` (`SceneObjectModificationSummary`: `added`, `updated`, `replacedMaterial`, `duplicated` (`SceneDuplicatedObject[]` with `sourceId`, `objectId`, `name`), `removed`), `lights` (`SceneLightModificationSummary`: `added`, `updated`, `removed`), and `cameras` (`SceneCameraModificationSummary`: `updated`, `activeCameraId`). Object, light, and camera ids in the report are runtime ids.
+
+Example: [scene-intelligence.ts](examples/scene-intelligence.ts).
 
 ## Textures and materials
 

@@ -24,6 +24,7 @@ export interface SceneMaterialBinding {
   readonly material: Material;
   readonly handle: MaterialHandle | null;
   readonly owned: boolean;
+  readonly options: ResolvedMaterialOptions | null;
 }
 
 function createGeometry(options: ResolvedGeometryOptions): BufferGeometry {
@@ -40,8 +41,10 @@ function createGeometry(options: ResolvedGeometryOptions): BufferGeometry {
 /** Owns one mesh and its geometry and material binding. */
 export class SceneObject implements NexusObject {
   readonly id: string;
-  readonly name: string;
   readonly mesh: Mesh;
+  /** @internal Resolved geometry used to build the mesh. */
+  readonly geometryOptions: ResolvedGeometryOptions;
+  private nameValue: string;
   private binding: SceneMaterialBinding;
   private readonly resolveMaterial: (
     input: ResolvedMaterialOptions | NexusMaterial,
@@ -57,7 +60,8 @@ export class SceneObject implements NexusObject {
     onDispose: (object: SceneObject) => void,
   ) {
     this.id = createId('object');
-    this.name = options.name ?? this.id;
+    this.nameValue = options.name ?? this.id;
+    this.geometryOptions = options.geometry;
     this.onDispose = onDispose;
     this.binding = initialMaterial;
     this.resolveMaterial = resolveMaterial;
@@ -77,12 +81,27 @@ export class SceneObject implements NexusObject {
     this.mesh.visible = options.visible;
   }
 
+  get name(): string {
+    return this.nameValue;
+  }
+
   get disposed(): boolean {
     return this.disposedFlag;
   }
 
   get material(): NexusMaterial | null {
     return this.binding.handle;
+  }
+
+  /** @internal Updates the display name during a partial scene change. */
+  setName(name: string): void {
+    this.nameValue = name;
+    this.mesh.name = name;
+  }
+
+  /** @internal Returns the current material binding. */
+  getMaterialBinding(): SceneMaterialBinding {
+    return this.binding;
   }
 
   setPosition(x: number, y: number, z: number): this {

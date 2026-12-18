@@ -413,6 +413,8 @@ export class AssetTemplate {
         cloned,
         scene,
         { onInstanceDisposed: (disposed) => this.context.onInstanceDisposed(disposed) },
+        options.castShadow,
+        options.receiveShadow,
       );
       if (options.autoplay !== undefined && options.autoplay !== false) {
         instance.playAnimation(options.autoplay === true ? 0 : options.autoplay);

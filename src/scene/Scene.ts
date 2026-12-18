@@ -17,6 +17,16 @@ import { CameraManager } from './CameraManager.js';
 import { LightManager } from './LightManager.js';
 import { LodManager } from './LodManager.js';
 import { ObjectManager } from './ObjectManager.js';
+import type { SceneRuntimeContext } from './context.js';
+import type {
+  SceneChanges,
+  SceneDocument,
+  SceneInspection,
+  SceneModificationReport,
+  SceneValidationReport,
+} from './document.js';
+import { applySceneChanges } from './modification.js';
+import { inspectScene, serializeScene, validateScene } from './serialization.js';
 import type { NexusScene } from './types.js';
 import type { ResolvedSceneOptions } from './validation.js';
 
@@ -24,6 +34,8 @@ import type { ResolvedSceneOptions } from './validation.js';
 export interface SceneAttachment {
   readonly name: string;
   readonly object: Object3D;
+  /** @internal Attachment kind used by scene serialization and inspection. */
+  readonly attachmentKind?: 'asset' | 'world';
   dispose(): void;
 }
 
@@ -46,6 +58,8 @@ export class Scene implements NexusScene {
   readonly lods: LodManager;
   private readonly resources = new ResourceRegistry();
   private readonly disposeListeners = new Set<() => void>();
+  private readonly attachments = new Set<SceneAttachment>();
+  private readonly runtimeContext: SceneRuntimeContext | null;
   private environmentState: SceneEnvironmentState | null = null;
   private ownedEnvironmentTexture: Texture | null = null;
   private disposedFlag = false;
@@ -57,11 +71,13 @@ export class Scene implements NexusScene {
     aspect: number,
     onDispose: (scene: Scene) => void,
     materials: MaterialLibrary | null = null,
+    context: SceneRuntimeContext | null = null,
   ) {
     this.id = createId('scene');
     this.name = options.name ?? this.id;
     this.onDispose = onDispose;
     this.materialLibrary = materials;
+    this.runtimeContext = context;
     this.nativeScene = new ThreeScene();
     this.nativeScene.name = this.name;
 
@@ -145,6 +161,21 @@ export class Scene implements NexusScene {
     return this.environmentState?.texture ?? null;
   }
 
+  /** @internal Returns the engine services attached to this scene. */
+  getRuntimeContext(): SceneRuntimeContext | null {
+    return this.runtimeContext;
+  }
+
+  /** @internal Returns the material library attached to this scene. */
+  getMaterialLibrary(): MaterialLibrary | null {
+    return this.materialLibrary;
+  }
+
+  /** @internal Returns all tracked asset and world attachments. */
+  listAttachments(): readonly SceneAttachment[] {
+    return [...this.attachments];
+  }
+
   /** @internal Registers a callback that runs before the scene resources are disposed. */
   addDisposeListener(listener: () => void): () => void {
     this.disposeListeners.add(listener);
@@ -226,11 +257,13 @@ export class Scene implements NexusScene {
       });
     }
     this.nativeScene.add(instance.object);
+    this.attachments.add(instance);
     this.resources.track(instance, instance.name);
   }
 
   /** @internal Removes an asset instance root and stops tracking it. */
   detachAssetInstance(instance: SceneAttachment): void {
+    this.attachments.delete(instance);
     this.resources.untrack(instance);
     instance.object.removeFromParent();
   }
@@ -243,6 +276,32 @@ export class Scene implements NexusScene {
   /** @internal Removes a world-owned native object from the scene graph and resource registry. */
   detachWorldResource(resource: SceneAttachment): void {
     this.detachAssetInstance(resource);
+  }
+
+  serialize(): SceneDocument {
+    this.assertAlive();
+    return serializeScene(this);
+  }
+
+  inspect(): SceneInspection {
+    return inspectScene(this);
+  }
+
+  validate(): SceneValidationReport {
+    return validateScene(this);
+  }
+
+  apply(changes: SceneChanges): SceneModificationReport {
+    this.assertAlive();
+    return applySceneChanges(this, changes);
+  }
+
+  private assertAlive(): void {
+    if (this.disposedFlag) {
+      throw new NexusError('SCENE_DISPOSED', 'This scene is disposed.', {
+        hint: 'Create a new scene with nexus.scenes.create().',
+      });
+    }
   }
 
   dispose(): void {
@@ -261,6 +320,7 @@ export class Scene implements NexusScene {
     this.clearEnvironment();
     this.lods.disposeAll();
     const report = this.resources.disposeAll();
+    this.attachments.clear();
     this.cameras.clear();
     this.lights.clear();
     this.objects.clear();

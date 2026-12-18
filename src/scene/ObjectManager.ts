@@ -69,6 +69,11 @@ export class ObjectManager implements ObjectManagerApi {
     return this.items.find((item) => item === object) ?? null;
   }
 
+  /** @internal Returns all internal objects of this scene. */
+  listObjects(): readonly SceneObject[] {
+    return this.items.slice();
+  }
+
   private resolveMaterial(
     input: ResolvedMaterialOptions | NexusMaterial,
     path: string,
@@ -76,7 +81,7 @@ export class ObjectManager implements ObjectManagerApi {
     if (isMaterialHandle(input)) {
       if (this.materials !== null) {
         const handle = this.materials.requireHandle(input, path);
-        return { material: handle.nativeMaterial, handle, owned: false };
+        return { material: handle.nativeMaterial, handle, owned: false, options: handle.options };
       }
       if (input.disposed) {
         throw new NexusError('DISPOSED', `Material "${input.name}" is disposed.`, {
@@ -84,7 +89,7 @@ export class ObjectManager implements ObjectManagerApi {
           hint: 'Create a new material with nexus.materials.create().',
         });
       }
-      return { material: input.nativeMaterial, handle: input, owned: false };
+      return { material: input.nativeMaterial, handle: input, owned: false, options: input.options };
     }
 
     if (input === null || typeof input !== 'object' || Array.isArray(input)) {
@@ -98,9 +103,19 @@ export class ObjectManager implements ObjectManagerApi {
     const resolved = input as ResolvedMaterialOptions;
     if (this.materials !== null) {
       const handle = this.materials.createFromResolved(resolved, path);
-      return { material: handle.nativeMaterial, handle, owned: false };
+      return {
+        material: handle.nativeMaterial,
+        handle,
+        owned: false,
+        options: handle.options ?? resolved,
+      };
     }
-    return { material: createNativeMaterial(resolved), handle: null, owned: true };
+    return {
+      material: createNativeMaterial(resolved),
+      handle: null,
+      owned: true,
+      options: resolved,
+    };
   }
 
   private removeHandle(handle: SceneObject): void {

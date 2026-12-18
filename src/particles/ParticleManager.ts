@@ -42,6 +42,11 @@ export class ParticleManager implements ParticleManagerApi {
     return this.items.slice();
   }
 
+  /** @internal Returns all internal particle systems of this scene. */
+  listSystems(): readonly ParticleSystem[] {
+    return this.items.slice();
+  }
+
   clear(): void {
     this.items.length = 0;
   }

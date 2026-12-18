@@ -5,6 +5,8 @@ import type { Scene, SceneAttachment } from '../scene/Scene.js';
 export class WorldAttachment implements SceneAttachment {
   readonly name: string;
   readonly object: Object3D;
+  /** @internal Attachment kind used by scene inspection. */
+  readonly attachmentKind = 'world' as const;
   private readonly scene: Scene;
   private readonly cleanup: () => void;
   private readonly onDisposed: (() => void) | undefined;

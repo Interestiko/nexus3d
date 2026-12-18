@@ -1,5 +1,14 @@
 import type { ColorInput, Vec3 } from '../core/types.js';
 import type { EnvironmentOptions, EnvironmentState } from '../environment/types.js';
+import type {
+  SceneChanges,
+  SceneDeserializeOptions,
+  SceneDocument,
+  SceneInspection,
+  SceneModificationReport,
+  SceneValidationReport,
+  SceneValidateOptions,
+} from './document.js';
 import type { MaterialOptions, NexusMaterial } from '../materials/types.js';
 import type { ParticleManagerApi } from '../particles/types.js';
 
@@ -409,6 +418,14 @@ export interface NexusScene {
   setBackground(color: ColorInput | null): this;
   /** Changes environment lighting. Omitted fields keep their current values. Pass null to clear. */
   setEnvironment(options: EnvironmentOptions | null): this;
+  /** Serializes the scene to a versioned document. Read-only; throws `SCENE_DISPOSED` after disposal. */
+  serialize(): SceneDocument;
+  /** Inspects the scene, its resources, dependencies, and issues. Read-only and also works after disposal. */
+  inspect(): SceneInspection;
+  /** Validates the scene and returns errors and warnings. Read-only and also works after disposal. */
+  validate(): SceneValidationReport;
+  /** Applies partial changes atomically. Invalid changes throw `INVALID_OPTION` without changing the scene. */
+  apply(changes: SceneChanges): SceneModificationReport;
   /** Disposes the scene and all of its objects, cameras, lights, and particles. */
   dispose(): void;
 }
@@ -425,4 +442,8 @@ export interface SceneManagerApi {
   list(): readonly NexusScene[];
   /** Removes and disposes a scene of this engine. */
   remove(scene: NexusScene): void;
+  /** Rebuilds a scene from a document or JSON string. Rejects with `INVALID_OPTION` for invalid documents. */
+  deserialize(document: SceneDocument | string, options?: SceneDeserializeOptions): Promise<NexusScene>;
+  /** Validates a document or JSON string without creating a scene. Never throws for invalid document content. */
+  validate(document: unknown, options?: SceneValidateOptions): SceneValidationReport;
 }

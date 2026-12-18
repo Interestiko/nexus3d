@@ -22,6 +22,16 @@ interface ResolvedLodLevel {
   object: NexusObject;
 }
 
+/** @internal Serializable description of one LOD group. */
+export interface LodGroupDescription {
+  readonly id: string;
+  readonly name: string;
+  readonly levels: readonly { readonly distance: number; readonly object: NexusObject }[];
+  readonly distanceScale: number;
+  readonly hysteresis: number;
+  readonly enabled: boolean;
+}
+
 interface ResolvedLodOptions {
   name?: string;
   levels: ResolvedLodLevel[];
@@ -120,6 +130,7 @@ class LodGroup implements NexusLod {
   readonly name: string;
   readonly levelCount: number;
   private readonly levels: readonly NexusObject[];
+  private readonly levelDistances: readonly number[];
   private readonly thresholds: readonly number[];
   private readonly objects: ObjectManager;
   private readonly onDispose: (group: LodGroup) => void;
@@ -139,6 +150,7 @@ class LodGroup implements NexusLod {
     this.name = options.name ?? this.id;
     this.levelCount = options.levels.length;
     this.levels = options.levels.map((level) => level.object);
+    this.levelDistances = options.levels.map((level) => level.distance);
     this.thresholds = options.levels.slice(0, -1).map((level) => level.distance);
     this.objects = objects;
     this.onDispose = onDispose;
@@ -201,6 +213,21 @@ class LodGroup implements NexusLod {
     if (this.disposedFlag) return;
     this.disposedFlag = true;
     this.onDispose(this);
+  }
+
+  /** @internal Returns the serializable LOD group state. */
+  describe(): LodGroupDescription {
+    return {
+      id: this.id,
+      name: this.name,
+      levels: this.levels.map((object, index) => ({
+        distance: this.levelDistances[index] ?? 0,
+        object,
+      })),
+      distanceScale: this.distanceScale,
+      hysteresis: this.hysteresis,
+      enabled: this.enabledFlag,
+    };
   }
 
   /** @internal Updates the active level for a camera position. */
@@ -295,6 +322,16 @@ export class LodManager implements LodManagerApi {
 
   snapshot(): readonly LodState[] {
     return this.items.map((item) => item.snapshot());
+  }
+
+  /** @internal Returns serializable descriptions of all LOD groups. */
+  describeAll(): readonly LodGroupDescription[] {
+    return this.items.map((item) => item.describe());
+  }
+
+  /** @internal Reports whether an object is used by any LOD group. */
+  usesObject(object: NexusObject): boolean {
+    return this.owned.has(object);
   }
 
   /** @internal Updates every LOD group for a camera position. */

@@ -1,5 +1,6 @@
 import type { Material } from 'three';
 import type { MaterialKind, MaterialPreset, NexusMaterial } from './types.js';
+import type { ResolvedMaterialOptions } from './validation.js';
 
 /** Owns one Three.js material and its public handle state. */
 export class MaterialHandle implements NexusMaterial {
@@ -8,6 +9,8 @@ export class MaterialHandle implements NexusMaterial {
   readonly preset: MaterialPreset | null;
   readonly custom: boolean;
   readonly nativeMaterial: Material;
+  /** @internal Resolved built-in options, or null for custom materials. */
+  readonly options: ResolvedMaterialOptions | null;
   private readonly nameValue: string;
   private disposedFlag = false;
 
@@ -18,6 +21,7 @@ export class MaterialHandle implements NexusMaterial {
     preset: MaterialPreset | null,
     custom: boolean,
     nativeMaterial: Material,
+    options: ResolvedMaterialOptions | null = null,
   ) {
     this.id = id;
     this.nameValue = name;
@@ -25,6 +29,7 @@ export class MaterialHandle implements NexusMaterial {
     this.preset = preset;
     this.custom = custom;
     this.nativeMaterial = nativeMaterial;
+    this.options = options;
   }
 
   get name(): string {

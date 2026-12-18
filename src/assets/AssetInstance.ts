@@ -11,6 +11,7 @@ import {
   validateAssetAnimationOptions,
 } from './validation.js';
 import type { AssetTemplate } from './AssetTemplate.js';
+import type { AssetFormat } from './types.js';
 
 export interface AssetInstanceContext {
   onInstanceDisposed(instance: AssetInstance): void;
@@ -29,6 +30,10 @@ export class AssetInstance implements NexusAssetInstance {
   readonly assetId: string;
   readonly object: Group;
   readonly materials: readonly NexusMaterial[];
+  /** @internal Attachment kind used by scene serialization and inspection. */
+  readonly attachmentKind = 'asset' as const;
+  private readonly castShadowFlag: boolean;
+  private readonly receiveShadowFlag: boolean;
   private readonly template: AssetTemplate;
   private readonly scene: Scene;
   private readonly mixer: AnimationMixer;
@@ -46,6 +51,8 @@ export class AssetInstance implements NexusAssetInstance {
     mixerRoot: Object3D,
     scene: Scene,
     context: AssetInstanceContext,
+    castShadow = true,
+    receiveShadow = true,
   ) {
     this.id = id;
     this.name = name;
@@ -53,6 +60,8 @@ export class AssetInstance implements NexusAssetInstance {
     this.template = template;
     this.object = object;
     this.scene = scene;
+    this.castShadowFlag = castShadow;
+    this.receiveShadowFlag = receiveShadow;
     this.mixerRoot = mixerRoot;
     this.mixer = new AnimationMixer(mixerRoot);
     this.context = context;
@@ -69,6 +78,31 @@ export class AssetInstance implements NexusAssetInstance {
 
   get activeAnimation(): string | null {
     return this.activeClipName;
+  }
+
+  /** @internal Returns source template metadata for scene serialization. */
+  get templateInfo(): {
+    readonly id: string;
+    readonly name: string;
+    readonly url: string;
+    readonly format: AssetFormat;
+  } {
+    return {
+      id: this.template.id,
+      name: this.template.name,
+      url: this.template.url,
+      format: this.template.format,
+    };
+  }
+
+  /** @internal Shadow casting flag applied when the instance was created. */
+  get documentCastShadow(): boolean {
+    return this.castShadowFlag;
+  }
+
+  /** @internal Shadow receiving flag applied when the instance was created. */
+  get documentReceiveShadow(): boolean {
+    return this.receiveShadowFlag;
   }
 
   setPosition(x: number, y: number, z: number): this {

@@ -24,6 +24,25 @@ export const TONE_MAPPING_VALUES: Record<ToneMappingMode, ToneMapping> = {
   none: NoToneMapping,
 };
 
+/** @internal Validates a partial tone mapping update against a base state. */
+export function resolveToneMappingOptions(
+  value: unknown,
+  path: string,
+  base: ToneMappingState,
+): ToneMappingState {
+  const record = assertRecord(value, path);
+  const mode =
+    record.mode === undefined
+      ? base.mode
+      : readEnum<ToneMappingMode>(record.mode, `${path}.mode`, TONE_MAPPING_MODES, base.mode);
+  const exposure = readNumber(record.exposure, `${path}.exposure`, {
+    fallback: base.exposure,
+    min: 0.1,
+    max: 10,
+  });
+  return { mode, exposure };
+}
+
 /** Runtime tone mapping controls at `nx.toneMapping`. */
 export class ToneMappingController implements ToneMappingApi {
   private readonly renderer: WebGPURenderer;
@@ -55,16 +74,12 @@ export class ToneMappingController implements ToneMappingApi {
         hint: 'Create a new instance with createNexus().',
       });
     }
-    const record = assertRecord(options, 'toneMapping');
-    const mode =
-      record.mode === undefined
-        ? this.mode
-        : readEnum<ToneMappingMode>(record.mode, 'toneMapping.mode', TONE_MAPPING_MODES, this.mode);
-    const exposure = readNumber(record.exposure, 'toneMapping.exposure', {
-      fallback: this.exposure,
-      min: 0.1,
-      max: 10,
+    const resolved = resolveToneMappingOptions(options, 'toneMapping', {
+      mode: this.mode,
+      exposure: this.exposure,
     });
+    const mode = resolved.mode;
+    const exposure = resolved.exposure;
     this.mode = mode;
     this.exposure = exposure;
     this.renderer.toneMapping = TONE_MAPPING_VALUES[mode];

@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 218
+      "exportCount": 260
     },
     {
       "name": "nexus3d/physics",
@@ -9844,6 +9844,73 @@
           ]
         },
         {
+          "name": "serialize",
+          "kind": "method",
+          "summary": "Serializes the scene to a versioned document. Read-only; throws `SCENE_DISPOSED` after disposal.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "SceneDocument"
+              }
+            }
+          ]
+        },
+        {
+          "name": "inspect",
+          "kind": "method",
+          "summary": "Inspects the scene, its resources, dependencies, and issues. Read-only and also works after disposal.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "SceneInspection"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates the scene and returns errors and warnings. Read-only and also works after disposal.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "SceneValidationReport"
+              }
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "kind": "method",
+          "summary": "Applies partial changes atomically. Invalid changes throw `INVALID_OPTION` without changing the scene.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "changes",
+                  "type": "SceneChanges",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "SceneModificationReport"
+              }
+            }
+          ]
+        },
+        {
           "name": "dispose",
           "kind": "method",
           "summary": "Disposes the scene and all of its objects, cameras, lights, and particles.",
@@ -12585,6 +12652,1858 @@
       "type": "'low' | 'medium' | 'high'"
     },
     {
+      "name": "SceneAssetDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One asset resource referenced by scene instances.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local asset id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name of the asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "url",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Resolved source URL.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "format",
+          "kind": "property",
+          "type": "AssetFormat",
+          "readonly": false,
+          "optional": false,
+          "summary": "Asset container format.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneCameraChanges",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Camera changes for `scene.apply()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "update",
+          "kind": "property",
+          "type": "readonly SceneCameraUpdate[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Cameras to update by id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "setActive",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Id of the camera to set as active.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneCameraDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Camera entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local camera id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fov",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Vertical field of view in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "near",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Near clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "far",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Far clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Camera position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lookAt",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Point the camera aims at.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneCameraModificationSummary",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Camera part of `SceneModificationReport`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "updated",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of updated cameras.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "activeCameraId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime id of the active camera after the change, or null.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneCameraUpdate",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Partial update for one scene camera.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Id of the camera to update.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lookAt",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New look-at target.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fov",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New vertical field of view in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "near",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New near clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "far",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New far clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneChanges",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Partial scene changes applied atomically by `scene.apply()`. Omitted fields and sections leave the current state unchanged; `null` clears background or environment.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "background",
+          "kind": "property",
+          "type": "ColorInput | null | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New background color, or null to clear the background.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environment",
+          "kind": "property",
+          "type": "EnvironmentOptions | null | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Environment update with omitted fields kept, or null to turn environment lighting off.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rendering",
+          "kind": "property",
+          "type": "SceneRenderingChanges | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Tone mapping and pipeline changes applied to the engine.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "SceneObjectChanges | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Object additions, updates, material replacements, duplicates, and removals.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "SceneLightChanges | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Light additions, updates, and removals.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cameras",
+          "kind": "property",
+          "type": "SceneCameraChanges | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Camera updates and active camera selection.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneDependency",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One reference edge between scene entries and resources.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "from",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Source id: object, material, instance, or scene id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "to",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Target resource id: material, texture, or asset document id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "SceneDependencyKind",
+          "readonly": true,
+          "optional": false,
+          "summary": "Relationship kind.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneDependencyKind",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Kind of a scene dependency edge.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "type": "'material' | 'texture' | 'asset' | 'environment'"
+    },
+    {
+      "name": "SceneDeserializeOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.scenes.deserialize()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "Readonly<Record<string, NexusMaterial>> | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "External material handles keyed by document material id. Required when the document contains custom materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rendering",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Apply the document tone mapping and pipeline settings to the engine. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "activate",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Make the deserialized scene the active scene. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Overrides the scene name from the document.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Versioned JSON scene document produced by `scene.serialize()` and accepted by `nx.scenes.deserialize()`. All ids are document-local and differ from runtime handle ids.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "schemaVersion",
+          "kind": "property",
+          "type": "1",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document schema version. Currently `1`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "background",
+          "kind": "property",
+          "type": "ColorInput | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Background color, or null for no background.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environment",
+          "kind": "property",
+          "type": "SceneEnvironmentDocument | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Environment lighting settings, or null when environment lighting is off.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rendering",
+          "kind": "property",
+          "type": "SceneRenderingDocument",
+          "readonly": false,
+          "optional": false,
+          "summary": "Captured tone mapping and pipeline settings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "resources",
+          "kind": "property",
+          "type": "SceneResourcesDocument",
+          "readonly": false,
+          "optional": false,
+          "summary": "Referenced textures, materials, and assets.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cameras",
+          "kind": "property",
+          "type": "readonly SceneCameraDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene cameras.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "activeCameraId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document camera id of the active camera, or null when the scene has no cameras.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "readonly SceneLightDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "readonly SceneObjectDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene geometry objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "particles",
+          "kind": "property",
+          "type": "readonly SceneParticleDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene particle systems.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lods",
+          "kind": "property",
+          "type": "readonly SceneLodDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene LOD groups.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "instances",
+          "kind": "property",
+          "type": "readonly SceneInstanceDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene asset instances.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneDuplicatedObject",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One duplicated object entry in a modification report.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "sourceId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Id of the source object.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objectId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime id of the new copy.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name of the new copy.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneEnvironmentDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Lighting environment section of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "preset",
+          "kind": "property",
+          "type": "EnvironmentPreset | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Environment preset, or null when a texture is used.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document texture id, or null when a preset is used.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Environment light intensity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Environment rotation around the Y axis in degrees.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneInspectedCamera",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Camera entry of `scene.inspect()` with active state.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document-local camera id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fov",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Vertical field of view in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "near",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Near clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "far",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Far clipping plane.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Camera position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lookAt",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Point the camera aims at.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "active",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for the active camera.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneInspectedObject",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Object entry of `scene.inspect()` with resolved material and LOD details.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document-local object id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometry",
+          "kind": "property",
+          "type": "GeometryOptions",
+          "readonly": true,
+          "optional": false,
+          "summary": "Resolved geometry options.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Object position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Object rotation in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scale",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Object scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "castShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shadow casting flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "receiveShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shadow receiving flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "Visibility flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materialId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document material id in `resources.materials`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materialName",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Material display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materialResolved",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for built-in materials whose full options are in the document, false for custom materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materialCustom",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for custom materials that need an external handle on deserialization.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureIds",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document texture ids used by the object material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document LOD group id that uses this object, or null.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneInspection",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only analysis of one scene returned by `scene.inspect()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime scene id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Scene display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "disposed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the scene is disposed. Inspection still works after disposal.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "background",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Background color as a hex string, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environment",
+          "kind": "property",
+          "type": "SceneEnvironmentDocument | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Environment settings with document-local texture id, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rendering",
+          "kind": "property",
+          "type": "SceneRenderingDocument",
+          "readonly": true,
+          "optional": false,
+          "summary": "Captured rendering settings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cameras",
+          "kind": "property",
+          "type": "readonly SceneInspectedCamera[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Camera entries including the active flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "activeCameraId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document id of the active camera, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "readonly SceneLightDocument[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Light entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "readonly SceneInspectedObject[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Object entries with material and LOD details.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "particles",
+          "kind": "property",
+          "type": "readonly SceneParticleDocument[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Particle system entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lods",
+          "kind": "property",
+          "type": "readonly SceneLodDocument[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "LOD group entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "instances",
+          "kind": "property",
+          "type": "readonly SceneInstanceDocument[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset instance entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "resources",
+          "kind": "property",
+          "type": "SceneResourcesDocument",
+          "readonly": true,
+          "optional": false,
+          "summary": "Material, texture, and asset resources.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependencies",
+          "kind": "property",
+          "type": "readonly SceneDependency[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Reference edges between scene entries and resources in deterministic order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "worldAttachmentCount",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of world-owned attachments that are not part of the document.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly SceneValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Validation and runtime issues for this scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "summary",
+          "kind": "property",
+          "type": "SceneInspectionSummary",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry counts.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneInspectionSummary",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Counts of top-level scene entries.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of geometry objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cameras",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of cameras.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "particles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of particle systems.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lods",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of LOD groups.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of material resources.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of texture resources.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of asset resources.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "instances",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of asset instances.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependencies",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of dependency edges.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneInstanceDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Asset instance entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local instance id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assetId",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document asset id in `resources.assets`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Root position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Root rotation in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scale",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Root scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Visibility flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "castShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Shadow casting flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "receiveShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Shadow receiving flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animation",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Active animation clip name, or null when stopped.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLightChanges",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Light changes for `scene.apply()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "add",
+          "kind": "property",
+          "type": "readonly LightOptions[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Lights to add in order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "update",
+          "kind": "property",
+          "type": "readonly SceneLightUpdate[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Lights to update by id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "remove",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Light ids to remove and dispose.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLightDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Light entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local light id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "\"ambient\" | \"directional\" | \"hemisphere\" | \"point\" | \"spot\"",
+          "readonly": false,
+          "optional": false,
+          "summary": "Light type.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Light intensity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "color",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Light color for ambient, directional, point, and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "skyColor",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Sky color for hemisphere lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "groundColor",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Ground color for hemisphere lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Light position for directional, point, and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "target",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Target point for directional and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "angle",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Cone half-angle in degrees for spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "penumbra",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Cone edge softness for spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "distance",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Range for point and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "decay",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Falloff exponent for point and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "castShadow",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow casting flag for directional, point, and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowMapSize",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow map resolution for shadow-casting lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowCameraSize",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow camera half-size for directional lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowNear",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow camera near plane for directional and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowFar",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow camera far plane for directional and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowBias",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow depth bias.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowNormalBias",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow normal bias.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLightModificationSummary",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Light part of `SceneModificationReport`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "added",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of added lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "updated",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of updated lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "removed",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of removed lights.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLightUpdate",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Partial update for one scene light. Only fields valid for the light type are accepted.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Id of the light to update.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New intensity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "color",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New light color for ambient, directional, point, and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "skyColor",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New sky color for hemisphere lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "groundColor",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New ground color for hemisphere lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New position for directional, point, and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "target",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New target for directional and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "distance",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New range for point and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "decay",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New falloff exponent for point and spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "angle",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New cone angle in degrees for spot lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "penumbra",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New cone edge softness for spot lights.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLodDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "LOD group entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local LOD group id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "levels",
+          "kind": "property",
+          "type": "readonly SceneLodLevelDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Detail levels ordered from nearest to farthest.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "distanceScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Distance multiplier applied to level thresholds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "hysteresis",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Hysteresis margin around each threshold.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True when distance switching is enabled.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneLodLevelDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One level of a LOD group document entry.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "distance",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Maximum camera distance in meters for this level.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objectId",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document object id in `objects`.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "SceneManagerApi",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -12683,6 +14602,640 @@
               }
             }
           ]
+        },
+        {
+          "name": "deserialize",
+          "kind": "method",
+          "summary": "Rebuilds a scene from a document or JSON string. Rejects with `INVALID_OPTION` for invalid documents.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "document",
+                  "type": "string | SceneDocument",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "SceneDeserializeOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "Promise<NexusScene>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates a document or JSON string without creating a scene. Never throws for invalid document content.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "document",
+                  "type": "unknown",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "SceneValidateOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "SceneValidationReport"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SceneMaterialDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One material resource of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local material id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "\"builtin\" | \"custom\"",
+          "readonly": false,
+          "optional": false,
+          "summary": "Built-in material with complete options, or custom material that needs an external handle.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Material model for built-ins, or Three.js material type for custom materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "preset",
+          "kind": "property",
+          "type": "MaterialPreset | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Built-in material preset, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "options",
+          "kind": "property",
+          "type": "MaterialOptions | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Complete built-in material fields without texture handles, or null for custom materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "Readonly<Record<string, string>>",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture slots mapped to document texture ids.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneModificationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Report returned by `scene.apply()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime scene id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "backgroundChanged",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when a background change was requested.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environmentChanged",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when an environment change was requested.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "renderingChanged",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when tone mapping or pipeline changes were applied.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "SceneObjectModificationSummary",
+          "readonly": true,
+          "optional": false,
+          "summary": "Object changes performed.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "SceneLightModificationSummary",
+          "readonly": true,
+          "optional": false,
+          "summary": "Light changes performed.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cameras",
+          "kind": "property",
+          "type": "SceneCameraModificationSummary",
+          "readonly": true,
+          "optional": false,
+          "summary": "Camera changes performed.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectChanges",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Object changes for `scene.apply()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "add",
+          "kind": "property",
+          "type": "readonly ObjectOptions[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Objects to add in order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "update",
+          "kind": "property",
+          "type": "readonly SceneObjectUpdate[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Objects to update by id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "replaceMaterial",
+          "kind": "property",
+          "type": "readonly SceneObjectMaterialReplacement[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Objects whose material is replaced by id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "duplicate",
+          "kind": "property",
+          "type": "readonly SceneObjectDuplicate[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Objects to duplicate by id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "remove",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Object ids to remove and dispose. Objects used by a LOD group are rejected.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Geometry object entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local object id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometry",
+          "kind": "property",
+          "type": "GeometryOptions",
+          "readonly": false,
+          "optional": false,
+          "summary": "Resolved geometry options.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materialId",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document material id in `resources.materials`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Object position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Object rotation in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scale",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Object scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "castShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Shadow casting flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "receiveShadow",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Shadow receiving flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "Visibility flag.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectDuplicate",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Duplicate operation for one scene object.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Id of the object to duplicate.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional display name for the copy. Defaults to the source name followed by \" copy\".",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional position override for the copy.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional rotation override in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scale",
+          "kind": "property",
+          "type": "number | Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional scale override for the copy.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectMaterialReplacement",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Material replacement for one scene object.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Id of the object whose material is replaced.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "material",
+          "kind": "property",
+          "type": "MaterialOptions | NexusMaterial",
+          "readonly": false,
+          "optional": false,
+          "summary": "Built-in material options or a material handle from the same engine.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectModificationSummary",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Object part of `SceneModificationReport`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "added",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of added objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "updated",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of updated objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "replacedMaterial",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of objects whose material was replaced.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "duplicated",
+          "kind": "property",
+          "type": "readonly SceneDuplicatedObject[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "New copies created from existing objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "removed",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Runtime ids of removed objects.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneObjectUpdate",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Partial update for one scene object.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Id of the object to update.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New rotation in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scale",
+          "kind": "property",
+          "type": "number | Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New visibility.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "castShadow",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New shadow casting flag.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "receiveShadow",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New shadow receiving flag.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -12722,6 +15275,514 @@
           "readonly": false,
           "optional": true,
           "summary": "Initial environment lighting settings.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneParticleDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Particle system entry of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local particle system id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "count",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Number of particles.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Emitter position.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "color",
+          "kind": "property",
+          "type": "ColorInput",
+          "readonly": false,
+          "optional": false,
+          "summary": "Particle color.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "size",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Particle size in world units.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "speed",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Rise speed multiplier.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "spread",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Horizontal spawn radius.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "height",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Rise height before looping.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "opacity",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Overall opacity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "blending",
+          "kind": "property",
+          "type": "ParticleBlending",
+          "readonly": false,
+          "optional": false,
+          "summary": "Blend mode.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fallback",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True when the Points fallback is in use.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True when the system is enabled.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneRenderingChanges",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Rendering changes for `scene.apply()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "toneMapping",
+          "kind": "property",
+          "type": "ToneMappingOptions | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Partial tone mapping update applied to the engine.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "pipeline",
+          "kind": "property",
+          "type": "PipelineOptions | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Partial pipeline update applied to the engine.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneRenderingDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Rendering settings captured with a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "toneMapping",
+          "kind": "property",
+          "type": "ToneMappingState",
+          "readonly": false,
+          "optional": false,
+          "summary": "Resolved tone mapping state.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "pipeline",
+          "kind": "property",
+          "type": "PipelineOptions",
+          "readonly": false,
+          "optional": false,
+          "summary": "Complete pipeline options including quality and effect settings.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneResourcesDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Resource table of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "readonly SceneTextureDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture resources referenced by materials and the environment.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "readonly SceneMaterialDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Material resources referenced by scene objects.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assets",
+          "kind": "property",
+          "type": "readonly SceneAssetDocument[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Asset resources referenced by scene instances.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneTextureDocument",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One texture resource of a scene document.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Document-local texture id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "\"loaded\" | \"procedural\"",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture source kind.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "width",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture width in pixels.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "height",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture height in pixels.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "procedural",
+          "kind": "property",
+          "type": "ProceduralTextureOptions | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Complete procedural options, or null for image textures.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "url",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": false,
+          "optional": false,
+          "summary": "Source URL for loaded textures, or null for procedural textures.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "repeat",
+          "kind": "property",
+          "type": "readonly [number, number]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Horizontal and vertical repeat.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "offset",
+          "kind": "property",
+          "type": "readonly [number, number]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Horizontal and vertical offset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "wrap",
+          "kind": "property",
+          "type": "TextureWrap",
+          "readonly": false,
+          "optional": false,
+          "summary": "Wrap mode.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneValidateOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `validateSceneDocument()` and `nx.scenes.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "Readonly<Record<string, NexusMaterial>> | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "External material handles keyed by document material id. When omitted, custom materials produce warnings; when provided, missing or disposed handles produce errors.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneValidationIssue",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One validation or inspection finding.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "SceneValidationIssueSeverity",
+          "readonly": true,
+          "optional": false,
+          "summary": "Error issues make a document invalid; warnings do not block deserialization.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "SceneValidationIssueCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable issue code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Document or scene path of the finding.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable description.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "hint",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Suggested fix.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "SceneValidationIssueCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable issue codes returned by scene validation and inspection.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "type": "'invalid-document' | 'invalid-field' | 'duplicate-id' | 'missing-reference' | 'custom-material-external' | 'missing-external-material' | 'disposed-resource' | 'world-not-serialized' | 'invalid-change'"
+    },
+    {
+      "name": "SceneValidationIssueSeverity",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Severity of one scene validation issue.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "type": "'error' | 'warning'"
+    },
+    {
+      "name": "SceneValidationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of validating a scene document or a live scene.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/document.ts",
+      "members": [
+        {
+          "name": "valid",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the report contains no error issues.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "errors",
+          "kind": "property",
+          "type": "readonly SceneValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Error issues only.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "warnings",
+          "kind": "property",
+          "type": "readonly SceneValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Warning issues only.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly SceneValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "All issues in traversal order.",
           "deprecated": false,
           "experimental": false
         }
@@ -16496,6 +19557,36 @@
           ],
           "returns": {
             "type": "boolean"
+          }
+        }
+      ]
+    },
+    {
+      "name": "validateSceneDocument",
+      "kind": "function",
+      "entryPoint": "nexus3d",
+      "summary": "Validates a scene document and returns all errors and warnings without throwing for document content.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/scene/serialization.ts",
+      "signatures": [
+        {
+          "parameters": [
+            {
+              "name": "document",
+              "type": "unknown",
+              "optional": false,
+              "rest": false
+            },
+            {
+              "name": "options",
+              "type": "SceneValidateOptions",
+              "optional": true,
+              "rest": false
+            }
+          ],
+          "returns": {
+            "type": "SceneValidationReport"
           }
         }
       ]
