@@ -1,0 +1,351 @@
+# Changelog
+
+## 1.0.0 — Production release (Phase 10 audit)
+
+### Added
+
+- Independent audit of all 10 phases, the 224 public exports, WebGPU and WebGL2 rendering, resource cleanup, memory stability, demanding-scene benchmarks, the four showcase scenes, documentation, and clean-project installation. Release evidence is in `docs/RELEASE.md`.
+- `docs/GAME_INTEGRATION.md`: reusable guide for using Nexus3D as the rendering foundation of an independent game project. It covers the engine/game boundary, install and entry points, project layout, boot sequence, live and manual loops, input and UI, assets, worlds, physics, performance, cleanup, error handling, testing, and pitfalls.
+- Compiled starter `docs/examples/game-shell.ts`: strict TypeScript game shell with core rendering, optional physics playback (fixed step, dynamic body, jump), optional animated glTF prop, keyboard and external input, live loop and manual stepping, error formatter, and idempotent disposal. Its full file is included in `docs/GAME_INTEGRATION.md` and checked by the docs test. A browser test (`tests/browser/game-shell.spec.ts` through `demo/game-shell-fixture.html`) loads the shell on WebGPU and WebGL2 and verifies manual stepping moves the physics player, live loop start/pause/resume, and disposal.
+- `docs/LIMITATIONS.md`: consolidated known limits for package and environment, scenes, cameras, lights, objects, materials, effects, assets, animations, worlds, physics, performance, showcase capture, and scope outside the library.
+- `docs/RELEASE.md`: release criteria, 10-phase gate table with test evidence, fresh audit results, confirmed issues and fixes, package contents, license note, and reproduction steps.
+- `tests/unit/package.test.ts`: checks version consistency across `package.json`, `package-lock.json`, README, AI_USAGE, API, GAME_INTEGRATION, LIMITATIONS, RELEASE, and CHANGELOG; export conditions; runtime dependency and optional peer boundaries; packaged documentation and license files. It does not require prebuilt `dist/` files, so it runs in a fresh checkout before the build.
+- `tests/unit/docs.test.ts` now also checks that every local Markdown link and heading anchor resolves.
+- Package `exports` for `.` and `./physics` add an explicit `default` condition that points to the same file as `import`.
+- GitHub sync: `npm run github:setup -- "<Name>" "<E-Mail>" "<GitHub-URL or owner/repo>"` connects a fresh checkout to an empty GitHub repository, commits the files, creates the annotated version tag, adds `origin`, installs the auto-push hook in `scripts/git-hooks/post-commit`, and pushes `main` and the tag. `AGENTS.md` records the workflow that finished, verified changes are committed and pushed. Details are in [docs/RELEASE.md](docs/RELEASE.md#github-distribution).
+
+### Changed
+
+- Version is `1.0.0` in `package.json` and `package-lock.json`. The public export names and signatures are unchanged from 0.10.0.
+- GitHub distribution: the package `prepare` script (`npm run build:lib`) replaces `prepack`, so npm builds `dist/` when it installs the library from a Git repository. README, AI_USAGE, docs/GAME_INTEGRATION, and docs/RELEASE document GitHub installation.
+- `Nexus.renderFrame(deltaSeconds)` now validates `deltaSeconds` as a finite number of 0 or more and throws `INVALID_OPTION` with path `renderFrame.deltaSeconds` for negative, `NaN`, or infinite values. Valid calls and the default are unchanged. Docs and a unit test cover it.
+- `scripts/verify-install.mjs` now checks packed dependency and export metadata, installs two clean projects offline (core-only and core plus physics), typechecks the core project with `NodeNext` and the physics project with `Bundler` (both strict, `skipLibCheck: false`, `noUncheckedIndexedAccess: true`), checks Node ESM imports of both entries, scans the core build for Rapier code and the physics build for Rapier presence, and renders both apps in Chrome on WebGPU auto and WebGL2 with frame, screenshot, physics fall, error, and disposal checks.
+- README, AI_USAGE, docs/API, docs/PERFORMANCE, and docs/SHOWCASE updated to version 1.0.0 with links to the integration guide, limitations, and release record. PERFORMANCE measurements are labeled as Phase 9 historical results; the fresh benchmark run is in RELEASE.md.
+- README and AI_USAGE now state that the core entry never imports Rapier and a core-only browser bundle has no Rapier code, while `@types/three` declares a Rapier package dependency so npm can install Rapier into `node_modules` even for core-only apps.
+
+### Fixed
+
+- README and AI_USAGE implied Rapier is only downloaded by apps that import `nexus3d/physics`; clarified for npm install footprint while keeping the true browser bundle statement.
+- Missing `default` export condition for bundlers and tools that do not use the `import` condition.
+- `renderFrame()` accepted negative, `NaN`, or infinite delta time, which could rewind animations or corrupt elapsed time when no world threw first.
+- Install gate previously compiled only one `Bundler` project with `skipLibCheck: true`, directly depended on all peer and transitive tarballs without asserting the packed manifest, never built or ran a physics app, and did not check Node ESM import resolution.
+- Game shell `step()` set the phase to `paused` before calling the game sync, which returned early unless the phase was `playing`; manual steps rendered frames without moving the player or physics. The rendered player also started at a different height than its physics body. Game sync is now decoupled from loop phase, the player and body start at the same pose, and the browser test covers manual stepping.
+- Game integration guide API errors: wrong abort error code (`ASSET_CANCELLED`), `decoderPath` described as a load option instead of a `createNexus()` option, disposed worlds described as throwing `SCENE_DISPOSED`, particles described as advanced by `renderFrame()`, a broken AI_USAGE anchor, and wording that contradicted the shell layout. All corrected.
+- Package unit test required prebuilt `dist/` files, so a fresh checkout would fail `npm test` before `npm run build`. Export path checks now validate declarations and package metadata without build output; the install gate checks installed files.
+- Dead `files` list check in `scripts/verify-install.mjs` replaced with a real non-empty array check.
+- Stale duplicate JSDoc comment above `Scene.isOwnedBy()`.
+- Version and historical measurement wording in README, AI_USAGE, docs/API, docs/PERFORMANCE, and docs/SHOWCASE.
+
+### Gate
+
+- Full `npm run verify` passed on 2026-12-17: typecheck; 218 unit tests in 20 files; library, demo, and guide builds; install gate for `nexus3d@1.0.0` with clean core and physics projects on WebGPU auto and WebGL2 (all four renders disposed cleanly and the core bundle has no Rapier code); and 111 browser tests on both backends in 4.4 minutes.
+- Fresh audit benchmark rerun on named hardware (WebGPU): batching 250 draw calls / 1.98 ms CPU to 47 draw calls / 0.31 ms CPU; scene LOD 963 to 15 triangles; batch LOD 96 to 12 triangles; dynamic resolution 15.33 ms at scale 1.0 to 5.0 ms at scale 0.5; adaptive noise 0 changes and closed loop 1 quality and 1 resolution change; warm-up first frame 39.0 / 42.3 ms to 0.7 / 0.7 ms with 10 programs; memory trim 1,048,576 bytes; soak frame 100 and frame 600 identical at 30,592,674 bytes with 82 geometries, 15 textures, 48 programs, 7 render targets, and 4096 pool bytes.
+- Audit contact sheets of all four showcase scenes at medium on WebGPU and WebGL2 were inspected: zero page or console errors and consistent composition across backends. Release evidence is in `docs/RELEASE.md`.
+- One intermediate full-suite run failed once in the WebGL2 final-showcase fresh-load repeatability check (85 pixels differed); the check passed alone and in the final full `npm run verify` run reported above. No rendering code changed between runs, and the test tolerance was not changed.
+
+### Known limits
+
+- Consolidated in `docs/LIMITATIONS.md`; the summary also applies to this release.
+
+## 0.10.0 — Phase 10
+
+### Added
+
+- Final showcase page at `/final.html` (`demo/final.html`, `demo/final.ts`, `demo/final.css`) with shared scene modules in `demo/scenes/` (`types.ts`, `common.ts`, `orbit.ts`, `interior.ts`, `landscape.ts`, `bay.ts`, `gallery.ts`).
+- Four complete scenes: a realistic sunlit interior, an outdoor highland lake on the World module, a sci-fi docking bay, and a material gallery with eight material orbs plus a hero orb. Every scene has four camera presets and three quality tiers.
+- Showcase controls: scene tabs, quality buttons, camera preset buttons with reset, pointer drag orbit and wheel zoom, eight pipeline effect toggles (AO, SSR, GI, fog, bloom, depth of field, color grading, anti-aliasing), landscape weather buttons and a 0-24 h time-of-day slider, and live content and render metrics.
+- Fixed capture mode: entering capture from the page stops the loop, resets the camera to the active preset, hides the chrome, pins the stage at 1280 × 720 CSS and drawing-buffer pixels, disables particles and live motion, rebuilds the landscape world from a clean state, freezes shader time, and exposes `Save PNG` and `Exit capture`. `?capture=1&scene=&quality=&view=&backend=&time=&weather=` starts directly in pure capture mode without controls or a capture bar. Pure capture PNG data URLs are repeatable across fresh loads on the same browser, backend, and GPU, including fog, rain, storm, and snow weather; they were byte-identical in all observed runs, and the browser test allows at most two pixels differing by one 8-bit level for fresh loads.
+- Capture-only clock freeze in `demo/final.ts`: Three.js TSL `time` nodes read `performance.now()`; capture pins that clock so the fog effect, weather precipitation, and particles render at a fixed shader time. Pure capture pins the page clock from startup; button-entered capture freezes it at entry and restores it on exit.
+- Showcase automation handle `window.__nexusShowcaseFinal` with `snapshot()`, `ensureScene()`, `setQuality()`, `setView()`, `setEffect()`, `setTimeOfDay()`, `setWeather()`, `enterCapture()`, `exitCapture()`, `captureDataUrl()`, `savePng()`, and `dispose()`. Fatal startup errors are exposed as `window.__nexusShowcaseFinalError`.
+- CC0 showcase assets in `demo/showcase-assets/`: nine Poly Haven 1k models, six Poly Haven texture sets (18 maps), and three original generated GLB models. `scripts/generate-showcase-models.mjs` generates `showcase-bay-shuttle.glb`, `showcase-bay-reactor.glb`, and `showcase-boat.glb` as CC0 project originals; the shuttle and reactor declare `extensionsUsed: ["KHR_materials_emissive_strength"]` for their glow materials. `demo/showcase-assets/manifest.json` and `demo/showcase-assets/LICENSES.md` record authors, source URLs, files, and usage per asset; the manifest is included in the npm package.
+- Browser test file `tests/browser/final-showcase.spec.ts` (9 tests): four tests on WebGPU and four on WebGL2 cover all scenes at low/medium/high, exact repeatability of pure captures, live controls, orbit and zoom, all effect toggles, quality, landscape weather/time, scene switching, capture lock, PNG download, exit with orbit restore, URL parameters and fallbacks; one test covers navigation links between all demo pages.
+- Clean-project install gate `scripts/verify-install.mjs` and npm script `test:install`: packs the project and runtime peers into local tarballs, installs them offline into a fresh temporary project, checks the installed file list and version, typechecks and builds a small app with the repository's TypeScript and Vite, serves it, and renders it in Chrome on WebGPU and WebGL2.
+- Documentation: `docs/SHOWCASE.md` with scene descriptions, controls, capture reference, license manifest summary, gate results, and known limits; updates to `README.md`, `AI_USAGE.md`, `docs/API.md`, and this changelog.
+
+### Changed
+
+- Package version is `0.10.0`. Public exports of `nexus3d` and `nexus3d/physics` are unchanged from 0.9.0.
+- Demo pages link to the final showcase: `demo/index.html` adds a `Final showcase` pill link to the HUD below the status line (the asset link grid stays 2 × 2 so the scene overlay does not grow), and `world.html`, `physics.html`, `performance.html`, and `showcase.html` add a `/final.html` link. `tests/browser/performance-demo.spec.ts` now expects five top links.
+- `vite.config.ts` builds `demo/final.html` and copies `demo/showcase-assets` to `dist-demo/showcase-assets`.
+- `package.json` includes `demo/showcase-assets/LICENSES.md` in the published files and adds the `test:install` script; `npm run verify` runs the install gate (`node scripts/verify-install.mjs`) after the builds and before the browser tests, without rebuilding the library twice.
+- `demo/index.html` places the `Final showcase` link in the HUD below the status line so the asset link grid stays 2 × 2 and the scene overlay does not grow.
+
+### Gate
+
+- Reviewed on 2026-12-17 on an AMD Ryzen 7 7800X3D, NVIDIA GeForce RTX 5070 Ti, 32 GB RAM, Windows 11, Chrome 158.0.8127.108 headless with real WebGPU and the WebGL2 fallback. All four scenes passed visual review at low, medium, and high on WebGPU and WebGL2, with all camera presets, landscape weather and time, and gallery close-ups inspected.
+- All eight effects were toggled individually on both backends: each reported enabled with its primary implementation, no active fallback, and no errors. All eight enabled together render without errors.
+- Pure capture mode produced byte-identical PNG data URLs across fresh loads for all four scenes at medium (and low and high in probes) and for landscape fog, rain, storm, and snow on WebGPU and WebGL2. The browser test checks fresh-load repeatability with a tolerance of at most two pixels differing by one 8-bit level (zero differences observed in passing runs). Capture entered from the button returns byte-identical data URLs for repeated captures in the same session, and the downloaded PNG has the same pixels; the browser tests assert both.
+- `tests/browser/final-showcase.spec.ts`: 9 tests passed (WebGPU and WebGL2). Full `npm run verify` passed typecheck, 212 unit tests, the library/demo/guide builds, the install gate, and the full browser suite (109 passed).
+- `npm run test:install` passed: nexus3d 0.10.0 installed offline into a clean project, typechecked, built, and rendered in Chrome on WebGPU and WebGL2.
+
+### Known limits
+
+- The showcase page and its CC0 assets are repository demos, not npm package exports; the npm package ships the engine and the license manifest. The install gate verifies a separate clean app.
+- The landscape keeps the low-poly World module style (cone trees, box rocks, stylized water with visible grazing-angle bands, 96 m island, 16 sectors); the World module was not changed.
+- Scene objects support box, sphere, and plane geometry only, so the shuttle, reactor, and sailboat are generated GLB assets. The glass orb uses single-surface transmission without ray-traced refraction, and the studio-like glass reads dark.
+- The showcase orbit camera has no collision detection, pan, or touch pinch zoom; the camera can pass through walls or terrain within its limits.
+- Live and capture modes use pixel ratio 1; capture is fixed at 1280 × 720 with no supersampling.
+- Pure capture freezes time-dependent effects: rain, snow, and storm precipitation are static in the image. Button-entered capture is pixel-identical within a session, but shader-time phase can differ across fresh sessions; use `?capture=1` for identical images across loads. WebGPU, WebGL2, and different GPUs or drivers produce different pixels, and rare GPU rounding can change a pixel by one 8-bit level between fresh loads.
+- All Poly Haven assets are 1k resolution (~18 MB total); there is no higher resolution tier. Landscape weather is limited to six presets with a global live transition.
+- With an active post-processing pipeline, engine renderer statistics count only the final fullscreen pass. The showcase HUD therefore reports scene content counts and world sector data, while `snapshot().stats` keeps the engine values.
+
+## 0.9.0 — Phase 9
+
+### Added
+
+- Performance manager at `nx.performance` (`PerformanceApi`) with `configure()`, `snapshot()`, `warmUp()`, `trimMemory()`, `resetStats()`, and `pools`. `NexusOptions.performance` accepts `budget`, `adaptive`, and `dynamicResolution` sections.
+- Budgets for frame time, draw calls, triangles, and memory. Each rendered frame compares measured values with the limits, emits the `budget` event on a violation, and increments `counters.budgetViolations`. A memory violation trims asset caches and pool free lists automatically. Budget checks never throw.
+- Adaptive quality and dynamic resolution with an exponential moving average (alpha 0.2), a hysteresis band, consecutive-frame counters, and a cooldown after each change. Downshift memory blocks a quick return to a level that failed: recovery takes 600 frames (doubled per repeated failure, capped at 8×) unless frame time is below 80% of the fast threshold; a second failure requires the full recovery period. Dynamic resolution acts before adaptive quality. Each change emits `qualitychange` and increments the matching counter.
+- Shader warm-up with `nx.performance.warmUp(options?)`: compiles live materials, renders warm-up frames without emitting `frame` events, and returns a `WarmUpReport` with backend, frames, duration, compiled materials, program counts, resource counts, and bytes.
+- Bounded object pools at `nx.performance.pools` with `create()`, `list()`, `snapshot()`, and `trimAll()`. Pools support `create`, `reset`, `maxSize`, `initialSize`, and `itemBytes`; releasing an item twice, releasing a dropped item, or releasing an item that was not acquired from the pool throws `INVALID_OPTION` with path `pool.release`. Pools are disposed with the engine.
+- Scene LOD at `scene.lods` (`LodManagerApi`) with `add()`, `list()`, and `snapshot()`. `NexusLod` switches object visibility by camera distance with hysteresis and `distanceScale`; `nx.renderFrame()` updates LOD groups.
+- Batch LOD with `BatchOptions.lod` (`BatchLodLevel[]`, up to 4 additional levels with increasing distances) and `lodHysteresis`. Each level merges into one mesh; `NexusBatch` and `BatchState` add `levelCount` and `activeLevel`; `BatchingState` adds `lodBatches`; `triangles` reports the active level.
+- Performance demo at `/performance.html` (`demo/performance.html`, `demo/performance.ts`, `demo/performance.css`) with adaptive and dynamic resolution toggles, frame budget buttons, camera distance slider for LOD, heavy load and pipeline effect toggles, warm-up, trim memory, reset stats, and live measurements. The page exposes `window.__nexusPerformanceDemo` and supports `?backend=webgl2`.
+- Browser fixture `demo/phase9-fixture.html` (`window.__phase9Lab`) for performance, LOD, pool, warm-up, and soak checks.
+- Browser tests `tests/browser/phase9.spec.ts` (12 tests on WebGPU and WebGL2), `tests/browser/performance-demo.spec.ts` (4 tests), and `tests/browser/phase9-benchmark.spec.ts` (named-hardware benchmark).
+- Compiled example `docs/examples/performance.ts`, performance guide `docs/PERFORMANCE.md`, and API, recipe, AI usage, error, and README updates.
+
+### Changed
+
+- `Nexus.renderFrame()` updates scene LOD groups and samples performance after rendering. `Nexus.resize()` uses the effective pixel ratio after dynamic resolution scaling.
+- `Batch` is a `Group` with one merged mesh per level. `world.update()` switches batch levels by camera distance with hysteresis.
+- `NexusScene` exposes `lods`; `NexusScene.resourceCount` includes LOD objects through their scene objects.
+- Package version is `0.9.0`.
+
+### Gate
+
+- Measurements on named hardware (AMD Ryzen 7 7800X3D, NVIDIA GeForce RTX 5070 Ti, 32 GB RAM, Windows 11, Chrome 158 headless, WebGPU, 960 × 600) show the effect of each optimization: batching 250 → 47 draw calls and 3.02 → 0.44 ms CPU; scene LOD 963 → 15 triangles; batch LOD 96 → 12 triangles; dynamic resolution 15.67 → 5.0 ms at scale 1.0 → 0.5; warm-up 53.1 → 0.6 ms first frame with 10 programs added; memory budget trim freed 1,048,576 bytes; soak stayed at 30,592,674 bytes over 600 frames.
+- Adaptive mode does not oscillate: 600 noisy frames alternating 14 ms and 18 ms around a 16 ms target produced 0 quality changes and 0 resolution changes. In a closed feedback loop where frame time depends on the setting (quality 20/13/10 ms, scale 1.0/0.9/0.8 at 20/13/10 ms), 400 frames produced 1 quality change and 1 resolution change, then stayed stable.
+- Memory stays stable in the long-running test: used bytes, geometries, textures, programs, render targets, and pool bytes were identical at frame 100 and frame 600.
+
+## 0.8.0 — Phase 8
+
+### Added
+
+- Full API reference in `docs/API.md` with an export index of all 194 public exports, signatures, option tables, defaults, behavior notes, and links to compiled examples.
+- Error catalog in `docs/ERRORS.md` covering all 19 `NexusErrorCode` values with cause, path, fix, and example links.
+- Task recipes in `docs/RECIPES.md` and a rewritten `AI_USAGE.md` with rules, an architecture map, task shortcuts, pitfalls, a delivery checklist, and the complete guide app.
+- Compiled documentation examples in `docs/examples/`: `minimal.ts`, `scene.ts`, `materials.ts`, `pipeline.ts`, `assets.ts`, `animations.ts`, `world.ts`, `physics.ts`, `errors.ts`, and `imports.ts`. All examples type-check under the strict project config.
+- Complete guide app in `docs/examples/guide-app/` (`index.html`, `style.css`, `main.ts`) built only from the public `nexus3d` and `nexus3d/physics` APIs. It renders a scene with a procedural texture, built-in and custom materials, tone mapping, particles, a procedural animation clip and player, and Rapier physics. `npm run build:guide` builds it to `dist-guide-app` and `npm run preview:guide` serves it on `127.0.0.1:4174`.
+- `tests/unit/docs.test.ts` checks that every public export and public member has JSDoc, every export appears in the API export index with an existing example that uses it, every error code has a cause, fix, and example entry, and every marked documentation code block matches its compiled file.
+- `tests/browser/guide-app.spec.ts` loads the built guide app, waits for `window.__guideApp.ready`, and verifies rendered frames, animation time, falling physics ball, selected backend, HUD text, and an empty error list.
+- Unit tests for `disposeCustom()`, validation messages with received values and allowed enum values, and `once()` listener validation.
+
+### Changed
+
+- `MaterialLibraryApi.disposeCustom(handle)` is now public and replaces the internal `releaseCustom()`. It checks the engine state and custom-handle ownership before idempotent cleanup: built-in handles throw `INVALID_OPTION`, foreign handles (live or disposed) throw `UNKNOWN_MATERIAL`, and calls after engine disposal throw `DISPOSED`.
+- `physics.createJoint()` is renamed to `physics.addJoint()`.
+- Physics body `position`, `rotation`, `velocity`, and `angularVelocity` are readonly properties instead of methods. Collider `friction`, `restitution`, and `density` are readonly properties instead of methods; the `set*` methods remain.
+- `weather.set()` is removed; use `weather.configure({ type, ... })` for weather changes.
+- `NexusOccluder.setPosition(x, y, z)` and `setSize(x, y, z)` take three numbers like other handles.
+- `AssetAnimationOptions.loop` reuses `AnimationLoopMode`.
+- Validation messages include the full option path, numeric range messages include the received value, enum errors list allowed values, and `EventEmitter.once()` validates its listener.
+- Every exported declaration, public interface member, inline object variant member in exported type aliases, nested option field, and public class member has TypeScript JSDoc.
+- `README.md` is rewritten as a concise entry point that links to the new documentation.
+- Package version is `0.8.0`; `package.json` includes `docs` in published files and `npm run build` now also builds the guide app.
+- Playwright config starts the guide app preview server on port 4174 alongside the demo dev server.
+
+## 0.7.0 — Phase 7
+
+### Added
+
+- Animation manager at `nx.animations` with `createClip(options)`, `createPlayer(options?)`, `listClips()`, `listPlayers()`, and `snapshot()`. Clips support procedural keyframe tracks for `position`, `rotation` (degrees), `scale`, and `visible` on `NexusObject` and `NexusAssetInstance` targets, easing (`linear`, `step`, `easeIn`, `easeOut`, `easeInOut`) on the starting keyframe, generic `{ name, time, payload? }` events, and `once`, `repeat`, and `pingpong` loop modes.
+- `NexusAnimationPlayer` with `play`, `crossFadeTo`, `stop({ fadeOut? })`, `pause`, `resume`, `seek`, `setSpeed`, `setWeight`, `update`, `on`/`off` for `event`, `finished`, `loop`, and `clip`, `snapshot`, and `dispose`. Procedural players blend weighted samples against the captured base pose and restore it on stop or disposal. Asset-target players use their own Three.js `AnimationMixer` and select glTF clips by name or index; clip handles always select procedural clips. Disposing a clip stops players that use it.
+- `Nexus` exposes `animations`; `renderFrame(dt)` advances active players before asset updates, and engine disposal disposes all clips and players.
+- Optional Rapier physics adapter in the separate `nexus3d/physics` entry point: async `createPhysics({ nexus?, gravity?, fixedStep?, maxSubSteps?, interpolation?, autoUpdate? })` returns a `PhysicsWorldApi` with fixed-step accumulator, `maxSubSteps` clamp, interpolated target transforms, `update`, `step`, `sync`, `setGravity`, and `snapshot`.
+- Physics bodies (`dynamic`, `fixed`, `kinematicPosition`, `kinematicVelocity`) with target sync, velocities, impulses, damping, gravity scale, CCD, sleep, enable, and kinematic setters. Colliders support `box`, `sphere`, `capsule`, `cylinder`, `cone`, and `trimesh` shapes with friction, restitution, density, sensor, enabled, local offset, and local rotation.
+- Physics joints: `fixed`, `revolute`, `prismatic`, `spherical`, `rope`, and `spring`, with anchors, axis, frames, limits, motors, length, stiffness, damping, and contacts. Queries: `raycast`, `raycastAll`, `queryPoint`, `queryShape`, and `shapeCast`, with sensor, body-type, body, collider, and predicate filters. All queries refresh the Rapier query pipeline first and return public handles and world-space points and normals.
+- Physics cleanup: `body.dispose()` removes its colliders and joints; collider and joint handles have `dispose()`; `physics.dispose()` removes the frame listener and frees the Rapier world. Disposal is idempotent and later calls throw `DISPOSED`. With `nexus` and `autoUpdate`, physics advances on `frame` events and disposes with the engine.
+- Package `0.7.0`: export `./physics` (`dist/physics.js` and `dist/physics/index.d.ts`), optional peer dependency `@dimforge/rapier3d-compat` `>=0.12.0 <0.13.0`, dev dependency `0.12.0`, and multi-entry library build that externalizes Rapier. `dist/index.js` contains no Rapier code; only `dist/physics.js` imports it.
+- Phase 7 unit tests in `tests/unit/animations.test.ts` and `tests/unit/physics.test.ts` cover animation validation, sampling, easing, blending, events, loops, cross-fades, base pose restore, asset players, physics validation, fixed stepping, interpolation, shapes, joints, queries, filters, and cleanup.
+- Phase 7 browser tests in `tests/browser/phase7.spec.ts` and `tests/browser/physics-demo.spec.ts` run on WebGPU and WebGL2. They cover procedural animation, blending, events, loops, glTF asset players, physics stepping, interpolation, queries, joints, cleanup, the `/physics.html` demo, and the Rapier network gate on dev pages and built chunks.
+- Animated physics demo at `/physics.html` (`demo/physics.html`, `demo/physics.ts`, `demo/physics.css`), linked from the engine demo, showcase, and world demo. An animated launcher clip fires a `launch` event that spawns physics balls with an impulse into six crates, next to a revolute pendulum and a rope swing. Controls include Launch, Reset, Pause/Resume, and auto-launch; the page exposes `window.__nexusPhysicsDemo` and supports `?backend=webgl2`.
+- Browser test fixture `demo/phase7-fixture.html` (`window.__phase7Lab`) for animation and physics checks.
+
+### Changed
+
+- `AssetInstance` exposes internal animation root and native clip resolution helpers for asset-target players; `instance.playAnimation()` and an asset player share the instance mixer, and starting an asset clip stops the instance's own animation.
+- Demo pages link to the physics demo; the demo build includes `physics.html` and isolates Rapier in a separate chunk loaded only by that page.
+- README, AI_USAGE, and CHANGELOG document the animation API, physics entry point, install steps, demo, gate proof, and limits.
+
+## 0.6.0 — Phase 6
+
+### Added
+
+- Outdoor world manager at `nx.worlds` with `create(scene, options?)`, `list()`, `snapshot()`, and `supportedTiers` (`['low', 'medium', 'high']`). Worlds are owned per engine, update automatically from `nx.renderFrame(dt)`, are disposed with the engine, and are removed when their scene is disposed.
+- `NexusWorld` API split into three testable parts: (a) `sky` and `weather` for sky dome, sun and moon lighting, time of day, procedural clouds, environment lighting, fog, and rain or snow precipitation; (b) `terrain`, `vegetation`, and `water` for analytic heightfield tiles, deterministic grass and tree instancing, and an animated water plane; and (c) `sectors`, `streaming`, `instancing`, and `batching` for sector grids, streaming by camera distance, frustum and occluder culling, instanced groups, and merged static batches.
+- World tiers `low`, `medium`, `high` control terrain segments, grass, trees, props, cloud texture size, precipitation count, shadow map size, and default streaming radius. Defaults: medium tier, 96 m world, 24 m sectors (4×4 grid), seed 1337, time of day 10.5, azimuth -150, clear weather.
+- Weather states `clear`, `cloudy`, `rain`, `storm`, `snow`, and `fog`. Later changes blend cloud cover, opacity, wind, fog density, light levels, precipitation amount, and type over `transitionSeconds` without recreating the sky, clouds, lights, fog, or precipitation resources. `weather.set(type, options?)` and `weather.configure(options)` update the blend; `snapshot()` reports progress and blended values.
+- Sky `configure()` updates time of day, azimuth, sun intensity, environment intensity, cloud speed, and dome radius immediately. The scene environment preset follows sun elevation (`neutral`, `sunset`, or `night`) and is restored on world disposal.
+- Sector streaming around the active camera with per-sector terrain tile, grass `InstancedMesh`, tree `InstancedMesh`, and merged rock props. Unloading disposes sector geometry. `streaming.configure({ enabled, radius })` and `streaming.update(cameraPosition?)` control and reconcile sectors; `streaming.snapshot()` reports loads, unloads, resident bytes, and the last camera position.
+- Frustum culling of loaded sector bounds and approximate occlusion culling against visible opaque boxes registered with `sectors.addOccluder()`. Occluders expose `setEnabled`, `setPosition`, `setSize`, `snapshot`, and `dispose`; `sectors.setCulling({ frustum, occlusion })` toggles culling. Sector child meshes use sector-level visibility so culled sectors reduce draw calls.
+- World instancing at `world.instancing.add()` (`box`, `sphere`, `cylinder`, `cone` unit geometry, per-instance transforms and colors, one draw call per group) and static batching at `world.batching.add()` (merged parts with per-part geometry, transform, and color, one draw call per batch). Both support visibility toggles and disposal.
+- `world.measure()` returns last-frame draw calls, triangles, geometries, textures, renderer memory, sector resident bytes, loaded and visible sectors, and frustum, occlusion, and streaming hidden counts. `world.snapshot()` returns the full state.
+- Validation for world, sky, weather, terrain, vegetation, water, streaming, culling, occluder, instance, and batch options with `INVALID_OPTION` paths. Calls after world disposal throw `DISPOSED`; a disposed scene resolves to `SCENE_DISPOSED`, and unknown scenes throw `UNKNOWN_SCENE`.
+- Phase 6 unit tests cover validation, tiers, deterministic terrain, sky and environment lighting, water and clouds, weather transitions, streaming, culling and occluders, vegetation and terrain rebuilds, instancing, batching, and disposal.
+- Phase 6 browser tests on WebGPU and WebGL2 cover outdoor rendering, all three tiers, weather transitions without restarting the world, sky and time changes, vegetation, water and terrain updates, streaming memory and draw-call reductions, frustum and occlusion culling reductions, instancing and batching draw-call proofs, and manager validation and disposal. Measurements use two zero-delta frames so WebGPU shadow-pass parity does not skew comparisons.
+- Living world demo page at `/world.html` (`demo/world.html`, `demo/world.ts`, `demo/world.css`), linked from the engine demo asset panel and the asset showcase. It renders a full-screen outdoor world with tier and weather controls, a time-of-day slider, streaming, culling, orbit camera, rock wall occluder, crystal instancing group, and merged ruin batch toggles, plus live measurements for draw calls, triangles, geometries and textures, renderer memory, sector data, sector counts, culling, and weather blending. It exposes `window.__nexusWorld` for browser tests and supports `?backend=webgl2`, `?tier=low|medium|high`, and `?weather=...`.
+- Browser tests for the world demo on WebGPU and WebGL2 cover load and render, weather blending without world restart, time of day, streaming and culling measurement changes, occluder, instancing and batching counts, tier switching, and the demo link.
+
+### Changed
+
+- `Nexus` exposes `worlds`; `renderFrame()` resets renderer info before updating worlds and rendering, and engine disposal disposes worlds before scenes.
+- Disposing a scene disposes its worlds and removes them from `nx.worlds.list()` and `snapshot().worlds`. World disposal restores preset or custom texture environments and any pre-existing scene fog.
+- Water `level` or `enabled` changes rebuild loaded sectors so terrain shore colors and vegetation placement match the new water state. `vegetation.snapshot().drawCallsPerSector` reflects the active grass and tree groups. `world.update()` accepts manual deltas above 60 seconds.
+- `SceneManager` tracks disposed scenes so passing a disposed scene to `nx.worlds.create()` throws `SCENE_DISPOSED` instead of `UNKNOWN_SCENE`.
+- Demo pages link to the living world demo; the demo build includes `world.html`.
+- README, AI_USAGE, and CHANGELOG document the world API, tiers, weather blending, streaming and culling measurements, demo page, and limits.
+
+## 0.5.0 — Phase 5
+
+### Added
+
+- Asset pipeline at `nx.assets`: `load(url, options?)`, `list()`, `listInstances()`, `snapshot()`, and `clearCache()`.
+- glTF 2.0 (`.gltf`) and binary glTF (`.glb`) loading with structural inspection and validation before parsing.
+- Draco mesh decompression, Meshopt decoding, and KTX2 Basis compressed textures through local Three.js decoder files. `createNexus({ decoderPath })` accepts a base folder with `draco/` and `ktx2/` subfolders or explicit paths. Decoders are created lazily and shared per engine.
+- glTF materials converted to engine material handles through the material library. Only active-scene materials are registered; passive parsed materials are disposed with the template. Added `MaterialLibrary.releaseCustom()`.
+- Asset animation clips and per-instance `AnimationMixer` playback with `autoplay`, `playAnimation()`, `stopAnimation()`, `updateAnimation()`, and automatic advancement from `nx.renderFrame(dt)`.
+- `asset.instantiate(options)` with scene validation, same-engine ownership checks (`UNKNOWN_SCENE`), independent `SkeletonUtils.clone()` instances, transforms, shadows, visibility, and scene resource tracking through `scene.attachAssetInstance()` / `detachAssetInstance()`.
+- Two-level caching: downloaded source bytes are cached by `cacheKey` (default resolved URL) until `clearCache()` or engine disposal; external `.gltf` buffers and images are also cached by resolved URL and reused across parses; active parsed templates are reference-counted and shared by concurrent loads, handles, and instances. Concurrent and repeated loads share one download; after the last handle and instance are disposed, template resources are freed and the next load parses cached bytes again. External resources are prefetched and converted to per-parse blob URLs, then committed to the cache only after a successful parse. `cacheEntries` counts cached documents and external resources.
+- Progress callbacks with `download`, `parse`, and `done` phases, loaded bytes, total bytes, and ratio.
+- Cancellation through `AbortSignal`: the last waiter aborting a pending download aborts the fetch; an aborted parse disposes its result when no waiters remain. Loads reject with `ASSET_ABORTED`.
+- Asset error codes `ASSET_LOAD_FAILED`, `ASSET_INVALID_FORMAT`, `ASSET_UNSUPPORTED`, and `ASSET_ABORTED`, with error mapping for loader failures, HTTP errors, invalid buffers and images, unsupported versions, and unsupported required extensions.
+- Post-parse checks for missing or mismatched external buffers and failed image loads. Failed downloads are not cached and failed parses evict cached source bytes, so a corrected file at the same URL succeeds on retry without `clearCache()`. Failed loads leave no resources behind and support retry.
+- Deterministic disposal: asset instances, templates, converted materials, textures (including `ImageBitmap` cleanup), geometries, decoders, and cached documents and external resources are released on handle or engine disposal.
+- Valid fixtures in `demo/fixtures/valid/`: `animated.glb`, `scene.gltf` with buffer and texture, `compressed.gltf` with KTX2 texture, and `draco.glb`. Broken fixtures in `demo/fixtures/broken/`: truncated GLB, non-GLB bytes, invalid JSON, unsupported extension, unsupported version, missing buffer, and missing texture. Local decoder files in `demo/decoders/`.
+- Unit tests for asset inspection, option validation, and error mapping; Phase 5 browser tests on WebGPU and WebGL2 for loading, rendering, material conversion, animations, progress, local decoders, shared main and external downloads, cache clearing, pre-aborted, shared and sole-waiter download cancellation, parse cancellation, broken assets, invalid HTTP-200 eviction and retry, lease release order, cross-engine scene rejection, disposal including pending loads, and 100 load/unload cycles returning all resource counts and GPU counters to baseline.
+- Demo asset controls: Load GLB, Load glTF, Load KTX2, Unload asset, and an asset status line. Demo uses `decoderPath: '/decoders'`. All three load buttons are covered by the browser demo test.
+- Asset showcase demo page at `/showcase.html` (`demo/showcase.html`, `demo/showcase.ts`, `demo/showcase.css`), linked from the demo asset panel. It loads all four valid fixtures into a studio gallery scene, focuses exhibits with camera tabs, toggles bloom and pause, adds and clears extra instances, demonstrates cache-backed reloads with no new downloads, and shows the rejected error toast for the broken fixture. Includes pipeline telemetry, a `window.__nexusShowcase` test handle, aspect-aware overview and focus framing for narrow and portrait viewports, keyboard tab navigation, reduced-motion handling, and startup failure cleanup with a fatal reload action. The demo build now includes the showcase page and copies the local fixtures and decoders into `dist-demo/`.
+
+### Changed
+
+- `Nexus` exposes `assets` and disposes the asset manager after scenes and before materials and textures.
+- Engine disposal now cancels pending asset loads and reports disposal failures for asset infrastructure.
+- Demo title, heading, and labels now describe Phase 5.
+- README, AI_USAGE, and fixture notes document the asset API, cache and disposal behavior, error codes, decoders, limits, and the showcase page.
+
+## 0.4.0 — Phase 4
+
+### Added
+
+- Post-processing effects at `nx.pipeline`: ambient occlusion (`ao`, GTAO with SSAO fallback), screen-space reflections (`ssr`, reflections off fallback), optional screen-space GI (`gi`, environment-only fallback), volumetric fog (`fog`, analytic fog fallback), bloom (`bloom`, glow fallback), depth of field (`dof`, depth-blur fallback), color grading (`colorGrading`, basic fallback), anti-aliasing (`antiAliasing`, SMAA with FXAA fallback or explicit `mode: 'fxaa'`), and the existing `vignette`.
+- Per-effect `enabled` and `fallback` booleans for every pipeline effect. Passing an options object enables the effect unless `enabled` is false; `fallback: true` selects the tested fallback path. Automatic fallback rebuilds the chain with fallbacks when the primary chain cannot be built or rendered, and the GI primary path falls back automatically on WebGPU without `rg11b10ufloat-renderable`.
+- `PipelineState.effects` and `fallbackActive` on every effect snapshot. Effect snapshots include all resolved settings and their fallback state.
+- `nx.pipeline.measureCost(options?)` with `EffectCostReport`: measures average render-call time for each effect on, off, and through its fallback, waits for GPU completion when available, includes particle toggling, pauses and restores the animation loop, and restores pipeline and particle state in a `finally` block.
+- Scene particle systems at `scene.particles` with `add(options?)` and `list()`. Particle handles expose `id`, `name`, `count`, `position`, `enabled`, `fallbackActive`, `setEnabled()`, `setFallback()`, `setPosition()`, `setOpacity()`, and `dispose()`.
+- Instanced-sprite particle path with TSL-animated position, scale, color, opacity, additive or normal blending, and a `Points` fallback path.
+- Particle systems are tracked in `scene.resourceCount`, disposed with their scene or handle, validate options with `INVALID_OPTION` paths, and reject calls after disposal with `DISPOSED`.
+- Color grading and anti-aliasing use a manual tone-mapping output stage so they run after tone mapping; effects before that stage stay in linear space. Effects render in order: AO, SSR, GI, fog, DOF, bloom, vignette, color grading, anti-aliasing.
+- Root exports for all new pipeline, effect, cost report, and particle types.
+- Browser Phase 4 gate tests on WebGPU and WebGL2 for the on/off pixel comparison of every effect, fallback rendering and distinctness, state restoration, particle toggling, and cost measurement with state restoration.
+- Demo controls for AO, SSR, GI, Fog, DOF, Grading, AA, Particles, and a Fallbacks switch.
+
+### Changed
+
+- Default pipeline options now include resolved defaults for every effect (all disabled) and `fallback: false` on effects with fallbacks.
+- Pipeline snapshots include the new effect fields and `effects` list.
+- Demo title, heading, resource counts (particle system), and pipeline state reflect Phase 4.
+
+## 0.3.0 — Phase 3
+
+### Added
+
+- Material library at `nx.materials` with `create(options?)`, `createCustom(material, options?)`, `compile(target?)`, `list()`, and `snapshot()`.
+- Built-in material presets: `standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, and `subsurface`.
+- Material models: `standard` (`MeshStandardMaterial`), `physical` (`MeshPhysicalMaterial`), and `subsurface` (`MeshSSSNodeMaterial`), with model inference from presets and fields.
+- Standard PBR fields, emissive and transparency controls, normal and displacement mapping, AO and alpha maps, and physical extensions: transmission, thickness, IOR, attenuation, clearcoat, sheen, specular, iridescence, anisotropy, dispersion, transmission map, and thickness map.
+- Subsurface scattering options: `color`, `distortion`, `ambient`, `attenuation`, `power`, and `scale`.
+- Material option validation with `INVALID_OPTION` paths and `DISPOSED` errors for disposed textures.
+- Material configuration cache: identical built-in options and named custom material instances reuse one handle and increment `cacheHits`.
+- Custom material registration for Three.js materials, including TSL NodeMaterials.
+- Shader compile API with per-backend cache, probe scene using the active scene environment and camera when available, `MaterialCompileReport` results, and `MATERIAL_COMPILE_FAILED` errors with the original cause.
+- Precise `limit` strings for unsupported material classes such as GLSL `ShaderMaterial` and `RawShaderMaterial`.
+- Texture library at `nx.textures` with procedural `checker`, `gradient`, `noise`, and `normal` textures, plus `load(url, options?)` for image URLs.
+- Slot-based texture color space: color and environment slots use sRGB; data map slots use linear.
+- Texture repeat, offset, wrap, list, snapshot, and idempotent handle disposal with `DISPOSED` errors after disposal.
+- `TEXTURE_LOAD_FAILED` errors for failed texture fetches or decodes, with path `texture.url`.
+- Scene environment lighting: `environment` scene option, `scene.setEnvironment(options | null)`, and `scene.environment` snapshot.
+- Procedural equirectangular environment presets: `studio`, `neutral`, `sunset`, and `night`, owned and disposed by the scene.
+- Custom equirectangular environment from a `NexusTexture` handle; the scene does not own that texture.
+- Environment intensity (`0` to `20`) and Y-axis rotation in degrees (`-360` to `360`) with runtime merging.
+- Local light runtime setters on `NexusLight`: `setPosition`, `setTarget`, `setDistance`, `setDecay`, `setAngle`, and `setPenumbra`, with type-specific `INVALID_OPTION` errors.
+- Runtime tone mapping controls at `nx.toneMapping` with `snapshot()` and `configure({ mode?, exposure? })`, merged updates, and `toneMapping.mode` / `toneMapping.exposure` validation.
+- Object material access: `object.material` returns the library handle, and `object.setMaterial(options | handle)` swaps materials.
+- New error codes: `TEXTURE_LOAD_FAILED`, `UNKNOWN_TEXTURE`, `UNKNOWN_MATERIAL`, and `MATERIAL_COMPILE_FAILED`.
+- Engine texture ownership checks for materials, object materials, and scene environments; texture handles from another engine throw `UNKNOWN_TEXTURE` with the field path.
+- Root exports for all new public texture, material, environment, and tone mapping types.
+- Unit tests for textures, materials, presets, custom materials, compile cache and limits, scene environments, tone mapping, light setters, material swapping, and engine disposal.
+- Browser tests on WebGPU and WebGL2 proving compile results and limits, maps (including metalness, emissive, and transmission maps), metalness, roughness, emission, transmission, subsurface scattering, normal and displacement mapping, transparency, custom TSL materials, scene environments (presets and texture environments), point/spot/directional local light controls, tone mapping, and texture loading on both backends change rendered pixels.
+- Phase 3 demo scene with a tiled textured floor, glass sphere, emissive box, custom TSL gradient box, studio environment, and environment and tone mapping controls.
+
+### Changed
+
+- `nx.dispose()` now disposes scenes, then materials, then textures, then the render pipeline and renderer. Material snapshot counters and `list()` reset on engine disposal.
+- Engine scene objects use material handles owned by the material library; standalone `Scene` instances keep owned native materials.
+- `scene.dispose()` clears environment state and disposes owned preset textures.
+- Custom material compile cache entries are invalidated when `material.needsUpdate = true` increments the Three.js material version.
+- `object.setMaterial(undefined)` now throws `INVALID_OPTION` instead of resetting to the default material.
+- Light runtime setters throw `DISPOSED` after the light is disposed.
+- Demo title, heading, and labels now describe Phase 3.
+- Package version is `0.3.0`.
+
+### Limits
+
+- GLSL `ShaderMaterial` and `RawShaderMaterial` are not compiled by the WebGPURenderer node pipeline; `compile()` reports them as `unsupported` with a precise limit.
+- Rect area lights are not available.
+- No model or asset file loaders beyond image textures.
+
+## 0.2.0 — Phase 2
+
+### Added
+
+- Render pipeline API at `nx.pipeline` with `snapshot()` and `configure(options)`.
+- Quality presets `low`, `medium`, and `high` with internal scene render scales `0.75`, `0.9`, and `1`, and bloom resolution scales `0.25`, `0.35`, and `0.5`.
+- Optional bloom post-processing with `enabled`, `strength`, `radius`, and `threshold`.
+- Optional vignette post-processing with `enabled`, `strength`, and `softness`.
+- Initial `pipeline` option on `createNexus()`.
+- Offscreen scene pass built with Three.js `RenderPipeline` and TSL, rebuilt when pipeline settings, the active scene, or the active camera change.
+- Direct `renderer.render()` path retained when quality is `high` and bloom and vignette are both off.
+- Pipeline option validation with `NexusError` `INVALID_OPTION` paths, and `DISPOSED` errors after engine disposal.
+- Pipeline disposal before renderer disposal.
+- Demo pipeline controls: Bloom toggle, Vignette toggle, and quality selector. Bloom and vignette are enabled by default in the demo.
+- Unit tests for pipeline state, merge behavior, validation, direct rendering, and disposal.
+- Browser tests for bloom, vignette, the vignette softness boundary, matching vignette darkening across WebGPU and WebGL2, quality presets, active camera switching, rendered pixels after resize, and demo pipeline controls on both backends.
+
+### Changed
+
+- Demo title, heading, and labels now describe Phase 2.
+- Demo controls and statistics share a wrapping bottom bar so they do not overlap.
+
+## 0.1.0 — Phase 1
+
+### Added
+
+- ESM package foundation with NodeNext-compatible TypeScript declarations and a `three` peer dependency.
+- `createNexus(options)` and the `Nexus` engine handle.
+- Renderer host using Three.js `WebGPURenderer` with WebGPU preferred and WebGL2 fallback.
+- Explicit `backend: 'webgl2'` fallback choice.
+- Backend information through `fallbackReason` and the `backendfallback` event.
+- Validated options with `NexusError` codes, paths, and hints.
+- Typed event emitter with `on`, `off`, and `once`.
+- Resource registry for cameras, lights, and objects, plus scene disposal.
+- Engine lifecycle: `start`, `stop`, `renderFrame`, `resize`, and `dispose`.
+- Canvas auto-resize through `ResizeObserver`, with a window-resize fallback.
+- Scene manager with create, active, setActive, list, and remove.
+- Scene background control.
+- Perspective cameras with `setPosition`, `lookAt`, `setFov`, `setNear`, and `setFar`.
+- Ambient, hemisphere, directional, point, and spot lights, with optional shadows.
+- Box, sphere, and plane objects with standard PBR material options.
+- Object transforms: `setPosition`, `setRotation`, `setScale`, and `setVisible`.
+- Statistics through `nx.stats.snapshot()`.
+- Minimal public-API demo with a shadowed PBR studio scene, pause/resume, dispose, fallback note, backend badge, live statistics, and error overlay.
+- Unit tests for errors, events, resources, validation, statistics, scenes, cameras, lights, objects, concurrent disposal, and runtime error reporting.
+- Browser tests for WebGPU rendering, forced WebGL2, automatic WebGL2 fallback, resize on both backends, cast shadows, pause/resume, disposal, resource counts, non-blank pixels, and console errors.
+- A `prepack` build so `npm pack` always includes a fresh library build.
+
+### Not included yet
+
+- Asset loading, textures, material library, model formats, and environment maps.
+- Post-processing and the Phase 2 render pipeline.
+- Quality presets, physics, input, audio, and game systems.
+- Additional geometry types and camera controls.

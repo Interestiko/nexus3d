@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexus3D Performance Lab</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a11'/%3E%3Cpath d='M12 44l12-20 8 12 8-16 12 24z' fill='%2366c7a5'/%3E%3Ccircle cx='46' cy='18' r='6' fill='%23ffcc77'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/performance.css" />
+  </head>
+  <body data-state="loading">
+    <canvas id="stage" aria-label="Nexus3D performance lab scene with boxes and a level of detail group"></canvas>
+    <div id="frame-shade" aria-hidden="true"></div>
+
+    <header id="topbar">
+      <div id="brand">
+        <p class="eyebrow">Nexus3D · Phase 9</p>
+        <h1>Performance <span>Lab</span></h1>
+        <p class="subtitle">Budgets · adaptive quality · dynamic resolution · LOD · pools</p>
+      </div>
+      <div id="top-status">
+        <div id="backend-badge" data-backend="unknown">Starting</div>
+        <div id="live-stats" aria-label="Performance statistics">Preparing scene…</div>
+      </div>
+    </header>
+
+    <nav id="top-links" aria-label="Nexus3D demos">
+      <a href="/index.html">Engine demo</a>
+      <a href="/showcase.html">Asset showcase</a>
+      <a href="/world.html">Living worlds</a>
+      <a href="/physics.html">Physics playground</a>
+      <a href="/final.html">Final showcase</a>
+    </nav>
+
+    <aside id="control-panel" aria-label="Performance controls">
+      <section class="panel-section">
+        <h2>Adaptive mode</h2>
+        <div class="toggle-grid" role="group" aria-label="Adaptive mode">
+          <button type="button" class="toggle-btn" id="toggle-adaptive" aria-pressed="false">Adaptive quality</button>
+          <button type="button" class="toggle-btn" id="toggle-dynamic" aria-pressed="false">Dynamic resolution</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2>Frame budget</h2>
+        <div id="budget-buttons" class="segmented" role="group" aria-label="Frame budget">
+          <button type="button" class="seg-btn" data-fps="120" aria-pressed="false">120 fps</button>
+          <button type="button" class="seg-btn" data-fps="60" aria-pressed="true">60 fps</button>
+          <button type="button" class="seg-btn" data-fps="30" aria-pressed="false">30 fps</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2>Scene load</h2>
+        <label class="slider-row" for="distance-slider">
+          <span>Camera distance</span>
+          <output id="distance-value" for="distance-slider">14</output>
+        </label>
+        <input id="distance-slider" type="range" min="4" max="40" step="1" value="14" />
+        <div class="toggle-grid" role="group" aria-label="Scene load">
+          <button type="button" class="toggle-btn" id="toggle-heavy" aria-pressed="false">Heavy load</button>
+          <button type="button" class="toggle-btn" id="toggle-effects" aria-pressed="false">Pipeline effects</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2>Actions</h2>
+        <div class="action-row">
+          <button type="button" class="action-btn" id="action-warmup">Warm up</button>
+          <button type="button" class="action-btn" id="action-trim">Trim memory</button>
+          <button type="button" class="action-btn" id="action-reset">Reset stats</button>
+        </div>
+        <p id="action-status" class="status-line" role="status" aria-live="polite">Ready</p>
+      </section>
+
+      <section class="panel-section metrics">
+        <h2>Measurements</h2>
+        <dl id="metrics">
+          <div><dt>FPS / frame</dt><dd id="m-frame">—</dd></div>
+          <div><dt>Quality</dt><dd id="m-quality">—</dd></div>
+          <div><dt>Render scale</dt><dd id="m-scale">—</dd></div>
+          <div><dt>Draw calls / triangles</dt><dd id="m-draw">—</dd></div>
+          <div><dt>Memory</dt><dd id="m-memory">—</dd></div>
+          <div><dt>Budget violations</dt><dd id="m-violations">—</dd></div>
+          <div><dt>Quality / scale changes</dt><dd id="m-changes">—</dd></div>
+          <div><dt>LOD level</dt><dd id="m-lod">—</dd></div>
+          <div><dt>Pool bytes</dt><dd id="m-pool">—</dd></div>
+          <div><dt>Warm-up runs</dt><dd id="m-warmup">—</dd></div>
+        </dl>
+        <p class="hint">Enable adaptive mode and pipeline effects, then move the camera or add heavy load to watch quality and render scale respond.</p>
+      </section>
+    </aside>
+
+    <div id="fatal" role="alert" hidden>
+      <div class="fatal-card">
+        <p class="eyebrow">Nexus3D performance error</p>
+        <h2 id="fatal-title">The demo could not start</h2>
+        <p id="fatal-message"></p>
+        <button id="fatal-reload" type="button">Reload demo</button>
+      </div>
+    </div>
+
+    <script type="module" src="/performance.ts"></script>
+  </body>
+</html>

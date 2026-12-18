@@ -1,0 +1,110 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = process.cwd();
+
+interface PackageManifest {
+  readonly name: string;
+  readonly version: string;
+  readonly type: string;
+  readonly main: string;
+  readonly module: string;
+  readonly types: string;
+  readonly exports: Record<string, string | Record<string, string>>;
+  readonly files: readonly string[];
+  readonly dependencies?: Record<string, string>;
+  readonly peerDependencies?: Record<string, string>;
+  readonly peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+  readonly devDependencies?: Record<string, string>;
+  readonly scripts?: Record<string, string>;
+  readonly license: string;
+}
+
+function readText(relPath: string): string {
+  return readFileSync(resolve(ROOT, relPath), 'utf8');
+}
+
+const pkg = JSON.parse(readText('package.json')) as PackageManifest;
+const lock = JSON.parse(readText('package-lock.json')) as {
+  version: string;
+  packages: Record<string, { version?: string }>;
+};
+
+describe('package release metadata', () => {
+  it('uses a semver version that matches the lockfile, docs, and changelog', () => {
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
+    const version = pkg.version;
+    expect(lock.version).toBe(version);
+    expect(lock.packages['']?.version).toBe(version);
+    expect(readText('README.md')).toContain(`## What is in version ${version}`);
+    expect(readText('docs/API.md')).toContain(`for version ${version}`);
+    expect(readText('AI_USAGE.md')).toContain(`Version ${version}.`);
+    expect(readText('docs/GAME_INTEGRATION.md')).toContain(`Version ${version}.`);
+    expect(readText('docs/LIMITATIONS.md')).toContain(`Version ${version}.`);
+    expect(readText('docs/RELEASE.md')).toContain(`Version ${version}`);
+    expect(readText('CHANGELOG.md')).toContain(`## ${version} `);
+  });
+
+  it('exports both entry points with types, import, and default targets', () => {
+    expect(pkg.type).toBe('module');
+    const expected = {
+      '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+      './physics': { types: './dist/physics/index.d.ts', import: './dist/physics.js' },
+    } as const;
+    for (const key of ['.', './physics'] as const) {
+      const entry = pkg.exports[key];
+      expect(typeof entry, key).toBe('object');
+      if (typeof entry !== 'object') continue;
+      expect(entry.types).toBe(expected[key].types);
+      expect(entry.import).toBe(expected[key].import);
+      expect(entry.default).toBe(expected[key].import);
+    }
+    expect(pkg.exports['./package.json']).toBe('./package.json');
+    expect(pkg.main).toBe('./dist/index.js');
+    expect(pkg.module).toBe('./dist/index.js');
+    expect(pkg.types).toBe('./dist/index.d.ts');
+  });
+
+  it('keeps runtime dependency and optional peer boundaries', () => {
+    const deps = pkg.dependencies ?? {};
+    const peers = pkg.peerDependencies ?? {};
+    expect(deps['@types/three']).toBe('0.187.0');
+    expect(deps.three).toBeUndefined();
+    expect(deps['@dimforge/rapier3d-compat']).toBeUndefined();
+    expect(peers.three).toBe('>=0.187.0 <0.188.0');
+    expect(peers['@dimforge/rapier3d-compat']).toBe('>=0.12.0 <0.13.0');
+    expect(pkg.peerDependenciesMeta?.['@dimforge/rapier3d-compat']?.optional).toBe(true);
+    expect(pkg.devDependencies?.three).toBe('0.187.0');
+    expect(pkg.devDependencies?.['@dimforge/rapier3d-compat']).toBe('0.12.0');
+    expect(pkg.license).toBe('UNLICENSED');
+    expect(readText('README.md')).toContain('All rights reserved.');
+  });
+
+  it('builds the library when npm installs the package from Git', () => {
+    expect(pkg.scripts?.prepare).toBe('npm run build:lib');
+  });
+
+  it('ships the GitHub sync helper, hook template, and agent instructions', () => {
+    expect(pkg.scripts?.['github:setup']).toBe('node scripts/setup-github.mjs');
+    expect(existsSync(resolve(ROOT, 'scripts/setup-github.mjs'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'scripts/git-hooks/post-commit'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'AGENTS.md'))).toBe(true);
+  });
+
+  it('packs the engine, documentation, and license manifest', () => {
+    for (const entry of ['dist', 'docs', 'demo/showcase-assets/LICENSES.md', 'README.md', 'AI_USAGE.md', 'CHANGELOG.md']) {
+      expect(pkg.files).toContain(entry);
+    }
+    for (const doc of [
+      'docs/GAME_INTEGRATION.md',
+      'docs/LIMITATIONS.md',
+      'docs/RELEASE.md',
+      'docs/examples/game-shell.ts',
+      'docs/SHOWCASE.md',
+      'demo/showcase-assets/LICENSES.md',
+    ]) {
+      expect(existsSync(resolve(ROOT, doc)), doc).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,640 @@
+# Nexus3D API Reference
+
+This reference documents every public export of `nexus3d` and `nexus3d/physics` for version 1.0.0. Every export in the index has a short description and a link to a compiled TypeScript example under [`docs/examples/`](examples/). The examples are part of the TypeScript project, so they fail type checking if an API changes.
+
+- [AI usage guide](../AI_USAGE.md) for agents and new projects.
+- [Game integration guide](GAME_INTEGRATION.md) for adding Nexus3D to a game project.
+- [Recipes](RECIPES.md) for complete task-focused examples.
+- [Error catalog](ERRORS.md) for every error code, cause, and fix.
+- [Known limitations](LIMITATIONS.md) for the supported scope and limits.
+- [Guide app](examples/guide-app/main.ts) is a complete app built from this documentation.
+
+## Import paths and conventions
+
+```ts
+// docs/examples/imports.ts (full file)
+import { createNexus, NexusError, isNexusError } from 'nexus3d';
+import type { NexusErrorCode, NexusOptions } from 'nexus3d';
+import { createPhysics } from 'nexus3d/physics';
+import type { PhysicsWorldApi } from 'nexus3d/physics';
+
+export { createNexus, NexusError, isNexusError, createPhysics };
+export type { NexusErrorCode, NexusOptions, PhysicsWorldApi };
+```
+
+- `nexus3d` exports the engine, scenes, materials, assets, animations, worlds, and errors. It never imports Rapier at runtime or in its browser bundle. The `@types/three` dependency declares a Rapier package dependency, so npm can install Rapier code into `node_modules` even when an app does not import `nexus3d/physics`. See [LIMITATIONS.md](LIMITATIONS.md).
+- `nexus3d/physics` exports the optional Rapier adapter. Install `@dimforge/rapier3d-compat` to use it.
+- `Vec3` values are `[x, y, z]` arrays. Positions are world units. Euler rotations are degrees unless a field says radians; angular velocity is radians per second.
+- Colors accept `#rrggbb`, `rrggbb` (six hex digits), or a 24-bit integer such as `0x4f8cff`.
+- Chainable methods return `this` or the owning handle. `void` methods return nothing.
+- Every handle exposes `id` and most expose `name`. A disposed handle throws `NexusError` with code `DISPOSED`; a disposed scene throws `SCENE_DISPOSED`.
+- Invalid arguments throw `NexusError` with code `INVALID_OPTION`, a full `path` (for example `options.pixelRatio`), a message that includes the path, and a `hint` that names the fix. Numeric range errors also report the received value.
+
+## Export index
+
+The tables below list every public export by module area. All names are exported from `nexus3d` unless the row is in the Physics section (`nexus3d/physics`).
+
+### Core engine
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `createNexus` | function | Creates a Nexus3D engine. The promise resolves after the graphics backend is ready. If WebGPU is not available and `backend` is `auto`, the engine uses WebGL2 and reports the fallback through `fallbackReason` and the `backendfallback` event. | [minimal.ts](examples/minimal.ts) |
+| `Nexus` | class | The public engine handle. Create one with createNexus. | [minimal.ts](examples/minimal.ts) |
+| `Backend` | type | Graphics backend selected at runtime. | [minimal.ts](examples/minimal.ts) |
+| `BackendPreference` | type | Backend preference for engine creation. | [minimal.ts](examples/minimal.ts) |
+| `ColorInput` | type | A color as a hex string or a 24-bit integer. | [minimal.ts](examples/minimal.ts) |
+| `NexusEventMap` | interface | Events emitted by a Nexus3D engine. | [minimal.ts](examples/minimal.ts) |
+| `NexusOptions` | interface | Options for createNexus. | [minimal.ts](examples/minimal.ts) |
+| `NexusStats` | interface | A snapshot of rendering statistics. | [minimal.ts](examples/minimal.ts) |
+| `StatsApi` | interface | The public statistics surface. | [minimal.ts](examples/minimal.ts) |
+| `ToneMappingApi` | interface | Runtime tone mapping controls at `nx.toneMapping`. | [minimal.ts](examples/minimal.ts) |
+| `ToneMappingMode` | type | Tone mapping modes supported by the renderer. | [minimal.ts](examples/minimal.ts) |
+| `ToneMappingOptions` | interface | Partial runtime update for tone mapping. | [minimal.ts](examples/minimal.ts) |
+| `ToneMappingState` | interface | Current tone mapping settings returned by `nx.toneMapping.snapshot()`. | [minimal.ts](examples/minimal.ts) |
+| `Vec3` | type | A three-component vector. | [minimal.ts](examples/minimal.ts) |
+
+### Errors
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `NexusError` | class | An error with a stable code, a path, and a suggested fix. | [errors.ts](examples/errors.ts) |
+| `isNexusError` | function | True when `error` is a NexusError from any Nexus3D module. | [errors.ts](examples/errors.ts) |
+| `NexusErrorCode` | type | Stable error codes for the public API. | [errors.ts](examples/errors.ts) |
+| `NexusErrorOptions` | interface | Optional fields for a NexusError. | [errors.ts](examples/errors.ts) |
+
+### Scenes, cameras, lights, objects, particles, environment
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AmbientLightOptions` | interface | Options for a uniform ambient light. | [scene.ts](examples/scene.ts) |
+| `CameraManagerApi` | interface | Scene camera collection at `scene.cameras`. | [scene.ts](examples/scene.ts) |
+| `CameraOptions` | interface | Options for `scene.cameras.add()`. | [scene.ts](examples/scene.ts) |
+| `DirectionalLightOptions` | interface | Options for a directional light, such as the sun. | [scene.ts](examples/scene.ts) |
+| `GeometryOptions` | type | Geometry kinds supported by the engine. | [scene.ts](examples/scene.ts) |
+| `HemisphereLightOptions` | interface | Options for a hemisphere light with sky and ground colors. | [scene.ts](examples/scene.ts) |
+| `LightBaseOptions` | interface | Fields shared by every light type. | [scene.ts](examples/scene.ts) |
+| `LightManagerApi` | interface | Scene light collection at `scene.lights`. | [scene.ts](examples/scene.ts) |
+| `LightOptions` | type | Union of options for every supported light type. | [scene.ts](examples/scene.ts) |
+| `LightType` | type | Light type names accepted by `scene.lights.add()`. | [scene.ts](examples/scene.ts) |
+| `LodLevel` | interface | One level of detail for a scene object. | [performance.ts](examples/performance.ts) |
+| `LodManagerApi` | interface | LOD collection at `scene.lods`. | [performance.ts](examples/performance.ts) |
+| `LodOptions` | interface | Options for `scene.lods.add()`. | [performance.ts](examples/performance.ts) |
+| `LodState` | interface | Snapshot of one LOD group. | [performance.ts](examples/performance.ts) |
+| `NexusCamera` | interface | A public handle for one camera. | [scene.ts](examples/scene.ts) |
+| `NexusLod` | interface | A distance-based level-of-detail group. | [performance.ts](examples/performance.ts) |
+| `NexusLight` | interface | A public handle for one light. | [scene.ts](examples/scene.ts) |
+| `NexusObject` | interface | A public handle for one scene object. | [scene.ts](examples/scene.ts) |
+| `NexusScene` | interface | A public scene handle. | [scene.ts](examples/scene.ts) |
+| `ObjectManagerApi` | interface | Scene object collection at `scene.objects`. | [scene.ts](examples/scene.ts) |
+| `ObjectOptions` | interface | Options for `scene.objects.add()`. | [scene.ts](examples/scene.ts) |
+| `PointLightOptions` | interface | Options for a point light. | [scene.ts](examples/scene.ts) |
+| `SceneManagerApi` | interface | Scene collection at `nx.scenes`. | [scene.ts](examples/scene.ts) |
+| `SceneOptions` | interface | Options for `nx.scenes.create()`. | [scene.ts](examples/scene.ts) |
+| `SpotLightOptions` | interface | Options for a spot light. | [scene.ts](examples/scene.ts) |
+| `EnvironmentOptions` | interface | Options for scene environment lighting. | [scene.ts](examples/scene.ts) |
+| `EnvironmentPreset` | type | Built-in procedural lighting environments. | [scene.ts](examples/scene.ts) |
+| `EnvironmentState` | interface | Current scene environment settings returned by `scene.environment`. | [scene.ts](examples/scene.ts) |
+| `NexusParticles` | interface | A public handle for one particle system. | [scene.ts](examples/scene.ts) |
+| `ParticleBlending` | type | Blend modes for particle sprites. | [scene.ts](examples/scene.ts) |
+| `ParticleManagerApi` | interface | Scene particle systems. | [scene.ts](examples/scene.ts) |
+| `ParticleOptions` | interface | Options for ParticleManagerApi.add. | [scene.ts](examples/scene.ts) |
+
+### Textures and materials
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `ProceduralTextureOptions` | interface | Options for a procedural texture. | [materials.ts](examples/materials.ts) |
+| `ProceduralTextureType` | type | Built-in procedural texture patterns. | [materials.ts](examples/materials.ts) |
+| `NexusTexture` | interface | A public texture handle. Textures are owned by the engine texture library. | [materials.ts](examples/materials.ts) |
+| `TextureLoadOptions` | interface | Options for loading a texture from a URL. | [materials.ts](examples/materials.ts) |
+| `TextureManagerApi` | interface | The public texture library surface at `nx.textures`. | [materials.ts](examples/materials.ts) |
+| `TextureManagerSnapshot` | interface | Counts of textures in the engine texture library. | [materials.ts](examples/materials.ts) |
+| `TextureWrap` | type | How a texture repeats outside the 0..1 range. | [materials.ts](examples/materials.ts) |
+| `CustomMaterialOptions` | interface | Options for registering a custom Three.js material. | [materials.ts](examples/materials.ts) |
+| `MaterialCompileReport` | interface | Report returned by `nx.materials.compile()`. | [materials.ts](examples/materials.ts) |
+| `MaterialCompileResult` | interface | Compile state of one material on the current backend. | [materials.ts](examples/materials.ts) |
+| `MaterialCompileStatus` | type | Result status for one material compile attempt. | [materials.ts](examples/materials.ts) |
+| `MaterialKind` | type | Material model reported by a material handle, including custom materials. | [materials.ts](examples/materials.ts) |
+| `MaterialLibraryApi` | interface | The public material library surface at `nx.materials`. | [materials.ts](examples/materials.ts) |
+| `MaterialLibrarySnapshot` | interface | Material library state returned by `nx.materials.snapshot()`. | [materials.ts](examples/materials.ts) |
+| `MaterialOptions` | interface | Options for a built-in material. | [materials.ts](examples/materials.ts) |
+| `MaterialPreset` | type | Built-in material presets. | [materials.ts](examples/materials.ts) |
+| `MaterialSide` | type | Face culling side for a material. | [materials.ts](examples/materials.ts) |
+| `MaterialType` | type | Built-in material models. | [materials.ts](examples/materials.ts) |
+| `NexusMaterial` | interface | A public material handle. Materials are owned by the engine material library. | [materials.ts](examples/materials.ts) |
+| `ShaderCacheSnapshot` | interface | Compile cache counts for the current backend. | [materials.ts](examples/materials.ts) |
+| `SubsurfaceOptions` | interface | Cheap translucency settings for the subsurface material model. | [materials.ts](examples/materials.ts) |
+
+### Render pipeline
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AmbientOcclusionOptions` | interface | Ambient occlusion settings. | [pipeline.ts](examples/pipeline.ts) |
+| `AmbientOcclusionState` | interface | Ambient occlusion state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `AntiAliasingMode` | type | Anti-aliasing modes. | [pipeline.ts](examples/pipeline.ts) |
+| `AntiAliasingOptions` | interface | Anti-aliasing settings applied after tone mapping and color grading. | [pipeline.ts](examples/pipeline.ts) |
+| `AntiAliasingState` | interface | Anti-aliasing state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `BloomOptions` | interface | Bloom post-processing settings. | [pipeline.ts](examples/pipeline.ts) |
+| `BloomState` | interface | Bloom state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `ColorGradingOptions` | interface | Color grading settings applied after tone mapping. | [pipeline.ts](examples/pipeline.ts) |
+| `ColorGradingState` | interface | Color grading state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `DepthOfFieldOptions` | interface | Depth of field settings. | [pipeline.ts](examples/pipeline.ts) |
+| `DepthOfFieldState` | interface | Depth of field state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `EffectCost` | interface | Measured cost for one effect and its fallback. | [pipeline.ts](examples/pipeline.ts) |
+| `EffectCostReport` | interface | Result of PipelineApi.measureCost. | [pipeline.ts](examples/pipeline.ts) |
+| `EffectName` | type | Post-processing effects that can be measured and toggled at runtime. | [pipeline.ts](examples/pipeline.ts) |
+| `GlobalIlluminationOptions` | interface | Optional screen-space global illumination settings. | [pipeline.ts](examples/pipeline.ts) |
+| `GlobalIlluminationState` | interface | GI state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `MeasureCostOptions` | interface | Options for PipelineApi.measureCost. | [pipeline.ts](examples/pipeline.ts) |
+| `PipelineApi` | interface | The public render pipeline surface. | [pipeline.ts](examples/pipeline.ts) |
+| `PipelineOptions` | interface | Options for the render pipeline. | [pipeline.ts](examples/pipeline.ts) |
+| `PipelineState` | interface | A read-only view of the current pipeline settings. | [pipeline.ts](examples/pipeline.ts) |
+| `QualityPreset` | type | Quality preset for the render pipeline. | [pipeline.ts](examples/pipeline.ts) |
+| `ScreenSpaceReflectionOptions` | interface | Screen-space reflection settings. | [pipeline.ts](examples/pipeline.ts) |
+| `ScreenSpaceReflectionState` | interface | SSR state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+| `VignetteOptions` | interface | Vignette post-processing settings. | [pipeline.ts](examples/pipeline.ts) |
+| `VolumetricFogOptions` | interface | Volumetric fog settings. | [pipeline.ts](examples/pipeline.ts) |
+| `VolumetricFogState` | interface | Volumetric fog state returned by PipelineApi.snapshot. | [pipeline.ts](examples/pipeline.ts) |
+
+### Assets
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AssetAnimationOptions` | interface | Options for playing an asset animation clip. | [assets.ts](examples/assets.ts) |
+| `AssetDecoderPaths` | interface | Directory layout or explicit files for local decoders. | [assets.ts](examples/assets.ts) |
+| `AssetFormat` | type | Container formats recognized by the asset pipeline. | [assets.ts](examples/assets.ts) |
+| `AssetInstantiateOptions` | interface | Options for `asset.instantiate()`. | [assets.ts](examples/assets.ts) |
+| `AssetLoadOptions` | interface | Options for `nexus.assets.load()`. | [assets.ts](examples/assets.ts) |
+| `AssetManagerApi` | interface | The public asset pipeline surface at `nx.assets`. | [assets.ts](examples/assets.ts) |
+| `AssetManagerSnapshot` | interface | Counters and live resource totals for `nx.assets.snapshot()`. | [assets.ts](examples/assets.ts) |
+| `AssetProgress` | interface | Progress snapshot delivered to `onProgress` while an asset loads. | [assets.ts](examples/assets.ts) |
+| `AssetStats` | interface | Static information about a loaded asset template. | [assets.ts](examples/assets.ts) |
+| `DecoderPathOption` | type | Local decoder location. A string is a base directory that contains a `draco/` and a `ktx2/` folder. An object sets each folder directly. When omitted, Three.js bundled local decoder files are used. | [assets.ts](examples/assets.ts) |
+| `NexusAsset` | interface | A public handle for a loaded asset template. Dispose it when done. | [assets.ts](examples/assets.ts) |
+| `NexusAssetInstance` | interface | A public handle for one asset instance placed in a scene. | [assets.ts](examples/assets.ts) |
+
+### Animations
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AnimationClipChangePayload` | interface | Payload for the `clip` player event. | [animations.ts](examples/animations.ts) |
+| `AnimationClipOptions` | interface | Options for `nx.animations.createClip()`. | [animations.ts](examples/animations.ts) |
+| `AnimationCrossFadeOptions` | interface | Options for `player.crossFadeTo()`. | [animations.ts](examples/animations.ts) |
+| `AnimationEasing` | type | Interpolation between two keyframes. | [animations.ts](examples/animations.ts) |
+| `AnimationEventDefinition` | interface | A named event that fires when the playhead crosses its time. | [animations.ts](examples/animations.ts) |
+| `AnimationEventPayload` | interface | Payload for the `event` player event. | [animations.ts](examples/animations.ts) |
+| `AnimationFinishedPayload` | interface | Payload for the `finished` player event. | [animations.ts](examples/animations.ts) |
+| `AnimationKeyframe` | interface | One keyframe of a procedural track. | [animations.ts](examples/animations.ts) |
+| `AnimationLoopMode` | type | Playback loop modes. | [animations.ts](examples/animations.ts) |
+| `AnimationLoopPayload` | interface | Payload for the `loop` player event. | [animations.ts](examples/animations.ts) |
+| `AnimationManagerApi` | interface | The animation surface at `nx.animations`. | [animations.ts](examples/animations.ts) |
+| `AnimationManagerSnapshot` | interface | Counters returned by `nx.animations.snapshot()`. | [animations.ts](examples/animations.ts) |
+| `AnimationPlayOptions` | interface | Options for `player.play()` and `player.crossFadeTo()`. | [animations.ts](examples/animations.ts) |
+| `AnimationPlayerEventMap` | interface | Events emitted by an animation player. | [animations.ts](examples/animations.ts) |
+| `AnimationPlayerOptions` | interface | Options for `nx.animations.createPlayer()`. | [animations.ts](examples/animations.ts) |
+| `AnimationPlayerSnapshot` | interface | Current state returned by `player.snapshot()`. | [animations.ts](examples/animations.ts) |
+| `AnimationProperty` | type | Object properties that a procedural animation track can drive. | [animations.ts](examples/animations.ts) |
+| `AnimationTarget` | type | A scene object or asset instance that a procedural track can animate. | [animations.ts](examples/animations.ts) |
+| `AnimationTrackOptions` | interface | One procedural track that drives a property of a target. | [animations.ts](examples/animations.ts) |
+| `NexusAnimationClip` | interface | A procedural animation clip handle. | [animations.ts](examples/animations.ts) |
+| `NexusAnimationPlayer` | interface | A clip playback handle with blending and events. | [animations.ts](examples/animations.ts) |
+
+### Worlds
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `BatchLodLevel` | interface | One additional level of detail for a static batch. | [performance.ts](examples/performance.ts) |
+| `BatchOptions` | interface | Options for a static batch. All parts merge into one draw call per level. | [world.ts](examples/world.ts) |
+| `BatchPart` | interface | One part of a merged static batch. Rotation values are in degrees. | [world.ts](examples/world.ts) |
+| `BatchState` | interface | Snapshot of one static batch. | [world.ts](examples/world.ts) |
+| `BatchingApi` | interface | Batching API. | [world.ts](examples/world.ts) |
+| `BatchingState` | interface | Aggregate batching counts. | [world.ts](examples/world.ts) |
+| `CullingOptions` | interface | Options for culling. | [world.ts](examples/world.ts) |
+| `CullingState` | interface | Snapshot of sector culling counts. | [world.ts](examples/world.ts) |
+| `InstanceGroupOptions` | interface | Options for an instanced group. One group draws in one draw call. | [world.ts](examples/world.ts) |
+| `InstanceGroupState` | interface | Snapshot of one instanced group. | [world.ts](examples/world.ts) |
+| `InstanceTransform` | interface | Transform for one instance. Rotation values are in degrees. | [world.ts](examples/world.ts) |
+| `InstancingApi` | interface | Instancing API. | [world.ts](examples/world.ts) |
+| `InstancingState` | interface | Aggregate instancing counts. | [world.ts](examples/world.ts) |
+| `NexusBatch` | interface | One merged static batch in a world. | [world.ts](examples/world.ts) |
+| `NexusInstanceGroup` | interface | One instanced group in a world. | [world.ts](examples/world.ts) |
+| `NexusOccluder` | interface | A visible opaque box that takes part in occlusion culling. | [world.ts](examples/world.ts) |
+| `NexusWorld` | interface | A streaming outdoor world with sky, weather, terrain, water, and sector management. | [world.ts](examples/world.ts) |
+| `OccluderOptions` | interface | Options for an opaque culling box. The box is visible and culls sectors behind it. | [world.ts](examples/world.ts) |
+| `OccluderState` | interface | Occluder snapshot. | [world.ts](examples/world.ts) |
+| `PrecipitationType` | type | Precipitation kind active for a weather state. | [world.ts](examples/world.ts) |
+| `SectorCullReason` | type | Description of why a sector is or is not drawn. | [world.ts](examples/world.ts) |
+| `SectorInfo` | interface | Per-sector snapshot. | [world.ts](examples/world.ts) |
+| `SectorSnapshot` | interface | Snapshot of the sector grid and culling state. | [world.ts](examples/world.ts) |
+| `SectorsApi` | interface | Sector configuration, culling, and occluder API. | [world.ts](examples/world.ts) |
+| `SkyApi` | interface | Sky configuration API. | [world.ts](examples/world.ts) |
+| `SkyOptions` | interface | Options for the sky dome, sun, clouds, and environment lighting. | [world.ts](examples/world.ts) |
+| `SkyState` | interface | Snapshot of the current sky and environment lighting. | [world.ts](examples/world.ts) |
+| `StreamingApi` | interface | Streaming API. | [world.ts](examples/world.ts) |
+| `StreamingOptions` | interface | Options for sector streaming. | [world.ts](examples/world.ts) |
+| `StreamingState` | interface | Snapshot of streaming state. | [world.ts](examples/world.ts) |
+| `TerrainApi` | interface | Terrain API. Terrain tiles stream with sectors. | [world.ts](examples/world.ts) |
+| `TerrainOptions` | interface | Options for procedural terrain shape. | [world.ts](examples/world.ts) |
+| `TerrainState` | interface | Terrain configuration and topology snapshot. | [world.ts](examples/world.ts) |
+| `VegetationApi` | interface | Vegetation API. | [world.ts](examples/world.ts) |
+| `VegetationOptions` | interface | Options for terrain vegetation. | [world.ts](examples/world.ts) |
+| `VegetationState` | interface | Vegetation counts for the current camera and tier. | [world.ts](examples/world.ts) |
+| `WaterApi` | interface | Water API. | [world.ts](examples/world.ts) |
+| `WaterOptions` | interface | Options for the water plane. | [world.ts](examples/world.ts) |
+| `WaterState` | interface | Snapshot of the water plane. | [world.ts](examples/world.ts) |
+| `WeatherApi` | interface | Weather API. | [world.ts](examples/world.ts) |
+| `WeatherOptions` | interface | Options for weather. Changing the weather blends over `transitionSeconds`. | [world.ts](examples/world.ts) |
+| `WeatherState` | interface | Snapshot of the weather state and active blend. | [world.ts](examples/world.ts) |
+| `WeatherType` | type | Built-in weather states. Weather changes blend without recreating the world. | [world.ts](examples/world.ts) |
+| `WorldGeometryKind` | type | Unit geometry shapes used by world instancing and batching. | [world.ts](examples/world.ts) |
+| `WorldManagerApi` | interface | Owns outdoor worlds for scenes of one engine. | [world.ts](examples/world.ts) |
+| `WorldManagerSnapshot` | interface | Manager snapshot. | [world.ts](examples/world.ts) |
+| `WorldMeasurement` | interface | Measurement of a rendered world frame. Read it after `nexus.renderFrame()`. | [world.ts](examples/world.ts) |
+| `WorldOptions` | interface | Options for an outdoor world. All fields are optional. | [world.ts](examples/world.ts) |
+| `WorldSnapshot` | interface | Full world snapshot. | [world.ts](examples/world.ts) |
+| `WorldTier` | type | Supported detail tiers for a NexusWorld. | [world.ts](examples/world.ts) |
+
+### Performance
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AdaptiveQualityOptions` | interface | Options for adaptive quality. | [performance.ts](examples/performance.ts) |
+| `AdaptiveQualityState` | interface | Current adaptive quality settings and counters. | [performance.ts](examples/performance.ts) |
+| `DynamicResolutionOptions` | interface | Options for dynamic resolution. | [performance.ts](examples/performance.ts) |
+| `DynamicResolutionState` | interface | Current dynamic resolution settings and counters. | [performance.ts](examples/performance.ts) |
+| `NexusPool` | interface | A reusable object pool. | [performance.ts](examples/performance.ts) |
+| `PerformanceAction` | type | Action taken by the performance manager after a frame sample. | [performance.ts](examples/performance.ts) |
+| `PerformanceApi` | interface | The public performance surface at `nx.performance`. | [performance.ts](examples/performance.ts) |
+| `PerformanceBudgetOptions` | interface | Frame-time, draw-call, triangle, and memory budget options. | [performance.ts](examples/performance.ts) |
+| `PerformanceBudgetState` | interface | Fully resolved performance budget limits. | [performance.ts](examples/performance.ts) |
+| `PerformanceBudgetStatus` | interface | Current budget comparison returned by `nx.performance.snapshot()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceBudgetValues` | interface | Measured values compared with the performance budget. | [performance.ts](examples/performance.ts) |
+| `PerformanceBudgetViolations` | interface | Which budget limits were exceeded on a frame. | [performance.ts](examples/performance.ts) |
+| `PerformanceCounters` | interface | Performance counters since the last reset. | [performance.ts](examples/performance.ts) |
+| `PerformanceFrameStats` | interface | Frame-time statistics collected by the performance manager. | [performance.ts](examples/performance.ts) |
+| `PerformanceMemoryState` | interface | Memory usage and enforcement counters. | [performance.ts](examples/performance.ts) |
+| `PerformanceOptions` | interface | Options for `nx.performance.configure()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceState` | interface | Complete performance state returned by `nx.performance.snapshot()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceWarmUpState` | interface | Summary of the last shader warm-up. | [performance.ts](examples/performance.ts) |
+| `PoolManagerApi` | interface | Pool collection at `nx.performance.pools`. | [performance.ts](examples/performance.ts) |
+| `PoolManagerSnapshot` | interface | Aggregate pool totals returned by `nx.performance.pools.snapshot()`. | [performance.ts](examples/performance.ts) |
+| `PoolOptions` | interface | Options for `nx.performance.pools.create()`. | [performance.ts](examples/performance.ts) |
+| `PoolSnapshot` | interface | Snapshot of one object pool. | [performance.ts](examples/performance.ts) |
+| `WarmUpOptions` | interface | Options for `nx.performance.warmUp()`. | [performance.ts](examples/performance.ts) |
+| `WarmUpReport` | interface | Result of `nx.performance.warmUp()`. | [performance.ts](examples/performance.ts) |
+
+### Physics (`nexus3d/physics`)
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `createPhysics` | function | Creates a Rapier physics world. This entry point is separate from `nexus3d`. Apps that do not import `nexus3d/physics` do not download Rapier code. | [physics.ts](examples/physics.ts) |
+| `NexusPhysicsBody` | interface | A rigid body handle. | [physics.ts](examples/physics.ts) |
+| `NexusPhysicsCollider` | interface | A collider handle. | [physics.ts](examples/physics.ts) |
+| `NexusPhysicsJoint` | interface | A joint handle. | [physics.ts](examples/physics.ts) |
+| `PhysicsBodyOptions` | interface | Options for `physics.addBody()`. | [physics.ts](examples/physics.ts) |
+| `PhysicsBodyType` | type | Rigid body kinds supported by the physics adapter. | [physics.ts](examples/physics.ts) |
+| `PhysicsColliderOptions` | interface | Options for `body.addCollider()`. | [physics.ts](examples/physics.ts) |
+| `PhysicsJointMotor` | interface | Motor settings for a revolute or prismatic joint. | [physics.ts](examples/physics.ts) |
+| `PhysicsJointOptions` | interface | Options for `physics.addJoint()`. | [physics.ts](examples/physics.ts) |
+| `PhysicsJointType` | type | Joint kinds supported by the physics adapter. | [physics.ts](examples/physics.ts) |
+| `PhysicsOptions` | interface | Options for `createPhysics()`. | [physics.ts](examples/physics.ts) |
+| `PhysicsQueryOptions` | interface | Filters shared by physics queries. | [physics.ts](examples/physics.ts) |
+| `PhysicsRaycastHit` | interface | One ray hit. | [physics.ts](examples/physics.ts) |
+| `PhysicsRaycastOptions` | interface | Options for ray queries. | [physics.ts](examples/physics.ts) |
+| `PhysicsShape` | type | A collider shape description. | [physics.ts](examples/physics.ts) |
+| `PhysicsShapeCastHit` | interface | One shape cast hit. | [physics.ts](examples/physics.ts) |
+| `PhysicsShapeCastOptions` | interface | Options for shape casts. | [physics.ts](examples/physics.ts) |
+| `PhysicsShapeType` | type | Collider shape kinds supported by the physics adapter. | [physics.ts](examples/physics.ts) |
+| `PhysicsSnapshot` | interface | Counters returned by `physics.snapshot()`. | [physics.ts](examples/physics.ts) |
+| `PhysicsWorldApi` | interface | The physics world surface returned by `createPhysics()`. | [physics.ts](examples/physics.ts) |
+
+## Core engine
+
+### `createNexus(options)`
+
+`createNexus(options: NexusOptions): Promise<Nexus>` validates the options, resolves the canvas, creates the WebGPURenderer (with WebGL2 fallback), and returns the ready engine. It rejects with `CANVAS_NOT_FOUND`, `INVALID_CANVAS`, `INVALID_OPTION`, or `INIT_FAILED`.
+
+| `NexusOptions` | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `canvas` | `HTMLCanvasElement \| string` | required | Canvas element or CSS selector. |
+| `backend` | `'auto' \| 'webgl2'` | `'auto'` | `auto` tries WebGPU, then WebGL2. |
+| `autoResize` | `boolean` | `true` | Observe the canvas and call `resize()`. |
+| `pixelRatio` | `number` | browser ratio, capped at 2 | Range `0.25` to `4`. |
+| `antialias` | `boolean` | `true` | Multisample anti-aliasing. |
+| `shadows` | `boolean` | `true` | Global shadow map switch. |
+| `toneMapping` | `ToneMappingMode` | `'aces'` | `aces`, `agx`, `neutral`, or `none`. |
+| `exposure` | `number` | `1` | Range `0.1` to `10`. |
+| `pipeline` | `PipelineOptions` | quality `high`, effects off | See Render pipeline. |
+| `performance` | `PerformanceOptions` | budget `frameMs` `16.67`, adaptive and dynamic resolution off | See Performance. |
+| `decoderPath` | `DecoderPathOption` | Three.js bundled local files | `string` base folder with `draco/` and `ktx2/`, or `{ draco?, ktx2? }`. |
+| `onError` | `(error: NexusError) => void` | none | Called for runtime errors reported by the engine. |
+
+```ts
+// excerpt: docs/examples/guide-app/main.ts lines 36-43
+    const nx = await createNexus({
+      canvas,
+      backend: 'auto',
+      pixelRatio: 1,
+      onError: (error) => {
+        errors.push(error.code);
+      },
+    });
+```
+
+Example: [minimal.ts](examples/minimal.ts).
+
+### `Nexus`
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `canvas` | `HTMLCanvasElement` | Canvas owned by the renderer. |
+| `backend` | `'webgpu' \| 'webgl2'` | Selected backend. |
+| `fallbackReason` | `string \| null` | Why `auto` fell back to WebGL2, or `null`. |
+| `scenes` | `SceneManagerApi` | Scene manager. |
+| `pipeline` | `PipelineApi` | Render pipeline. |
+| `materials` | `MaterialLibraryApi` | Material library. |
+| `textures` | `TextureManagerApi` | Texture library. |
+| `assets` | `AssetManagerApi` | glTF/GLB asset pipeline. |
+| `animations` | `AnimationManagerApi` | Clips and players. |
+| `worlds` | `WorldManagerApi` | Outdoor worlds. |
+| `toneMapping` | `ToneMappingApi` | Runtime tone mapping. |
+| `stats` | `StatsApi` | Rendering statistics. |
+| `performance` | `PerformanceApi` | Budgets, adaptive quality, dynamic resolution, warm-up, memory trims, and pools. |
+| `running`, `disposed` | `boolean` | Loop and lifecycle state. |
+| `start()` | `this` | Starts the animation loop. Emits `backendfallback` once on the first start after a fallback. |
+| `stop()` | `this` | Stops the loop without disposal. |
+| `renderFrame(deltaSeconds = 0)` | `this` | Runs one frame manually, updates LOD groups, samples performance, and emits `frame`. `deltaSeconds` must be a finite number of 0 or more; other values throw `INVALID_OPTION` with path `renderFrame.deltaSeconds`. Throws `NO_ACTIVE_CAMERA` when the active scene has no camera. |
+| `resize()` | `this` | Re-reads the canvas CSS size and updates renderer and cameras. |
+| `on(event, listener)` | `() => void` | Subscribes and returns an unsubscribe function. Listener must be a function. |
+| `once(event, listener)` | `() => void` | Subscribes for one event and returns an unsubscribe function. |
+| `off(event, listener)` | `void` | Removes one listener. |
+| `dispose()` | `Promise<void>` | Stops the loop and releases worlds, scenes, animations, assets, materials, textures, pipeline, renderer, and listeners. Safe to call more than once. |
+
+Engine events (`NexusEventMap`): `backendfallback` (`{ requested, actual, reason }`), `resize` (`{ width, height, pixelRatio }`), `error` (`{ error }`), `dispose` (`undefined`), `frame` (`{ delta, elapsed, frame }` in seconds), `budget` (`{ frame, actual, budget, violations, action }`), and `qualitychange` (`{ action, previousQuality, quality, previousScale, scale, pixelRatio }`).
+
+### Tone mapping
+
+`nx.toneMapping.configure({ mode?, exposure? })` updates tone mapping; omitted fields keep their values. `snapshot()` returns `{ mode, exposure }`. Modes: `aces`, `agx`, `neutral`, `none`. Exposure: `0.1` to `10`. Paths: `toneMapping.mode`, `toneMapping.exposure`. After disposal, `configure()` throws `DISPOSED`.
+
+### Statistics
+
+`nx.stats.snapshot()` returns `NexusStats`: `backend`, `running`, `frames`, `fps`, `frameTimeMs`, `drawCalls`, `triangles`, `width`, `height`, `pixelRatio`, and `memory` (`{ geometries, textures, programs, renderTargets, totalBytes }`). `width` and `height` are CSS pixels. `fps` starts at `0` until the rolling window has enough frames.
+
+Example: [minimal.ts](examples/minimal.ts).
+
+## Scenes, cameras, lights, objects, and particles
+
+### Scenes
+
+`nx.scenes.create(options?)` creates a `NexusScene`; the first scene becomes active. `setActive(scene)` selects one, `active` returns the active scene or `null`, `list()` returns a copy, and `remove(scene)` removes and disposes it.
+
+`SceneOptions`: `name?`, `background?: ColorInput | null`, `environment?: EnvironmentOptions`. Default background is `#0b0d12`; `null` clears it.
+
+`NexusScene` members: `id`, `name`, `cameras`, `lights`, `objects`, `particles`, `lods`, `environment` (`EnvironmentState | null`), `disposed`, `resourceCount`, `setBackground(color | null)`, `setEnvironment(options | null)`, and `dispose()`. `resourceCount` counts tracked scene resources: cameras, lights, objects, particle systems, asset instances, and world resources attached to the scene.
+
+### Cameras
+
+`scene.cameras.add(options?)` returns a `NexusCamera`; the first camera becomes active. `setActive(camera)` switches the render camera, `active` reports the current camera or `null`, and `list()` returns a copy. A camera from another scene throws `UNKNOWN_CAMERA`.
+
+`CameraOptions`: `name?`, `fov?` (`1` to `179`, default `50`), `near?` (default `0.1`), `far?` (default `1000`, must be greater than `near`), `position?` (default `[0, 0, 5]`), and `lookAt?` (default `[0, 0, 0]`).
+
+`NexusCamera`: `id`, `name`, `fov`, `aspect`, `setPosition(x, y, z)`, `lookAt(x, y, z)`, `setFov(fov)`, `setNear(near)`, `setFar(far)`, and `dispose()`.
+
+### Lights
+
+`scene.lights.add(options)` adds a `NexusLight`; `list()` returns a copy. `LightOptions` is a union of `AmbientLightOptions`, `HemisphereLightOptions`, `DirectionalLightOptions`, `PointLightOptions`, and `SpotLightOptions`. All accept `name?` and `intensity?` (`0` to `1000`, default `1`).
+
+| Type | Fields and defaults |
+| --- | --- |
+| `ambient` | `color` (`#ffffff`). |
+| `hemisphere` | `skyColor` (`#ffffff`), `groundColor` (`#444444`). |
+| `directional` | `color`, `position` (`[0, 5, 0]`), `target` (`[0, 0, 0]`), `castShadow` (`false`), `shadowMapSize` (`1024`, integer `64` to `4096`), `shadowCameraSize` (`10`), `shadowNear` (`0.1`), `shadowFar` (`50`, greater than `shadowNear`), `shadowBias` (`-0.0005`, range `-0.01` to `0.01`), `shadowNormalBias` (`0.02`, range `0` to `1`). |
+| `point` | `color`, `position` (`[0, 5, 0]`), `distance` (`0` = unlimited), `decay` (`2`), `castShadow` (`false`), `shadowMapSize`, `shadowBias`, `shadowNormalBias`. |
+| `spot` | `color`, `position` (`[0, 5, 0]`), `target` (`[0, 0, 0]`), `angle` (`45` degrees, range `1` to `89`), `penumbra` (`0.2`, range `0` to `1`), `distance` (`0`), `decay` (`2`), `castShadow` (`false`), `shadowMapSize`, `shadowNear`, `shadowFar`, `shadowBias`, `shadowNormalBias`. |
+
+`NexusLight`: `id`, `name`, `type`, `setIntensity`, `setColor`, `setPosition(x, y, z)`, `setTarget(x, y, z)`, `setDistance`, `setDecay`, `setAngle`, `setPenumbra`, and `dispose()`. A setter that a light type does not support throws `INVALID_OPTION` with the setter path.
+
+### Objects and geometry
+
+`scene.objects.add(options)` returns a `NexusObject`; `list()` returns a copy; `remove(object)` disposes and removes it.
+
+`ObjectOptions`: `name?`, `geometry` (`GeometryOptions`), `material?` (`MaterialOptions | NexusMaterial`), `position?` (`[0, 0, 0]`), `rotation?` in degrees (`[0, 0, 0]`), `scale?` (`[x, y, z]` or positive number, default `1`), `castShadow?` (`true`), `receiveShadow?` (`true`), and `visible?` (`true`).
+
+`GeometryOptions` variants:
+
+- `{ type: 'box', width?, height?, depth? }` (each default `1`).
+- `{ type: 'sphere', radius?, widthSegments?, heightSegments? }` (`radius` `1`, segments `32`/`16`).
+- `{ type: 'plane', width?, height?, widthSegments?, heightSegments? }` (`width`/`height` `1`, segments `1`/`1`).
+
+`NexusObject`: `id`, `name`, `material` (library handle or `null`), `setPosition`, `setRotation` (degrees), `setScale`, `setVisible`, `setMaterial(options | handle)`, and `dispose()`. A material handle from another engine throws `UNKNOWN_MATERIAL`; a texture from another engine throws `UNKNOWN_TEXTURE`.
+
+### Level of detail
+
+`scene.lods.add(options)` creates a `NexusLod`; `list()` and `snapshot()` return copies. `LodOptions`: `name?`, `levels` (`LodLevel[]`: `{ distance, object }`, ordered nearest to farthest with strictly increasing distances; the last level stays active at larger distances), `distanceScale?` (`0.01` to `100`, default `1`), `hysteresis?` (`0` to `0.5`, default `0.1`), and `enabled?` (default `true`). Each object can belong to one LOD group only; objects must belong to the same scene. `NexusLod`: `id`, `name`, `levelCount`, `activeLevel` (`-1` when disabled), `enabled`, `setEnabled(enabled)`, `setDistanceScale(scale)`, `snapshot()` (`LodState`), and `dispose()`. `nx.renderFrame()` updates LOD groups from the active camera distance. Disabling shows every level; a group created with `enabled: false` also shows every level. Disposing leaves visibility unchanged. Mutating calls after disposal throw `DISPOSED`; `snapshot()` remains readable; a disposed scene throws `SCENE_DISPOSED`.
+
+### Particles
+
+`scene.particles.add(options?)` returns a `NexusParticles`; `list()` returns a copy.
+
+`ParticleOptions`: `name?`, `count?` (integer `1` to `50000`, default `300`), `position?` (`[0, 0, 0]`), `color?` (`#9fd4ff`), `size?` (`0.01` to `10`, default `0.12`), `speed?` (`0.1` to `10`, default `0.6`), `spread?` (`0` to `50`, default `1.5`), `height?` (`0.1` to `50`, default `3`), `opacity?` (`0` to `1`, default `0.85`), `blending?` (`additive` default, or `normal`), and `fallback?` (default `false`).
+
+`NexusParticles`: `id`, `name`, `count`, `position`, `enabled`, `fallbackActive`, `setEnabled`, `setFallback`, `setPosition(x, y, z)`, `setOpacity`, and `dispose()`.
+
+### Environment lighting
+
+`scene.setEnvironment(options | null)` changes image-based lighting. `EnvironmentOptions`: `preset?` (`studio`, `neutral`, `sunset`, `night`; default `studio`), `texture?` (equirectangular `NexusTexture` from the same engine), `intensity?` (`0` to `20`, default `1`), and `rotation?` (degrees around Y, `-360` to `360`, default `0`). `preset` and `texture` cannot be combined. Omitted fields keep their values; `null` clears the environment. `scene.environment` returns `{ preset, textureId, intensity, rotation }` or `null`.
+
+Example: [scene.ts](examples/scene.ts).
+
+## Textures and materials
+
+### Textures
+
+`nx.textures.create(options)` generates a procedural texture. `ProceduralTextureOptions`: `type` (`checker`, `gradient`, `noise`, `normal`), `name?`, `width?`/`height?` (integer `1` to `1024`, default `64`; height defaults to width), `cells?` (integer `1` to `64`, default `8`), `colorA?`, `colorB?`, `strength?` (`0` to `10`, default `1`), `repeat?` (`[u, v]`, default `[1, 1]`), `offset?` (default `[0, 0]`), and `wrap?` (`repeat` default, or `clamp`).
+
+`nx.textures.load(url, options?)` loads an image texture and rejects with `TEXTURE_LOAD_FAILED` (path `texture.url`) when loading or decoding fails. `TextureLoadOptions`: `name?`, `repeat?`, `offset?`, `wrap?`. An empty or non-string URL rejects with `INVALID_OPTION`.
+
+`NexusTexture`: `id`, `name`, `width`, `height`, `source` (`procedural` or `loaded`), `disposed`, and `dispose()`. Map slots choose color space: color maps and environment textures use sRGB; data maps use linear data. `nx.textures.list()` includes disposed handles; `snapshot()` returns `{ count, live, procedural, loaded }`. Using a disposed texture throws `DISPOSED`; using a texture from another engine throws `UNKNOWN_TEXTURE`.
+
+### Materials
+
+`nx.materials.create(options?)` creates or reuses a built-in `NexusMaterial`. Identical options share a handle, including identical names; give different names for distinct handles. `MaterialOptions` includes:
+
+- Basic: `preset?`, `type?` (`standard`, `physical`, `subsurface`), `name?`, `color?` (`#cccccc`), `metalness?` (`0`), `roughness?` (`0.5`), `emissive?` (`#000000`), `emissiveIntensity?` (`1`, `0` to `10`), `opacity?` (`1`), `transparent?` (true when opacity is below 1), `alphaTest?` (`0`), `depthWrite?` (`true`), and `side?` (`front`, `back`, `double`).
+- Maps: `map?`, `normalMap?`, `normalScale?`, `roughnessMap?`, `metalnessMap?`, `emissiveMap?`, `displacementMap?`, `displacementScale?`, `displacementBias?`, `aoMap?`, `aoMapIntensity?`, `alphaMap?`, `transmissionMap?`, and `thicknessMap?`. All maps accept `NexusTexture` handles from the same engine.
+- Physical fields: `transmission?`, `thickness?`, `ior?`, `attenuationColor?`, `attenuationDistance?`, `clearcoat?`, `clearcoatRoughness?`, `sheen?`, `sheenColor?`, `sheenRoughness?`, `specularIntensity?`, `specularColor?`, `iridescence?`, `anisotropy?`, and `dispersion?`. Incompatible fields throw `INVALID_OPTION` with the field path.
+- Subsurface: `subsurface?: SubsurfaceOptions` with `color?`, `distortion?` (`0` to `1`), `ambient?` (`0` to `5`), `attenuation?` (`0` to `5`), `power?` (`0.1` to `20`), and `scale?` (`0` to `100`). It infers the `subsurface` model.
+
+Presets: `standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, and `subsurface`. A preset supplies base values before explicit fields are applied.
+
+`NexusMaterial`: `id`, `name`, `type` (`standard`, `physical`, `subsurface`, or `custom`), `preset` (or `null`), `custom`, and `disposed`.
+
+`nx.materials.createCustom(threeMaterial, options?)` registers a Three.js material instance (for example a TSL `MeshStandardNodeMaterial`) and returns a `NexusMaterial`. `CustomMaterialOptions`: `name?`. Repeated registration of the same instance returns the same handle. Unsupported material classes such as GLSL `ShaderMaterial` compile with `status: 'unsupported'` and a `limit` instead of failing.
+
+`nx.materials.disposeCustom(handle)` releases a custom material handle and its Three.js material. It accepts only custom handles from this engine; built-in handles throw `INVALID_OPTION` and handles from another engine throw `UNKNOWN_MATERIAL`. Calling it again on its own disposed handle while the engine is live is a no-op; calling it after engine disposal throws `DISPOSED`.
+
+`nx.materials.compile(target?)` compiles one handle, an array of handles, or all live materials on the current backend. `MaterialCompileReport`: `backend`, `results`, `compiled`, `unsupported`. `MaterialCompileResult`: `materialId`, `name`, `type`, `backend`, `status` (`compiled` or `unsupported`), `cached`, and `limit?`. Results are cached per backend and material id; setting `needsUpdate = true` on a custom material invalidates its cache entry. Failed compiles reject with `MATERIAL_COMPILE_FAILED` (path `material`).
+
+`nx.materials.list()` returns a copy of live handles. `nx.materials.snapshot()` returns `MaterialLibrarySnapshot`: `materials`, `builtIn`, `custom`, `cacheHits`, and `shaderCache` (`{ backend, entries, compiled, unsupported, hits }`).
+
+Example: [materials.ts](examples/materials.ts).
+
+## Render pipeline
+
+`nx.pipeline.configure(options)` updates pipeline settings; omitted sections and fields keep their values. Passing an effect options object enables that effect unless `enabled: false`. `PipelineOptions` accepts `quality?` (`low`, `medium`, `high`; default `high`) and booleans or option objects for every effect:
+
+| Effect | Options type | Defaults when enabled |
+| --- | --- | --- |
+| `bloom` | `BloomOptions` | `strength` `0.45` (`0` to `5`), `radius` `0.5` (`0` to `1`), `threshold` `0.85` (`0` to `10`), `fallback` `false`. |
+| `vignette` | `VignetteOptions` | `strength` `0.35` (`0` to `1`), `softness` `0.4` (`0` to `1`). |
+| `ao` | `AmbientOcclusionOptions` | `radius` `0.5`, `thickness` `1`, `intensity` `1`, `samples` `12` (integer `4` to `32`), `resolutionScale` `0.5`, `fallback` `false`. |
+| `ssr` | `ScreenSpaceReflectionOptions` | `intensity` `1`, `maxDistance` `8`, `thickness` `0.5`, `quality` `0.5`, `resolutionScale` `0.5`, `fallback` `false`. |
+| `gi` | `GlobalIlluminationOptions` | `intensity` `1`, `radius` `4`, `thickness` `1`, `slices` `2` (integer `1` to `4`), `steps` `8` (integer `1` to `32`), `resolutionScale` `0.5`, `fallback` `false`. |
+| `fog` | `VolumetricFogOptions` | `density` `0.08`, `color` `#9db7d9`, `scattering` `0.8`, `height` `1.5`, `falloff` `0.35`, `maxDistance` `35`, `fallback` `false`. |
+| `dof` | `DepthOfFieldOptions` | `focusDistance` `4`, `focalLength` `1.5`, `bokehScale` `2`, `fallback` `false`. |
+| `colorGrading` | `ColorGradingOptions` | `brightness` `1`, `contrast` `1.08`, `saturation` `1.12`, `temperature` `0.08`, `tint` `0`, `fallback` `false`. |
+| `antiAliasing` | `AntiAliasingOptions` | `mode` `smaa` (or `fxaa`), `fallback` `false`. |
+
+`nx.pipeline.snapshot()` returns `PipelineState`: `quality`, `renderScale`, `active`, `effects` (enabled effect names in render order), and the state object for every effect, including `fallbackActive` where a fallback exists.
+
+`nx.pipeline.measureCost(options?)` measures wall-clock frame cost for each effect and fallback and restores the pipeline and particles. `MeasureCostOptions`: `frames?` (integer `1` to `30`, default `4`), `warmup?` (integer `0` to `20`, default `2`), and `effects?` (`readonly EffectName[]`, default all). It rejects with `NO_ACTIVE_CAMERA` when the active scene has no camera. `EffectCostReport`: `backend`, `method` (`raf` or `timer`), `frames`, and `effects` (`EffectCost[]` with `effect`, `present`, `baselineMs`, `enabledMs`, `costMs`, `fallbackMs`, `fallbackCostMs`, and `fallback`).
+
+Example: [pipeline.ts](examples/pipeline.ts).
+
+## Assets
+
+`nx.assets.load(url, options?)` loads glTF 2.0 (`.gltf`) or GLB (`.glb`) and resolves with a `NexusAsset`. `AssetLoadOptions`: `cacheKey?` (default resolved URL), `headers?`, `onProgress?` (`AssetProgress`), and `signal?`. `AssetProgress`: `phase` (`download`, `parse`, `done`), `loaded`, `total` (0 when unknown), and `ratio` (`0` to `1`).
+
+`NexusAsset`: `id`, `name`, `url`, `format` (`gltf` or `glb`), `disposed`, `stats` (`AssetStats`), `materials`, `animationNames`, `instantiate(options)`, and `dispose()`. `AssetStats`: `format`, `bytes`, `nodes`, `meshes`, `geometries`, `materials`, `textures`, `compressedTextures`, `animations`, `animationNames`, and `triangles`. Converted materials are registered in `nx.materials` while the template is alive.
+
+`asset.instantiate(options)` creates an independent `NexusAssetInstance`. `AssetInstantiateOptions`: `scene` (required, same engine), `name?`, `position?`, `rotation?` (degrees), `scale?` (`number | Vec3`, default `1`), `castShadow?`, `receiveShadow?`, `visible?`, and `autoplay?` (`string | number | boolean`).
+
+`NexusAssetInstance`: `id`, `name`, `assetId`, `object` (native root `Group`), `materials`, `animationNames`, `disposed`, `activeAnimation`, `setPosition`, `setRotation` (degrees), `setScale`, `setVisible`, `playAnimation(clip?, options?)`, `stopAnimation()`, `updateAnimation(deltaSeconds)`, and `dispose()`. `AssetAnimationOptions`: `loop?` (`AnimationLoopMode`, default `repeat`) and `speed?` (`0` to `100`, default `1`).
+
+Caching and lifecycle: concurrent and repeated loads share downloads by `cacheKey`; parsed templates are shared by handles and instances through reference counts. `asset.dispose()` releases one load handle; the template is freed when the last handle and instance are gone. `instance.dispose()` removes an instance and frees its mixer. `nx.assets.clearCache()` drops cached source data without touching live assets. `AssetManagerSnapshot` fields: `assets`, `templates`, `instances`, `downloads`, `cacheHits`, `parses`, `cancelled`, `failed`, `pending`, `cacheEntries`, `geometries`, `materials`, `textures`, and `animations`. `list()` returns live handles; `listInstances()` returns live instances.
+
+Asset error codes: `ASSET_LOAD_FAILED`, `ASSET_INVALID_FORMAT`, `ASSET_UNSUPPORTED`, and `ASSET_ABORTED`. A scene from another engine throws `UNKNOWN_SCENE` (path `asset.instantiate.scene`). See [ERRORS.md](ERRORS.md).
+
+Example: [assets.ts](examples/assets.ts).
+
+## Animations
+
+`nx.animations.createClip(options)` creates a `NexusAnimationClip`. `AnimationClipOptions`: `name?`, `duration?` (seconds; defaults to the last key or event time), `tracks?`, `events?`, and `loop?` (`once`, `repeat`, `pingpong`; default `repeat`). A track (`AnimationTrackOptions`) has `target` (`NexusObject | NexusAssetInstance`), `property` (`position`, `rotation` in degrees, `scale`, `visible`), and `keys` in increasing time order. `AnimationKeyframe`: `time` (seconds), `value` (`Vec3` or boolean for `visible`), and `easing?` (`linear`, `step`, `easeIn`, `easeOut`, `easeInOut`). `AnimationEventDefinition`: `name`, `time`, and `payload?`.
+
+`nx.animations.createPlayer(options?)` creates a `NexusAnimationPlayer`. `AnimationPlayerOptions`: `target?` (asset instance) and `name?`. A player without a target plays procedural clips. With an asset target, a string or index selects a glTF clip; a clip handle still selects a procedural clip. Do not mix `instance.playAnimation()` and an asset player on the same instance.
+
+`play(clip, options?)`: `AnimationPlayOptions` has `loop?`, `speed?` (`0` to `100`), `weight?` (`0` to `1`), `fadeIn?` (seconds), and `restart?` (default `true`). `crossFadeTo(clip, durationSeconds?, { loop?, speed?, weight? })` blends to another clip. `stop({ fadeOut? })` stops playback and restores the base pose. Other methods: `pause()`, `resume()`, `seek(time)` (does not fire events), `setSpeed(speed)`, `setWeight(weight)`, `update(deltaSeconds)`, `on(event, listener)`, `off(event, listener)`, `snapshot()`, and `dispose()`.
+
+Player events (`AnimationPlayerEventMap`): `event` (`{ clip, name, time, payload? }`), `finished` (`{ clip }`), `loop` (`{ clip, count }`), and `clip` (`{ clip, previous }`). `AnimationPlayerSnapshot`: `clip`, `time`, `duration`, `speed`, `weight`, `paused`, `playing`, `actions`, and `disposed`.
+
+`NexusAnimationClip`: `id`, `name`, `duration`, `trackCount`, `eventNames`, `defaultLoop`, `disposed`, and `dispose()`; disposing a clip stops players that use it and restores base poses. `nx.animations.snapshot()` returns `{ clips, players, activePlayers }`; `listClips()` and `listPlayers()` return copies.
+
+Example: [animations.ts](examples/animations.ts).
+
+## Living worlds
+
+`nx.worlds.create(scene, options?)` creates a `NexusWorld` attached to a scene of the same engine. `worlds.list()`, `worlds.snapshot()` (`{ worlds, tiers, stats }`), and `worlds.supportedTiers` (`low`, `medium`, `high`). A foreign scene throws `UNKNOWN_SCENE`; a disposed scene throws `SCENE_DISPOSED`; a disposed engine throws `DISPOSED`. `nx.renderFrame(dt)` advances every live world. Disposing a world removes its resources, restores the previous environment and fog, and removes it from the list.
+
+`WorldOptions`: `name?`, `tier?` (`low`, `medium`, `high`; default `medium`), `seed?` (integer, default `1337`), `size?` (terrain width and depth, `32` to `160`, default `96`), and the `sky`, `weather`, `terrain`, `vegetation`, `water`, `streaming`, and `culling` sections. The sector grid uses 24 m sectors.
+
+### Sky and weather
+
+`sky.configure(options)` (`SkyOptions`: `timeOfDay?` `0` to `24`, `azimuth?` `-360` to `360`, `sunIntensity?` `0` to `4`, `environmentIntensity?` `0` to `4`, `cloudSpeed?` `0` to `4`, `radius?` `40` to `1000`) updates sky, lighting, clouds, fog, and environment immediately. `sky.snapshot()` returns `SkyState` with time, azimuth, sun direction and elevation, colors, cloud values, sun intensity and visibility, hemisphere/environment lighting, environment preset, radius, and wind.
+
+`weather.configure(options)` starts a weather blend. `WeatherOptions`: `type?` (`clear`, `cloudy`, `rain`, `storm`, `snow`, `fog`; default `clear`), `intensity?` (`0` to `1`), `transitionSeconds?` (`0` to `60`, default `2`), and `wind?` (`0` to `4`). There is no separate shorthand method; use `configure({ type, ... })`. Later changes blend over `transitionSeconds` without recreating resources. `weather.snapshot()` returns `WeatherState`: `type`, `fromType`, `intensity`, `transitionSeconds`, `progress`, `transitioning`, `wind`, `cloudCover`, `cloudOpacity`, `precipitation`, `precipitationType`, `precipitationCount`, `sunFactor`, and `fogDensity`.
+
+### Terrain, vegetation, and water
+
+- `world.terrain`: `configure({ heightScale?, hills?, seed? })` (`heightScale` `0.1` to `5`, `hills` `0` to `2`), `heightAt(x, z)`, and `snapshot()` (`TerrainState`: `size`, `seed`, `heightScale`, `hills`, `sectorSize`, `gridWidth`, `gridDepth`, `segmentsPerSector`, `minHeight`, `maxHeight`, `totalTriangles`, `loadedTiles`).
+- `world.vegetation`: `configure({ enabled?, density? })` (`density` `0` to `2`), `regenerate()`, and `snapshot()` (`VegetationState`: `enabled`, `density`, `grassPerSector`, `treesPerSector`, `loadedGrass`, `loadedTrees`, `totalInstances`, `drawCallsPerSector`).
+- `world.water`: `configure({ enabled?, level?, color?, opacity?, waveScale?, waveSpeed? })` (`level` `-20` to `20`, `opacity` `0` to `1`, `waveScale` `0` to `2`, `waveSpeed` `0` to `4`), and `snapshot()` (`WaterState`: `enabled`, `level`, `color`, `opacity`, `waveScale`, `waveSpeed`, `size`).
+
+### Streaming, sectors, and culling
+
+- `world.streaming`: `configure({ enabled?, radius? })` (`radius` `0` to `400`), `update(cameraPosition?)`, and `snapshot()` (`StreamingState`: `enabled`, `radius`, `loadedSectors`, `totalSectors`, `loads`, `unloads`, `residentBytes`, `lastCameraPosition`).
+- `world.sectors`: `list()` (`SectorInfo[]`), `snapshot()` (`SectorSnapshot`: grid, counts, `residentBytes`, `drawCalls`, `culling`, `occluderCount`), `refresh()`, `setCulling({ frustum?, occlusion? })`, `addOccluder(options)`, and `listOccluders()`. `SectorInfo` has `id`, `ix`, `iz`, bounds (`minX`, `maxX`, `minZ`, `maxZ`, `centerX`, `centerZ`), `loaded`, `visible`, `culledBy` (`none`, `streaming`, `frustum`, `occlusion`), `distance`, `triangles`, `residentBytes`, `grass`, `trees`, `props`, `drawCalls`, and `occluders`. `CullingState` has `frustum`, `occlusion`, `total`, `loaded`, `visible`, `frustumCulled`, `occlusionCulled`, and `streamingHidden`.
+- `OccluderOptions`: `name?`, `position` (Vec3), `size` (Vec3, each axis `> 0` and at most `400`), `color?`, and `enabled?`. `NexusOccluder`: `id`, `name`, `enabled`, `setEnabled`, `setPosition(x, y, z)`, `setSize(x, y, z)`, `snapshot()` (`OccluderState`), and `dispose()`.
+
+### Instancing and batching
+
+- `world.instancing.add(options)` creates a `NexusInstanceGroup`; `list()` and `snapshot()` (`{ groups, instances, drawCalls }`). `InstanceGroupOptions`: `name?`, `geometry?` (`box`, `sphere`, `cylinder`, `cone`; default `box`), `size?`, `color?`, `roughness?`, `metalness?`, `transforms` (`InstanceTransform[]` with `position?`, `rotation?` in degrees, `scale?`, `color?`), `castShadow?`, and `receiveShadow?`. `NexusInstanceGroup`: `id`, `name`, `count`, `visible`, `setVisible`, `setTransform(index, transform)`, `snapshot()` (`InstanceGroupState`), and `dispose()`.
+- `world.batching.add(options)` creates a `NexusBatch`; `list()` and `snapshot()` (`{ batches, parts, triangles, drawCalls, lodBatches }`). `BatchOptions`: `name?`, `parts` (`BatchPart[]`: `geometry`, `size?`, `position?`, `rotation?`, `scale?`, `color?`), `lod?` (`BatchLodLevel[]`: `{ distance, parts }`, up to 4 additional levels with increasing distances), `lodHysteresis?` (`0` to `0.5`, default `0.1`), `color?`, `roughness?`, `metalness?`, `castShadow?`, and `receiveShadow?`. `NexusBatch`: `id`, `name`, `partCount`, `triangles`, `drawCalls` (`1`), `visible`, `levelCount`, `activeLevel`, `setVisible`, `snapshot()` (`BatchState`), and `dispose()`. Each level merges into one mesh; `world.update()` switches levels by camera distance with hysteresis. `triangles` reports the active level.
+
+`world.update(deltaSeconds)` advances weather, water, clouds, streaming, and culling. `world.advance(seconds, step?)` advances in fixed steps without rendering. `world.snapshot()` returns `WorldSnapshot` with all states. `world.measure()` returns `WorldMeasurement` for the last rendered frame: tier, draw calls, triangles, geometries, textures, total and resident bytes, loaded/visible/total sectors, and frustum/occlusion/streaming hidden counts. Calls after disposal throw `DISPOSED`.
+
+Example: [world.ts](examples/world.ts).
+
+## Performance
+
+`nx.performance` is the performance surface. `PerformanceOptions` has three optional sections: `budget`, `adaptive`, and `dynamicResolution`. `configure(options)` merges omitted fields and returns `this`. `snapshot()` returns `PerformanceState`: `budget`, `adaptive`, `dynamicResolution`, `frame`, `memory`, `pools`, `warmUp`, and `counters`. `resetStats()` clears frame statistics and counters while keeping settings, quality, and render scale. `trimMemory()` clears asset caches and pool free lists and returns the estimated bytes freed. `warmUp(options?)` compiles materials and renders warm-up frames. Mutating calls after disposal throw `DISPOSED`; `snapshot()` remains readable.
+
+### Budgets
+
+`PerformanceBudgetOptions`: `frameMs?` (`0` to `1000`, default `16.67`; `0` disables), `drawCalls?` (integer `0` to `10000000`, default `0`), `triangles?` (integer `0` to `1000000000`, default `0`), and `memoryBytes?` (integer `0` to `1000000000000000`, default `0`). A value of `0` disables that limit. Each rendered frame compares measured values with the limits; the frame-time limit compares the current frame sample. `PerformanceBudgetValues`: `frameMs`, `drawCalls`, `triangles`, `memoryBytes` (renderer total plus asset cache plus pool bytes). `PerformanceBudgetViolations`: booleans for each limit. `PerformanceBudgetStatus`: `withinBudget`, `violations`, `actual`, and `budget`. A violation emits the `budget` event and increments `counters.budgetViolations`; a memory violation also trims asset caches and pool free lists. Budget checks never throw.
+
+### Adaptive quality and dynamic resolution
+
+`AdaptiveQualityOptions`: `enabled?` (default `false`), `targetFrameMs?` (`0.1` to `1000`, default the frame budget or `16.67`), `minQuality?` (default `low`), `maxQuality?` (default `high`), `hysteresis?` (`0` to `0.5`, default `0.1`), `downshiftFrames?` (integer `1` to `600`, default `30`), `upshiftFrames?` (integer `1` to `3600`, default `90`), and `cooldownFrames?` (integer `0` to `600`, default `30`). `DynamicResolutionOptions`: `enabled?` (default `false`), `targetFrameMs?`, `minScale?` (`0.25` to `1`, default `0.5`), `maxScale?` (`0.25` to `1`, default `1`), `step?` (`0.01` to `0.5`, default `0.05`), `hysteresis?`, `downshiftFrames?` (default `20`), `upshiftFrames?` (default `60`), and `cooldownFrames?` (default `20`).
+
+The controller uses an exponential moving average of frame time, a hysteresis band around the target, consecutive-frame counters, and a cooldown after every change. It also remembers each level that caused a downshift: a quick return to that level is blocked until the lower level is stable for a recovery period (600 frames, doubled for each repeated failure, capped at 8×) or frame time is below 80% of the fast threshold. After a second failure, the full recovery period is required. This prevents feedback oscillation when frame time depends on quality or render scale. Dynamic resolution acts before adaptive quality: slow frames lower the render scale to `minScale` first, then quality steps down; fast frames raise the render scale to `maxScale` first, then quality steps up. Dynamic resolution sets the renderer pixel ratio to the base pixel ratio multiplied by the scale. Quality changes call `nx.pipeline.configure({ quality })`. Each change emits `qualitychange` and increments the matching counter. `AdaptiveQualityState` and `DynamicResolutionState` include the resolved settings, current `quality` or `scale`, `effectivePixelRatio`, change counts, and `lastAction`.
+
+### Frame statistics and memory
+
+`PerformanceFrameStats`: `samples`, `averageMs`, `minMs`, `maxMs`, `p95Ms` (recent 120-sample window), `emaMs`, and `fps`. A frame sample uses `deltaSeconds * 1000` when `deltaSeconds > 0`, otherwise the measured wall time of the frame. `PerformanceMemoryState`: `usedBytes`, `limitBytes`, `overBudget`, `rendererBytes`, `cacheBytes`, `poolBytes`, `trims`, and `freedBytes`. `PerformanceCounters`: `frames`, `budgetViolations`, `qualityChanges`, `resolutionChanges`, `memoryTrims`, and `warmUps`.
+
+### Shader warm-up
+
+`warmUp(options?)` returns a `WarmUpReport`. `WarmUpOptions`: `frames?` (integer `0` to `10`, default `2`), `materials?` (default `true`), `pipeline?` (default `true`), and `scene?` (default the active scene). It compiles live materials with `nx.materials.compile()`, then renders warm-up frames through the pipeline without emitting `frame` events. `WarmUpReport`: `backend`, `frames`, `durationMs`, `materials` (`MaterialCompileReport | null`), `programsBefore`, `programsAfter`, `programsAdded`, `geometries`, `textures`, `renderTargets`, and `totalBytes`. It rejects with `NO_ACTIVE_CAMERA` when the scene has no camera, `SCENE_DISPOSED` for a disposed scene, and `DISPOSED` after engine disposal. `PerformanceWarmUpState`: `runs`, `lastDurationMs`, `lastProgramsAdded`, and `lastFrames`.
+
+### Object pools
+
+`nx.performance.pools` is a `PoolManagerApi` with `create(options)`, `list()`, `snapshot()` (`PoolManagerSnapshot`), and `trimAll()`. `PoolOptions<T>`: `name?`, `create` (required), `reset?`, `maxSize?` (integer `0` to `100000`, default `1024`), `initialSize?` (integer `0` to `maxSize`, default `0`), and `itemBytes?` (default `0`). `NexusPool<T>`: `id`, `name`, `maxSize`, `available`, `inUse`, `created`, `acquired`, `released`, `reused`, `dropped`, `trimmed`, `bytes`, `disposed`, `acquire()`, `release(item)`, `trim(targetFree?)`, `clear()`, `snapshot()` (`PoolSnapshot`), and `dispose()`. `release()` resets the item and returns it to the free list; when the free list is full the item is dropped and counted. Releasing an item twice, releasing a dropped item, or releasing an item that was not acquired from the pool throws `INVALID_OPTION` (path `pool.release`). Pools are disposed with the engine; `acquire()`, `release()`, `trim()`, and `clear()` after disposal throw `DISPOSED`, while `snapshot()` remains readable.
+
+Example: [performance.ts](examples/performance.ts).
+
+## Physics (`nexus3d/physics`)
+
+`createPhysics(options?)` lazily initializes Rapier and returns a `PhysicsWorldApi`. It rejects with `INIT_FAILED` when Rapier cannot start and with `INVALID_OPTION` for bad options. `PhysicsOptions`: `nexus?` (advance on frame events), `gravity?` (default `[0, -9.81, 0]`), `fixedStep?` (seconds, `0.0001` to `1`, default `1/60`), `maxSubSteps?` (integer `1` to `100`, default `8`), `interpolation?` (default `true`), and `autoUpdate?` (default `true` when `nexus` is set).
+
+`PhysicsWorldApi`: `gravity`, `fixedStep`, `maxSubSteps`, `interpolation`, `disposed`, `bodyCount`, `colliderCount`, `jointCount`, `addBody(options?)`, `addJoint(options)`, `setGravity(gravity)`, `update(deltaSeconds)` (returns fixed steps run), `step()`, `sync()`, `raycast`, `raycastAll`, `queryPoint`, `queryShape`, `shapeCast`, `snapshot()`, and `dispose()`. `PhysicsSnapshot` fields: `bodies`, `colliders`, `joints`, `steps`, `fixedStep`, `maxSubSteps`, `accumulator`, `interpolation`, `disposed`. With `interpolation`, bodies with a target write blended transforms between fixed states; `step()` and `sync()` write current transforms.
+
+### Bodies and colliders
+
+`physics.addBody(options?)` returns a `NexusPhysicsBody`. `PhysicsBodyOptions`: `name?`, `type?` (`dynamic` default, `fixed`, `kinematicPosition`, `kinematicVelocity`), `position?`, `rotation?` (degrees), `linearVelocity?`, `angularVelocity?`, `linearDamping?`, `angularDamping?`, `gravityScale?`, `ccd?`, `canSleep?`, `enabled?`, `target?` (`NexusObject | NexusAssetInstance`), and `interpolation?`.
+
+`NexusPhysicsBody` properties: `id`, `name`, `type`, `disposed`, `handle`, `target`, `colliderCount`, `jointCount`, `position`, `rotation` (degrees), `velocity`, and `angularVelocity` (radians per second). Methods: `setPosition(position, rotation?)`, `setRotation(rotation)`, `setLinearVelocity(velocity)`, `setAngularVelocity(velocity)`, `applyImpulse(impulse, wakeUp?)`, `applyTorqueImpulse(impulse, wakeUp?)`, `applyImpulseAtPoint(impulse, point, wakeUp?)`, `setEnabled`, `setGravityScale`, `setLinearDamping`, `setAngularDamping`, `setNextKinematicPosition(position, rotation?)`, `setNextKinematicVelocity(velocity, angularVelocity?)`, `addCollider(options)`, `removeCollider(collider)`, `colliders()`, `joints()`, and `dispose()`.
+
+`body.addCollider(options)` returns a `NexusPhysicsCollider`. `PhysicsColliderOptions`: `name?`, `shape` (`box` with `halfExtents`, `sphere` with `radius`, `capsule`/`cylinder`/`cone` with `halfHeight` and `radius`, or `trimesh` with `vertices` and `indices`), `friction?` (`0.5`), `restitution?` (`0`), `density?` (`1`), `sensor?` (`false`), `enabled?` (`true`), `offset?`, and `rotation?` (local degrees).
+
+`NexusPhysicsCollider` properties: `id`, `name`, `disposed`, `handle`, `body`, `shape`, `sensor`, `friction`, `restitution`, and `density`. Methods: `setFriction`, `setRestitution`, `setDensity`, `setSensor`, `setEnabled`, and `dispose()`. Values are plain read-only properties, not method calls.
+
+### Joints
+
+`physics.addJoint(options)` returns a `NexusPhysicsJoint`. `PhysicsJointOptions`: `name?`, `type` (`fixed`, `revolute`, `prismatic`, `spherical`, `rope`, `spring`), `bodyA`, `bodyB`, `anchorA?`, `anchorB?`, `axis?` (default `[0, 1, 0]`), `frameA?`, `frameB?` (fixed joint frame rotations in degrees), `limits?` (`[min, max]`, for revolute/prismatic), `motor?` (`PhysicsJointMotor`: `targetVelocity?`, `targetPosition?`, `stiffness?`, `damping?`, `factor?`), `length?` (rope/spring rest length, default `1`), `stiffness?` (spring, default `100`), `damping?` (spring, default `10`), and `contactsEnabled?` (default `true`).
+
+`NexusPhysicsJoint` properties: `id`, `name`, `type`, `disposed`, `handle`, `bodyA`, and `bodyB`. Methods: `setLimits(min, max)`, `configureMotorVelocity(targetVelocity, factor)`, `configureMotorPosition(targetPosition, stiffness, damping)`, `setContactsEnabled(enabled)`, and `dispose()`.
+
+### Queries
+
+All queries refresh the query pipeline first and return public handles. `raycast(origin, direction, options?)` returns the closest `PhysicsRaycastHit` or `null`; `raycastAll` returns all hits sorted by distance. `queryPoint(point, options?)` and `queryShape(shape, position, rotation?, options?)` return colliders; `shapeCast(shape, position, direction, options?)` returns the closest `PhysicsShapeCastHit` or `null`. Hits have `collider`, `body` (or `null`), `distance`, `point`, and `normal`.
+
+`PhysicsQueryOptions` filters: `excludeSensors?`, `excludeFixed?`, `excludeDynamic?`, `excludeKinematic?`, `excludeBody?`, `excludeCollider?`, and `filter?` (`(collider) => boolean`, return `true` to include). `PhysicsRaycastOptions` adds `maxDistance?` (default `1000`) and `solid?` (default `true`). `PhysicsShapeCastOptions` adds `maxDistance?`, `stopAtPenetration?` (default `true`), and `rotation?` (degrees).
+
+Disposal is idempotent: `body.dispose()` removes its colliders and joints, and `physics.dispose()` removes the frame listener and frees the Rapier world. Calls after disposal throw `DISPOSED`.
+
+Example: [physics.ts](examples/physics.ts).
+
+## Errors
+
+All validation and lifecycle errors use `NexusError` (or the shared `isNexusError(value)` type guard). `NexusErrorOptions`: `path?`, `hint?`, and `cause?`. A `NexusError` has `code: NexusErrorCode`, `message`, `path?`, `hint?`, `cause?` (native `Error` cause), and `toJSON()` returning `{ name, code, message, path?, hint?, cause? }` where `cause` is converted to a string.
+
+The 19 stable codes are: `INVALID_OPTION`, `CANVAS_NOT_FOUND`, `INVALID_CANVAS`, `INIT_FAILED`, `RENDER_FAILED`, `DISPOSED`, `SCENE_DISPOSED`, `UNKNOWN_SCENE`, `UNKNOWN_CAMERA`, `NO_ACTIVE_CAMERA`, `RESOURCE_DISPOSE_FAILED`, `TEXTURE_LOAD_FAILED`, `UNKNOWN_TEXTURE`, `UNKNOWN_MATERIAL`, `MATERIAL_COMPILE_FAILED`, `ASSET_LOAD_FAILED`, `ASSET_INVALID_FORMAT`, `ASSET_UNSUPPORTED`, and `ASSET_ABORTED`. Every code has a cause and a fix in [ERRORS.md](ERRORS.md).
+
+Example: [errors.ts](examples/errors.ts).
+
+## Checking docs with the repository
+
+- `npm run typecheck` type-checks every file in `docs/examples/`, including the guide app.
+- `npm run build:guide` builds the guide app from the documented example.
+- `npm test` runs documentation coverage tests: every public export has an index row and a compiled example that mentions it; every error code has a catalog entry with cause and fix; every documented code block matches a compiled file where marked.
+- `npm run verify` runs typecheck, unit tests, all builds, and browser tests, including the built guide app.

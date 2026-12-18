@@ -1,0 +1,82 @@
+# Nexus3D Known Limitations
+
+Version 1.0.0. This page collects the supported scope and known limits of Nexus3D. It matches the behavior tested for this release. If a limit below blocks a feature, implement the missing part in game code or contact the package owner before planning around it.
+
+## Package and environment
+
+- **ESM only.** The package has no CommonJS build. Use `import` syntax and a bundler or modern browser.
+- **Browser runtime.** The engine needs a DOM canvas, WebGPU or WebGL2, and a browser animation frame clock. Importing the package in Node.js works for tooling and type checks, but `createNexus()` needs a browser.
+- **Tooling needs Node.js 20.19 or newer.** Tested with Node 24.13.0, Vite 8.4.4, and TypeScript 7.0.2.
+- **Three.js range.** Requires the peer `three >=0.187.0 <0.188.0`. Other Three.js versions are not tested.
+- **Rapier range.** `nexus3d/physics` requires the optional peer `@dimforge/rapier3d-compat >=0.12.0 <0.13.0` and WebAssembly support.
+- **Backend and browser coverage.** Tested on Windows 11 with Chrome 158.0.8127.108 on an NVIDIA GeForce RTX 5070 Ti (real WebGPU and WebGL2 fallback). Firefox, Safari, mobile browsers, and other GPUs or drivers are not verified. WebGL1 is not supported.
+- **Backend differences.** WebGPU and WebGL2 render different pixels. Some effects use a different implementation or a fallback on WebGL2. Treat images from different backends as visual equivalents, not identical output.
+- **Rapier install footprint.** The core entry point never imports Rapier and a core-only browser bundle contains no Rapier code. However, `@types/three` is a regular dependency (it provides Three.js type declarations) and declares `@dimforge/rapier3d-compat` as a dependency. npm can therefore place Rapier code in `node_modules` and download it during install even when the game does not use physics. Keep Rapier out of core bundles with static imports of `nexus3d` only.
+- **License.** `package.json` declares `UNLICENSED` and the README states "All rights reserved." No open-source license is granted. Redistribution or public npm publication needs the owner's decision first.
+- **Publishing.** Version 1.0.0 is built and verified locally. It is not published to the npm registry by this release step.
+
+## Scenes, cameras, lights, and objects
+
+- Scene object geometry is limited to **box, sphere, and plane**. Use glTF/GLB assets or custom Three.js materials for other shapes. A public custom geometry handle does not exist.
+- **Cameras are perspective only.** There is no orthographic camera API. A scene renders one active camera at a time.
+- **Light types:** ambient, hemisphere, directional, point, and spot. Rect-area lights are not provided. Shadow cost rises with the number of shadow-casting directional lights and their shadow map sizes.
+- **Scene object transforms** are set with `setPosition`, `setRotation`, and `setScale`. There is no public per-object hierarchy builder; `instance.object` exposes the Three.js group for advanced access to asset instances only.
+- **Particles** are a small built-in effect type with limited options (count, size, speed, spread, height, opacity, blending); they are not a general particle editor.
+
+## Materials, textures, and effects
+
+- **Procedural textures** are checker, gradient, noise, and normal maps, with a maximum size of 1024 pixels per side. Loaded textures come from URLs. Procedural canvas/video texture sources are not exposed.
+- **Custom materials:** a Three.js material passed to `nx.materials.createCustom()` is supported for MeshBasic, MeshLambert, MeshPhong, MeshStandard, MeshPhysical, MeshToon, MeshNormal, and MeshMatcap materials, and for TSL node materials. Other classes, including GLSL `ShaderMaterial` and `RawShaderMaterial`, are not supported by the node-based WebGPURenderer; `nx.materials.compile()` reports them as unsupported.
+- **Screen-space effects are approximations.** AO, SSR, GI, volumetric fog, and depth of field use depth and screen data. They are not ray traced and do not replace baked lighting or lightmaps. Some effects depend on backend features; check `nx.pipeline.snapshot()` and the compile report for active fallbacks.
+- **Effect fallback limits.** When a WebGPU feature is missing (for example `rg11b10ufloat-renderable` for GI), the effect can use a lower-cost fallback or report itself inactive. A fallback looks simpler than the primary implementation. Color grading fallback skips the saturation stage.
+- **Renderer statistics with effects.** When the post-processing pipeline is active, the renderer's draw-call and triangle counters count only the final fullscreen pass. Use `world.measure()` or scene content counts for world statistics; `nx.stats.snapshot().memory` stays reliable.
+- **Tone mapping** modes are `aces` (default), `agx`, `neutral`, and `none`. Custom tone mapping curves are not provided.
+
+## Assets and animations
+
+- **Formats:** glTF 2.0 (`.gltf`) and binary glTF (`.glb`) only. FBX, OBJ, USD, and other formats are not supported.
+- **Compressed assets:** Draco, KTX2, and Meshopt decoding require the deocder files in the game's public folder and a correct `decoderPath`. The package does not bundle decoder binaries or download them at runtime.
+- **Load options:** cache keys, headers, progress, and `AbortSignal` are supported. Streaming LOD, texture transcoding policy, and GPU texture compression selection are not exposed.
+- **Procedural animation tracks** cover position, rotation, scale, and visibility. Morph weights, material animation, and direct skeletal bone control are not exposed. Asset skeletal clips play through the asset instance mixer. Do not mix asset instance clip playback and an asset animation player on one instance.
+- **Asset mutation:** loaded asset templates share materials and geometries between instances. Per-instance material replacement is not part of the public API; clone in game code with advanced access to `instance.object` if needed.
+
+## Outdoor worlds
+
+- **Style and scale:** the World module is a low-poly procedural style. Default terrain is 96 meters square, with `size` from 32 to 160 and 24-meter sectors. It is not designed for open-world games with kilometer-scale terrain.
+- **Terrain detail:** height and vegetation come from a seeded procedural generator with one height scale, hill amount, and density. Hand-painted heightmaps and authored biome masks are not supported.
+- **Weather:** six presets (`clear`, `cloudy`, `fog`, `rain`, `storm`, `snow`) with a global transition. There are no local weather volumes, lightning physics, or wetness simulation on custom materials.
+- **Culling:** frustum culling is automatic; occlusion culling uses user-registered occluder boxes. Occlusion is not automatic from arbitrary meshes.
+- **Streaming and memory:** sectors load and unload around the camera at discrete 24-meter cells and each sector rebuilds geometry when streaming changes. Sector transitions can hitch on slow devices. The showcase's low-poly assets and sector counts were measured on named hardware only.
+- **Colliders:** terrain, water, vegetation, and props do not create physics colliders automatically. Use `world.terrain.heightAt()` or create your own geometry for physics.
+- **Persistence:** there is no world save, snapshot restore, or deterministic replay serialization. Snapshots and measurements are read-only views.
+- **Combining with studio scenes:** a world writes scene lighting, fog, environment, and sky state. `world.dispose()` restores the previous environment and fog. Do not run two worlds on the same scene at once.
+
+## Physics
+
+- **Entry point:** physics is a separate ESM entry (`nexus3d/physics`) that loads Rapier WebAssembly. It requires the optional peer package.
+- **Shapes:** box, sphere, capsule, cylinder, cone, and trimesh. Convex hulls, heightfields, and compound authoring helpers beyond adding multiple colliders to a body are not exposed.
+- **Joints:** fixed, revolute, prismatic, spherical, rope, and spring joint types with optional motors and limits. Ragdoll builders and breakable joints are not provided.
+- **Controllers:** there is no built-in character controller, vehicle controller, or pathfinding. Build these in game code from bodies, velocity control, and queries.
+- **World queries** return arrays and plain records. Collision event callbacks are not provided; use `queryPoint`, `raycast`, `shapeCast`, or body velocity checks each frame.
+- **Terrain and assets:** no automatic collider generation. Trimesh colliders are built from vertex and index arrays that the game provides.
+- **Timestep:** physics advances on a fixed step with a maximum substep count. Very long stalls drop simulation time instead of catching up without limit.
+
+## Performance
+
+- **Budgets are advisory.** A `budget` event reports a violation. Only the memory budget triggers an automatic trim of asset caches and pool free lists. Frame and draw-call budgets do not change scene content.
+- **Adaptive quality** changes the quality preset and dynamic resolution changes render scale inside configured limits. It does not add or remove game objects, lower texture resolution, or disable user effects.
+- **Warm-up** compiles the live materials and pipeline present when called. Materials created after warm-up compile on first use.
+- **LOD and batching** are manual. Scene LOD groups switch visibility; world batching merges provided part lists per level. There is no automatic mesh decimation.
+- **Pools** hold items in memory. Bound them with `maxSize` and trim with `trimMemory()` or `pools.trimAll()`.
+- **Measurements** in [PERFORMANCE.md](PERFORMANCE.md) were recorded on the named hardware and browser. Results on other devices will differ.
+
+## Showcase and capture
+
+- The showcase page (`/final.html`) and its CC0 assets are repository demos, not package exports. The npm package ships the engine and the asset license manifest.
+- Capture mode is fixed at 1280 x 720 CSS and drawing-buffer pixels with pixel ratio 1 and no supersampling. Time-dependent effects are frozen.
+- Pixels can differ across WebGPU, WebGL2, GPUs, and drivers. Fresh loads are usually byte-identical, but GPU rounding under different load can change a pixel by one 8-bit level; this is usually one or two pixels and was once 85 pixels on WebGL2 during the 1.0.0 audit. The browser test gate allows at most two changed pixels at one level. Button-entered capture is pixel-identical within one session.
+- Showcase assets are 1k resolution only, with no higher-resolution tier.
+
+## Scope outside the library
+
+Nexus3D does not provide input handling, audio, UI widgets, networking, save systems, a level editor, asset importers, collision generation, game rules, or AI/pathfinding. Add these in the game project. See [GAME_INTEGRATION.md](GAME_INTEGRATION.md) for the recommended boundary.

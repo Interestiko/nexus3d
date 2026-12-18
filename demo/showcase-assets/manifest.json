@@ -1,0 +1,161 @@
+[
+  {
+    "kind": "model",
+    "id": "Sofa_01",
+    "author": "Kirill Sannikov",
+    "license": "CC0",
+    "files": 517935,
+    "gltf": "Sofa_01_1k.gltf",
+    "source": "https://polyhaven.com/a/Sofa_01"
+  },
+  {
+    "kind": "model",
+    "id": "CoffeeTable_01",
+    "author": "Fernando Quinn",
+    "license": "CC0",
+    "files": 957812,
+    "gltf": "CoffeeTable_01_1k.gltf",
+    "source": "https://polyhaven.com/a/CoffeeTable_01"
+  },
+  {
+    "kind": "model",
+    "id": "ArmChair_01",
+    "author": "Kirill Sannikov",
+    "license": "CC0",
+    "files": 769144,
+    "gltf": "ArmChair_01_1k.gltf",
+    "source": "https://polyhaven.com/a/ArmChair_01"
+  },
+  {
+    "kind": "model",
+    "id": "calathea_orbifolia_01",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "license": "CC0",
+    "files": 1876209,
+    "gltf": "calathea_orbifolia_01_1k.gltf",
+    "source": "https://polyhaven.com/a/calathea_orbifolia_01"
+  },
+  {
+    "kind": "model",
+    "id": "caged_hanging_light",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "files": 3066504,
+    "gltf": "caged_hanging_light_1k.gltf",
+    "source": "https://polyhaven.com/a/caged_hanging_light"
+  },
+  {
+    "kind": "model",
+    "id": "ceramic_vase_01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "files": 418457,
+    "gltf": "ceramic_vase_01_1k.gltf",
+    "source": "https://polyhaven.com/a/ceramic_vase_01"
+  },
+  {
+    "kind": "model",
+    "id": "Shelf_01",
+    "author": "Gabriel Radić",
+    "license": "CC0",
+    "files": 605448,
+    "gltf": "Shelf_01_1k.gltf",
+    "source": "https://polyhaven.com/a/Shelf_01"
+  },
+  {
+    "kind": "model",
+    "id": "Barrel_01",
+    "author": "Jorge Camacho",
+    "license": "CC0",
+    "files": 692947,
+    "gltf": "Barrel_01_1k.gltf",
+    "source": "https://polyhaven.com/a/Barrel_01"
+  },
+  {
+    "kind": "model",
+    "id": "barrel_03",
+    "author": "Serhii Khromov",
+    "license": "CC0",
+    "files": 574136,
+    "gltf": "barrel_03_1k.gltf",
+    "source": "https://polyhaven.com/a/barrel_03"
+  },
+  {
+    "kind": "texture",
+    "id": "herringbone_parquet",
+    "author": "Jenelle van Heerden, Sergej Majboroda",
+    "license": "CC0",
+    "files": 1757394,
+    "saved": [
+      "herringbone_parquet_diff.jpg",
+      "herringbone_parquet_nor_gl.jpg",
+      "herringbone_parquet_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/herringbone_parquet"
+  },
+  {
+    "kind": "texture",
+    "id": "plastered_wall_04",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "files": 939023,
+    "saved": [
+      "plastered_wall_04_diff.jpg",
+      "plastered_wall_04_nor_gl.jpg",
+      "plastered_wall_04_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/plastered_wall_04"
+  },
+  {
+    "kind": "texture",
+    "id": "quatrefoil_jacquard_fabric",
+    "author": "colormass, Rico Cilliers",
+    "license": "CC0",
+    "files": 2567554,
+    "saved": [
+      "quatrefoil_jacquard_fabric_diff.jpg",
+      "quatrefoil_jacquard_fabric_nor_gl.jpg",
+      "quatrefoil_jacquard_fabric_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/quatrefoil_jacquard_fabric"
+  },
+  {
+    "kind": "texture",
+    "id": "metal_plate_02",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "files": 1885020,
+    "saved": [
+      "metal_plate_02_diff.jpg",
+      "metal_plate_02_nor_gl.jpg",
+      "metal_plate_02_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/metal_plate_02"
+  },
+  {
+    "kind": "texture",
+    "id": "concrete_floor_worn_001",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "license": "CC0",
+    "files": 382631,
+    "saved": [
+      "concrete_floor_worn_001_diff.jpg",
+      "concrete_floor_worn_001_nor_gl.jpg",
+      "concrete_floor_worn_001_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/concrete_floor_worn_001"
+  },
+  {
+    "kind": "texture",
+    "id": "marble_01",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "files": 469999,
+    "saved": [
+      "marble_01_diff.jpg",
+      "marble_01_nor_gl.jpg",
+      "marble_01_arm.jpg"
+    ],
+    "source": "https://polyhaven.com/a/marble_01"
+  }
+]

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexus3D Physics Playground</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a11'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23ff9a62'/%3E%3Ccircle cx='44' cy='20' r='6' fill='%237fe3ff'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/physics.css" />
+  </head>
+  <body data-state="loading">
+    <canvas id="stage" aria-label="Nexus3D animated physics playground with falling crates, a launcher, and pendulums"></canvas>
+    <div id="frame-shade" aria-hidden="true"></div>
+
+    <header id="topbar">
+      <div id="brand">
+        <p class="eyebrow">Nexus3D · Phase 7</p>
+        <h1>Physics <span>Playground</span></h1>
+        <p class="subtitle">Animation clips · events · Rapier adapter</p>
+      </div>
+      <div id="top-status">
+        <div id="backend-badge" data-backend="unknown">Starting</div>
+        <div id="live-stats" aria-label="Simulation statistics">Preparing simulation…</div>
+      </div>
+    </header>
+
+    <nav id="top-links" aria-label="Nexus3D demos">
+      <a href="/index.html">Engine demo</a>
+      <a href="/showcase.html">Asset showcase</a>
+      <a href="/world.html">Living world</a>
+      <a href="/performance.html">Performance lab</a>
+      <a href="/final.html">Final showcase</a>
+    </nav>
+
+    <aside id="control-panel" aria-label="Physics controls">
+      <section class="panel-section">
+        <h2>Simulation</h2>
+        <div class="button-row">
+          <button id="launch-button" type="button" class="action-btn primary">Launch ball</button>
+          <button id="reset-button" type="button" class="action-btn">Reset stack</button>
+        </div>
+        <div class="button-row">
+          <button id="auto-button" type="button" class="action-btn" aria-pressed="true">Auto launch</button>
+          <button id="pause-button" type="button" class="action-btn" aria-pressed="false">Pause</button>
+        </div>
+        <p id="status-line" class="status-line" role="status" aria-live="polite">Simulation running</p>
+      </section>
+
+      <section class="panel-section metrics">
+        <h2>Measurements</h2>
+        <dl id="metrics">
+          <div><dt>Bodies / colliders</dt><dd id="m-bodies">—</dd></div>
+          <div><dt>Joints</dt><dd id="m-joints">—</dd></div>
+          <div><dt>Fixed steps</dt><dd id="m-steps">—</dd></div>
+          <div><dt>Launcher clip</dt><dd id="m-clip">—</dd></div>
+          <div><dt>Animation events</dt><dd id="m-events">—</dd></div>
+          <div><dt>Balls launched</dt><dd id="m-launches">—</dd></div>
+          <div><dt>Draw calls</dt><dd id="m-draw">—</dd></div>
+        </dl>
+        <p class="hint">The launcher clip fires a generic event. That event spawns a physics ball with an impulse. The crates, pendulums, and balls are driven by Rapier at a fixed step with interpolated rendering.</p>
+      </section>
+    </aside>
+
+    <div id="fatal" role="alert" hidden>
+      <div class="fatal-card">
+        <p class="eyebrow">Nexus3D physics error</p>
+        <h2 id="fatal-title">The simulation could not start</h2>
+        <p id="fatal-message"></p>
+        <button id="fatal-reload" type="button">Reload demo</button>
+      </div>
+    </div>
+
+    <script type="module" src="/physics.ts"></script>
+  </body>
+</html>

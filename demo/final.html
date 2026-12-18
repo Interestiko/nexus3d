@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nexus3D Final Showcase</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a11'/%3E%3Cpath d='M14 44V20l12 12 12-12v24' fill='none' stroke='%2366a8ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='5' fill='%23ffcc77'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/final.css" />
+  </head>
+  <body data-state="loading" data-mode="live">
+    <canvas
+      id="stage"
+      aria-label="Nexus3D final showcase 3D scene"
+      data-testid="showcase-canvas"
+    ></canvas>
+    <div id="scrim" aria-hidden="true"></div>
+
+    <header id="topbar">
+      <div id="brand">
+        <p class="eyebrow">Nexus3D · Final showcase</p>
+        <h1 id="scene-title">Final showcase</h1>
+        <p id="scene-tagline" class="subtitle">Preparing scenes…</p>
+      </div>
+      <div id="top-status">
+        <div id="backend-badge" data-backend="unknown">Starting</div>
+        <div id="live-stats" aria-label="Render statistics">Preparing…</div>
+        <nav id="top-links" aria-label="Nexus3D demos">
+          <a href="/index.html">Engine demo</a>
+          <a href="/showcase.html">Asset showcase</a>
+          <a href="/world.html">Living worlds</a>
+          <a href="/physics.html">Physics</a>
+          <a href="/performance.html">Performance</a>
+        </nav>
+      </div>
+    </header>
+
+    <nav id="scene-tabs" role="tablist" aria-label="Showcase scenes">
+      <button
+        type="button"
+        class="scene-tab"
+        role="tab"
+        data-scene="interior"
+        aria-selected="true"
+        tabindex="0"
+      >
+        <span class="tab-index">01</span>
+        <span class="tab-name">Interior</span>
+        <span class="tab-note">Sunlit lounge</span>
+      </button>
+      <button
+        type="button"
+        class="scene-tab"
+        role="tab"
+        data-scene="landscape"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        <span class="tab-index">02</span>
+        <span class="tab-name">Landscape</span>
+        <span class="tab-note">Highland lake</span>
+      </button>
+      <button
+        type="button"
+        class="scene-tab"
+        role="tab"
+        data-scene="bay"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        <span class="tab-index">03</span>
+        <span class="tab-name">Sci-fi bay</span>
+        <span class="tab-note">Docking bay 07</span>
+      </button>
+      <button
+        type="button"
+        class="scene-tab"
+        role="tab"
+        data-scene="gallery"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        <span class="tab-index">04</span>
+        <span class="tab-name">Gallery</span>
+        <span class="tab-note">Material orbs</span>
+      </button>
+    </nav>
+
+    <aside id="control-panel" aria-label="Showcase controls">
+      <section class="panel-section">
+        <h2>Quality</h2>
+        <div id="quality-buttons" class="segmented" role="group" aria-label="Quality tier">
+          <button type="button" class="seg-btn" data-quality="low" aria-pressed="false">Low</button>
+          <button type="button" class="seg-btn" data-quality="medium" aria-pressed="true">Medium</button>
+          <button type="button" class="seg-btn" data-quality="high" aria-pressed="false">High</button>
+        </div>
+        <p id="quality-note" class="hint">Render scale, detail objects and shadows follow this tier.</p>
+      </section>
+
+      <section class="panel-section">
+        <h2>Camera</h2>
+        <div id="view-buttons" class="toggle-grid" role="group" aria-label="Camera presets"></div>
+        <div class="action-row">
+          <button type="button" class="action-btn" id="reset-view">Reset view</button>
+          <button type="button" class="action-btn accent" id="capture-button">Capture mode</button>
+        </div>
+        <p class="hint">Drag to orbit. Scroll to zoom. Capture mode locks a fixed 1280 × 720 framing.</p>
+      </section>
+
+      <section class="panel-section">
+        <h2>Effects</h2>
+        <div id="effect-buttons" class="toggle-grid" role="group" aria-label="Pipeline effects">
+          <button type="button" class="toggle-btn" data-effect="ao" aria-pressed="false">AO</button>
+          <button type="button" class="toggle-btn" data-effect="ssr" aria-pressed="false">Reflections</button>
+          <button type="button" class="toggle-btn" data-effect="gi" aria-pressed="false">Indirect</button>
+          <button type="button" class="toggle-btn" data-effect="fog" aria-pressed="false">Fog</button>
+          <button type="button" class="toggle-btn" data-effect="bloom" aria-pressed="false">Bloom</button>
+          <button type="button" class="toggle-btn" data-effect="dof" aria-pressed="false">Depth of field</button>
+          <button type="button" class="toggle-btn" data-effect="colorGrading" aria-pressed="false">Grading</button>
+          <button type="button" class="toggle-btn" data-effect="antiAliasing" aria-pressed="false">Anti-aliasing</button>
+        </div>
+        <p id="effects-note" class="hint">Effects apply to the active scene and update at runtime.</p>
+      </section>
+
+      <section id="extras-section" class="panel-section" hidden>
+        <h2>Landscape</h2>
+        <div id="weather-buttons" class="segmented segmented-wrap" role="group" aria-label="Weather">
+          <button type="button" class="seg-btn" data-weather="clear" aria-pressed="true">Clear</button>
+          <button type="button" class="seg-btn" data-weather="cloudy" aria-pressed="false">Cloudy</button>
+          <button type="button" class="seg-btn" data-weather="rain" aria-pressed="false">Rain</button>
+          <button type="button" class="seg-btn" data-weather="storm" aria-pressed="false">Storm</button>
+          <button type="button" class="seg-btn" data-weather="snow" aria-pressed="false">Snow</button>
+          <button type="button" class="seg-btn" data-weather="fog" aria-pressed="false">Fog</button>
+        </div>
+        <label class="slider-row" for="time-slider">
+          <span>Time of day</span>
+          <output id="time-value" for="time-slider">16.6</output>
+        </label>
+        <input id="time-slider" type="range" min="0" max="24" step="0.25" value="16.6" />
+      </section>
+
+      <section class="panel-section metrics">
+        <h2>Frame</h2>
+        <dl id="metrics">
+          <div><dt>Quality</dt><dd id="m-quality">—</dd></div>
+          <div><dt>Frame</dt><dd id="m-frame">—</dd></div>
+          <div><dt>Content</dt><dd id="m-content">—</dd></div>
+          <div><dt>Scene</dt><dd id="m-scene">—</dd></div>
+          <div><dt>Memory</dt><dd id="m-memory">—</dd></div>
+          <div><dt>Effects</dt><dd id="m-effects">—</dd></div>
+        </dl>
+        <p id="scene-description" class="hint">Loading…</p>
+      </section>
+    </aside>
+
+    <div id="loading" role="status">Building scene…</div>
+
+    <div id="capture-bar" role="toolbar" aria-label="Capture controls" hidden>
+      <span id="capture-label">Capture mode</span>
+      <button type="button" id="save-png-button" class="action-btn accent">Save PNG</button>
+      <button type="button" id="exit-capture-button" class="action-btn">Exit capture</button>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+
+    <div id="fatal" role="alert" hidden>
+      <div class="fatal-card">
+        <p class="eyebrow">Nexus3D showcase error</p>
+        <h2>The showcase could not start</h2>
+        <p id="fatal-message"></p>
+        <button id="fatal-reload" type="button" class="action-btn accent">Reload showcase</button>
+      </div>
+    </div>
+
+    <script type="module" src="/final.ts"></script>
+  </body>
+</html>

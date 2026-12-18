@@ -1,0 +1,157 @@
+# Nexus3D
+
+Nexus3D is an AI-friendly 3D rendering library built on Three.js. It provides one typed engine with WebGPU preferred and WebGL2 fallback, scenes, cameras, lights, materials, textures, post-processing, glTF/GLB assets, animations, outdoor streaming worlds, and an optional Rapier physics adapter.
+
+The package is ESM-only and requires `three >=0.187.0 <0.188.0`. Physics needs the optional peer `@dimforge/rapier3d-compat >=0.12.0 <0.13.0`. The `nexus3d` entry point never imports Rapier, and a core-only browser bundle contains no Rapier code. The `@types/three` dependency still declares a Rapier package dependency, so npm can install Rapier code into `node_modules` even when an app does not use physics. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## Install
+
+The package is not on the npm registry yet. Install it directly from GitHub and replace `<your-github-user>` with the GitHub account that hosts the repository:
+
+```bash
+npm install "git+https://github.com/<your-github-user>/nexus3d.git" three@^0.187.0
+# Only for apps that use physics:
+npm install @dimforge/rapier3d-compat@^0.12.0
+```
+
+Pin a tag or commit for a stable install, for example `npm install "git+https://github.com/<your-github-user>/nexus3d.git#v1.0.0" three@^0.187.0` (tags exist after you push them). npm clones the repository and runs the package `prepare` script, which builds `dist/` with the pinned development tools. The app then imports `nexus3d` and `nexus3d/physics` like a registry package. The installing machine needs Git and npm registry access. For a private repository, npm uses your Git credentials over HTTPS; with SSH keys you can use `git+ssh://git@github.com/<your-github-user>/nexus3d.git` instead.
+
+After the package is published to the npm registry, use `npm install nexus3d three`.
+
+The install gate checks the packed dependency metadata: `nexus3d` has one regular dependency (`@types/three`), requires `three` as a peer, and marks Rapier as an optional peer. `@dimforge/rapier3d-compat` is the only peer an app must add for physics.
+
+## Quick start
+
+```ts
+// excerpt: docs/examples/minimal.ts lines 18-30
+export async function startMinimalApp(canvas: HTMLCanvasElement | string): Promise<Nexus> {
+  const backendPreference: BackendPreference = 'auto';
+  const options: NexusOptions = {
+    canvas,
+    backend: backendPreference,
+    autoResize: true,
+    pixelRatio: 1,
+    antialias: true,
+    shadows: true,
+    toneMapping: 'aces',
+    exposure: 1,
+  };
+  const nx = await createNexus(options);
+```
+
+The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue the scene setup and event wiring in [`docs/examples/minimal.ts`](docs/examples/minimal.ts), or start from the complete app in [`docs/examples/guide-app/main.ts`](docs/examples/guide-app/main.ts).
+
+## Documentation
+
+| Document | Content |
+| --- | --- |
+| [AI_USAGE.md](AI_USAGE.md) | Complete guide for AI agents, a full working app built from the documentation, rules, pitfalls, and a delivery checklist. |
+| [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) | Reusable guide for adding Nexus3D to a game project: boundaries, architecture, loop, physics, cleanup, testing, and the compiled game shell. |
+| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Consolidated known limits: package, backends, scenes, effects, assets, worlds, physics, performance, showcase, and scope. |
+| [docs/RELEASE.md](docs/RELEASE.md) | Version 1.0.0 release criteria, 10-phase gate verification, audit fixes, install gate evidence, and license note. |
+| [docs/API.md](docs/API.md) | Full API reference: every public export with a description, example link, signatures, options, defaults, and behavior. |
+| [docs/RECIPES.md](docs/RECIPES.md) | Task recipes extracted from compiled examples. |
+| [docs/ERRORS.md](docs/ERRORS.md) | Error catalog: every `NexusErrorCode` with cause, path, and fix. |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance guide: budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, soak results, and measurements on named hardware. |
+| [docs/SHOWCASE.md](docs/SHOWCASE.md) | Final showcase: four scenes, controls, fixed capture mode, CC0 license manifest, review and install gate results, and known limits. |
+| [docs/examples/](docs/examples/) | Compiled TypeScript examples and the guide app. |
+| [CHANGELOG.md](CHANGELOG.md) | Release history. |
+
+Documentation code blocks are tied to compiled files under `docs/examples/`. Unit tests check that every public export has a reference entry and an example, that every error code has a cause and fix, and that marked code blocks still match their source files.
+
+## What is in version 1.0.0
+
+- **Production release:** independent audit of all 10 phases, public APIs, both backends, memory and cleanup, a demanding reference scene, the four-scene showcase, documentation, and clean-project installation. Fixes include strict `renderFrame()` delta validation, explicit `default` export conditions, strict `NodeNext` and `Bundler` clean-project type checks, a separate physics install check, and documented dependency and license limits.
+- **Game integration guide:** `docs/GAME_INTEGRATION.md` and the compiled starter `docs/examples/game-shell.ts` cover the engine/game boundary, loop, input, optional physics and asset prop, manual stepping, cleanup, and an error formatter.
+- **Known limitations:** `docs/LIMITATIONS.md` collects the supported scope and limits in one place, and `docs/RELEASE.md` records the audit and release evidence.
+- **Final showcase:** `/final.html` with four complete scenes (realistic interior, outdoor landscape, sci-fi bay, material gallery), shared quality, camera preset, orbit and eight-effect controls, landscape weather and time controls, and live metrics.
+- **Fixed capture mode:** `Capture mode` locks the active preset at 1280 × 720, hides the page chrome, disables particles and live motion, rebuilds the landscape world, and freezes shader time. `?capture=1&scene=…&quality=…&view=…&backend=webgl2&time=…&weather=…` produces repeatable PNG images across fresh loads on the same browser, backend, and GPU. Fresh loads are usually byte-identical; the browser test allows at most two pixels differing by one 8-bit level for rare GPU rounding. `Save PNG` downloads the frame.
+- **CC0 assets and manifest:** nine Poly Haven 1k models, six Poly Haven texture sets, three original generated GLB models (shuttle, reactor, sailboat) from `scripts/generate-showcase-models.mjs`, and procedural geometry. The full license manifest is in [`demo/showcase-assets/LICENSES.md`](demo/showcase-assets/LICENSES.md).
+- **Local install gate:** `npm run test:install` packs the package, checks its dependency metadata, installs it offline into two clean temporary projects with local peer tarballs, typechecks with `NodeNext` and `Bundler` (strict, `skipLibCheck: false`), builds a core-only app and a physics app, verifies the core bundle has no Rapier code, and renders both in Chrome on WebGPU and WebGL2.
+- **Engine:** `createNexus()` with WebGPU and WebGL2 backends, resize handling, events, statistics, tone mapping, and deterministic disposal.
+- **Scene model:** scenes, cameras, five light types, geometry objects, environment lighting, and particle systems.
+- **Textures and materials:** procedural and loaded textures, built-in PBR/glass/subsurface materials, custom Three.js materials, shader compilation reports, and `disposeCustom()`.
+- **Render pipeline:** quality presets, AO, SSR, GI, fog, bloom, depth of field, color grading, anti-aliasing, per-effect fallbacks, and cost measurement.
+- **Assets:** glTF and GLB loading with Draco, KTX2, and Meshopt support, caching, progress, cancellation, validation, instancing, and disposal.
+- **Animations:** procedural clips, keyframe tracks, events, weighted players, cross-fades, and glTF clip playback.
+- **Worlds:** sky and blended weather, terrain, vegetation, water, sector streaming, frustum and occlusion culling, instancing, and batching with per-batch LOD levels.
+- **Performance:** frame, draw-call, triangle, and memory budgets with `budget` events; adaptive quality and dynamic resolution with hysteresis, consecutive-frame counters, and cooldowns; shader warm-up; memory trims; bounded object pools; scene LOD groups; and a soak-tested memory model.
+- **Physics:** separate `nexus3d/physics` entry point with bodies, colliders, joints, queries, fixed timesteps, interpolation, and cleanup.
+- **Errors:** one `NexusError` type with stable codes, full option paths, hints, and optional causes.
+
+### API changes in 1.0.0
+
+- No public export was removed or renamed from 0.10.0. All 224 public exports are unchanged.
+- `nx.renderFrame(deltaSeconds)` now validates `deltaSeconds` as a finite number of 0 or more and throws `INVALID_OPTION` with path `renderFrame.deltaSeconds` for other values. The default `0` and all previous valid calls are unchanged.
+- Package exports add an explicit `default` condition that points to the same file as `import`. The `types` and `import` conditions are unchanged.
+
+### API changes in 0.10.0
+
+- No public API changes. The `nexus3d` and `nexus3d/physics` exports are unchanged from 0.9.0. The showcase automation handle `window.__nexusShowcaseFinal` belongs to the demo page, not the package.
+
+### API changes in 0.9.0
+
+- `Nexus` exposes `performance` (`PerformanceApi`) with `configure()`, `snapshot()`, `warmUp()`, `trimMemory()`, `resetStats()`, and `pools`.
+- `NexusOptions.performance` accepts `budget`, `adaptive`, and `dynamicResolution` sections.
+- New engine events: `budget` and `qualitychange`.
+- `NexusScene` exposes `lods` (`LodManagerApi`) with `add()`, `list()`, and `snapshot()`; `NexusLod` handles switch object visibility by camera distance.
+- `BatchOptions` accepts `lod` (`BatchLodLevel[]`) and `lodHysteresis`; `NexusBatch` and `BatchState` add `levelCount` and `activeLevel`; `BatchingState` adds `lodBatches`.
+- `nx.renderFrame()` updates scene LOD groups and samples performance after rendering.
+
+### API changes in 0.8.0
+
+- `weather.set(type, options?)` is removed. Use `weather.configure({ type, ...options })`.
+- `physics.createJoint()` is renamed to `physics.addJoint()`.
+- Physics body values `position`, `rotation`, `velocity`, and `angularVelocity` are readonly properties, not methods.
+- Physics collider values `friction`, `restitution`, and `density` are readonly properties, not methods. The `set*` methods remain.
+- `MaterialLibraryApi.disposeCustom(handle)` replaces the internal `releaseCustom()` and is public for custom material handles.
+- `NexusOccluder.setPosition(x, y, z)` and `setSize(x, y, z)` take three numbers like other handles.
+- Validation messages include the full option path and hints list accepted enum values; numeric range messages include the received value.
+- Every exported declaration and public interface member has TypeScript JSDoc.
+
+## Complete app gate
+
+A new app built only from the documentation is compiled as `docs/examples/guide-app/`. The guide app uses the public `nexus3d` and `nexus3d/physics` imports and the patterns in [AI_USAGE.md](AI_USAGE.md#complete-working-app). It is built by `npm run build:guide` and checked in the browser by `tests/browser/guide-app.spec.ts`: the test opens the built app, waits for the ready state, and verifies rendered frames, animation time, physics movement, the selected backend, and an empty error list.
+
+## Final showcase
+
+`demo/final.html` (built to `/final.html`) is the release showcase. It contains four scenes:
+
+- **Interior** - a 9 × 6.6 × 3.4 m sunlit lounge with a herringbone oak floor, plaster walls, a 3 m window, CC0 Poly Haven furniture, plant and lamp models, procedural art and accessories, and four camera presets.
+- **Landscape** - a 96 m procedural island on the World module with a lake, streaming sectors, a generated sailboat, time-of-day (0-24 h) and six weather presets.
+- **Sci-fi bay** - a 22 × 24 × 8 m docking bay with a generated shuttle and reactor, CC0 lamps and barrels, crates, consoles, glow strips, and a pulsing reactor light.
+- **Material gallery** - eight studio-lit material orbs (parquet wood, clear glass, lava emissive, woven jacquard, brushed gold, iridescent clearcoat, jade subsurface, polished marble) plus a cobalt hero orb.
+
+Every scene has three quality tiers, camera presets, orbit and zoom, and toggles for AO, reflections, indirect lighting, fog, bloom, depth of field, color grading, and anti-aliasing. Capture mode fixes the camera to the active preset, pins the stage at 1280 × 720, hides all controls, and freezes shader time for repeatable images. Full details, the capture URL reference, the license manifest, gate results, and known limits are in [docs/SHOWCASE.md](docs/SHOWCASE.md).
+
+## Demo pages
+
+The repository includes demo pages in `demo/`:
+
+- `index.html` - engine showcase and documentation links.
+- `showcase.html` - materials, effects, and procedural animation.
+- `world.html` - outdoor world, weather, terrain, streaming, culling, instancing, and batching.
+- `physics.html` - Rapier bodies, joints, and queries in a live scene.
+- `performance.html` - budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, and live performance telemetry.
+- `final.html` - the four-scene final showcase with quality, camera, effect, landscape weather/time, and fixed capture controls.
+
+Run `npm run dev` and open `http://127.0.0.1:5173/`.
+
+## Development
+
+```bash
+npm run dev          # Vite dev server for demo pages (127.0.0.1:5173)
+npm run typecheck    # strict TypeScript check for src, demo, tests, docs/examples
+npm test             # Vitest unit tests, including docs coverage
+npm run build        # library, demo, and guide app builds
+npm run test:browser # Playwright browser tests (Chrome WebGPU and WebGL2)
+npm run test:install # clean-project package install gate (offline local tarballs, build, Chrome render)
+npm run verify       # typecheck, unit tests, builds, install gate, and browser tests
+npm run preview:guide # serve the built guide app on 127.0.0.1:4174
+```
+
+GitHub sync: run `npm run github:setup -- "<Name>" "<E-Mail>" "<GitHub-URL or owner/repo>"` once in a fresh checkout with an empty GitHub repository (no README, license, or `.gitignore`). The helper connects `origin`, pushes `main` and tag `v1.0.0`, and installs a local `post-commit` hook that pushes `main` after every commit. `AGENTS.md` records that finished, verified changes are committed and pushed. See [docs/RELEASE.md](docs/RELEASE.md#github-distribution) for details.
+
+## License
+
+UNLICENSED. All rights reserved.

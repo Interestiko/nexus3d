@@ -1,0 +1,17 @@
+{
+  "asset": {
+    "version": "2.0"
+  },
+  "extensionsUsed": [
+    "KHR_unknown_physics"
+  ],
+  "extensionsRequired": [
+    "KHR_unknown_physics"
+  ],
+  "scenes": [
+    {
+      "nodes": []
+    }
+  ],
+  "scene": 0
+}

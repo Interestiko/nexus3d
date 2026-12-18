@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-demo/
+dist-guide-app/
+*.tgz
+*.log
+.env
+.env.*
+test-results/
+playwright-report/
+coverage/
+.vite/
+*.tsbuildinfo
+.DS_Store

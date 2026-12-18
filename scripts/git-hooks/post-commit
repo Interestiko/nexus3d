@@ -1,0 +1,23 @@
+#!/bin/sh
+# Push the current branch to origin after each commit.
+# Installed as .git/hooks/post-commit by scripts/setup-github.mjs.
+# Delete the installed hook to stop automatic pushes.
+
+if ! git remote get-url origin >/dev/null 2>&1; then
+  echo "post-commit: no 'origin' remote; the commit stays local."
+  exit 0
+fi
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || branch=""
+if [ -z "$branch" ]; then
+  echo "post-commit: detached HEAD; the commit stays local."
+  exit 0
+fi
+
+if GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git push --quiet origin "$branch"; then
+  echo "post-commit: pushed '$branch' to origin."
+else
+  echo "post-commit: push of '$branch' failed; the commit stays local." >&2
+  echo "post-commit: run 'git push origin $branch' to retry." >&2
+fi
+exit 0

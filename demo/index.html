@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nexus3D Phase 5</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%234f8cff'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body data-state="loading">
+    <canvas id="scene" aria-label="Nexus3D asset pipeline and effects scene"></canvas>
+
+    <header id="hud">
+      <p id="eyebrow">Nexus3D · Phase 5</p>
+      <h1>Asset pipeline studio</h1>
+      <p id="status" role="status">Starting…</p>
+      <a id="final-link" class="hud-link" href="/final.html">Final showcase</a>
+    </header>
+
+    <div id="backend-badge" data-backend="unknown">Starting</div>
+    <div id="fallback-note" role="status" hidden></div>
+
+    <div id="asset-panel">
+      <div class="asset-buttons">
+        <button id="load-glb-button" type="button" disabled>Load GLB</button>
+        <button id="load-gltf-button" type="button" disabled>Load glTF</button>
+        <button id="load-compressed-button" type="button" disabled>Load KTX2</button>
+        <button id="unload-asset-button" type="button" disabled>Unload asset</button>
+      </div>
+      <span id="asset-status" class="asset-status" role="status">No asset loaded</span>
+      <div class="asset-links">
+        <a id="showcase-link" class="asset-link" href="/showcase.html">Showcase</a>
+        <a id="world-link" class="asset-link" href="/world.html">World</a>
+        <a id="physics-link" class="asset-link" href="/physics.html">Physics</a>
+        <a id="performance-link" class="asset-link" href="/performance.html">Performance</a>
+      </div>
+    </div>
+
+    <div id="bottom-bar">
+      <div id="controls">
+        <button id="pause-button" type="button">Pause</button>
+        <button id="bloom-button" type="button" aria-pressed="true" disabled>Bloom</button>
+        <button id="vignette-button" type="button" aria-pressed="true" disabled>Vignette</button>
+        <button id="ao-button" type="button" aria-pressed="true" disabled>AO</button>
+        <button id="ssr-button" type="button" aria-pressed="false" disabled>SSR</button>
+        <button id="gi-button" type="button" aria-pressed="false" disabled>GI</button>
+        <button id="fog-button" type="button" aria-pressed="true" disabled>Fog</button>
+        <button id="dof-button" type="button" aria-pressed="false" disabled>DOF</button>
+        <button id="grading-button" type="button" aria-pressed="true" disabled>Grading</button>
+        <button id="aa-button" type="button" aria-pressed="true" disabled>AA</button>
+        <button id="particles-button" type="button" aria-pressed="true" disabled>Particles</button>
+        <button id="fallback-button" type="button" aria-pressed="false" disabled>Fallbacks</button>
+        <label id="quality-control" class="control-select" for="quality-select">
+          <span>Quality</span>
+          <select id="quality-select" disabled>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label id="environment-control" class="control-select" for="environment-select">
+          <span>Environment</span>
+          <select id="environment-select" disabled>
+            <option value="studio">Studio</option>
+            <option value="neutral">Neutral</option>
+            <option value="sunset">Sunset</option>
+            <option value="night">Night</option>
+          </select>
+        </label>
+        <label id="tone-mapping-control" class="control-select" for="tone-mapping-select">
+          <span>Tonemap</span>
+          <select id="tone-mapping-select" disabled>
+            <option value="aces">ACES</option>
+            <option value="agx">AgX</option>
+            <option value="neutral">Neutral</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <button id="dispose-button" type="button">Dispose</button>
+        <a id="fallback-link" href="?backend=webgl2">Force WebGL2</a>
+      </div>
+
+      <div id="stats" aria-label="Render statistics">Waiting for the first frame…</div>
+    </div>
+
+    <div id="error-overlay" role="alert" hidden></div>
+
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
