@@ -22,6 +22,14 @@ export const COMMAND_OPTION_SPECS = {
     force: { takesValue: false },
     stdout: { takesValue: false },
   },
+  benchmark: {
+    scenario: { takesValue: true },
+    frames: { takesValue: true },
+    warmup: { takesValue: true },
+    backend: { takesValue: true },
+    'gpu-timing': { takesValue: false },
+    list: { takesValue: false },
+  },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, CommandOptionSpec>>>>;
 
 function valueOptionNames(spec: Readonly<Record<string, CommandOptionSpec>>): string[] {
@@ -34,6 +42,7 @@ const COMMAND_VALUE_OPTIONS = new Set([
   ...valueOptionNames(COMMAND_OPTION_SPECS['inspect api']),
   ...valueOptionNames(COMMAND_OPTION_SPECS.build),
   ...valueOptionNames(COMMAND_OPTION_SPECS['generate scene']),
+  ...valueOptionNames(COMMAND_OPTION_SPECS.benchmark),
 ]);
 
 /** Global options accepted by every command. */

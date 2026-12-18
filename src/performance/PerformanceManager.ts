@@ -2,19 +2,32 @@ import type { PerspectiveCamera, Scene as ThreeScene } from 'three';
 import { NexusError } from '../core/errors.js';
 import type { Backend, NexusEventMap } from '../core/types.js';
 import type { MaterialCompileReport } from '../materials/types.js';
-import type { QualityPreset } from '../pipeline/types.js';
+import type { PipelineState, QualityPreset } from '../pipeline/types.js';
 import type { NexusScene } from '../scene/types.js';
+import type { NexusTexture } from '../textures/types.js';
 import { PerformanceController } from './PerformanceController.js';
 import type { ControllerAction } from './PerformanceController.js';
 import { PoolManager } from './PoolManager.js';
+import {
+  analyzePerformance,
+  buildPerformanceMonitorSnapshot,
+  type PerformanceRendererSnapshot,
+  type PerformanceSceneState,
+  type PerformanceWorldCullingState,
+} from './intelligence.js';
 import type {
   PerformanceAction,
+  PerformanceAnalysisOptions,
+  PerformanceAnalysisReport,
   PerformanceApi,
   PerformanceBudgetStatus,
   PerformanceBudgetValues,
   PerformanceBudgetViolations,
   PerformanceCounters,
+  PerformanceGpuTimingSnapshot,
   PerformanceMemoryState,
+  PerformanceMonitorOptions,
+  PerformanceMonitorSnapshot,
   PerformanceOptions,
   PerformanceState,
   PerformanceWarmUpState,
@@ -23,21 +36,16 @@ import type {
   WarmUpReport,
 } from './types.js';
 import {
+  resolveAnalysisOptions,
+  resolveMonitorOptions,
+  resolvePerformanceThresholds,
   resolveWarmUpOptions,
   updatePerformanceOptions,
   type ResolvedPerformanceOptions,
 } from './validation.js';
 
 /** Renderer counters read by the performance manager. */
-export interface PerformanceRendererInfo {
-  drawCalls: number;
-  triangles: number;
-  programs: number;
-  geometries: number;
-  textures: number;
-  renderTargets: number;
-  totalBytes: number;
-}
+export type PerformanceRendererInfo = PerformanceRendererSnapshot;
 
 /** Scene and camera used for one warm-up frame. */
 export interface PerformanceWarmUpTarget {
@@ -61,6 +69,13 @@ export interface PerformanceAdapter {
   emitBudget(payload: NexusEventMap['budget']): void;
   emitQualityChange(payload: NexusEventMap['qualitychange']): void;
   isEngineDisposed(): boolean;
+  getShadowsEnabled(): boolean;
+  getPipelineState(): PipelineState;
+  getPerformanceScene(scene?: NexusScene): PerformanceSceneState | null;
+  getWorldCulling(sceneId: string): readonly PerformanceWorldCullingState[];
+  getTextures(): readonly NexusTexture[];
+  isGpuTimingRequested(): boolean;
+  resolveGpuTiming(): Promise<number | null>;
 }
 
 const QUALITY_ORDER: readonly QualityPreset[] = ['low', 'medium', 'high'];
@@ -94,6 +109,12 @@ export class PerformanceManager implements PerformanceApi {
   private lastWarmUpDurationMs = 0;
   private lastWarmUpProgramsAdded = 0;
   private lastWarmUpFrames = 0;
+  private cpuSamples = 0;
+  private cpuSumMs = 0;
+  private cpuLastMs = 0;
+  private gpuTimingLastMs: number | null = null;
+  private gpuTimingSamples = 0;
+  private gpuTimingAttempts = 0;
   private disposedFlag = false;
 
   constructor(config: ResolvedPerformanceOptions, adapter: PerformanceAdapter) {
@@ -139,6 +160,55 @@ export class PerformanceManager implements PerformanceApi {
       });
     }
     return this;
+  }
+
+  monitor(options?: PerformanceMonitorOptions): PerformanceMonitorSnapshot {
+    this.assertAlive();
+    const resolved = resolveMonitorOptions(options);
+    const scene = this.adapter.getPerformanceScene(resolved.scene);
+    return this.buildMonitorSnapshot(scene);
+  }
+
+  analyze(options?: PerformanceAnalysisOptions): PerformanceAnalysisReport {
+    this.assertAlive();
+    const resolved = resolveAnalysisOptions(options);
+    const scene = this.adapter.getPerformanceScene(resolved.scene);
+    const thresholds = resolvePerformanceThresholds(
+      resolved.thresholds,
+      this.config.budget.frameMs,
+    );
+    const pipeline = this.adapter.getPipelineState();
+    const textures = this.adapter.getTextures();
+    const metrics = this.buildMonitorSnapshot(scene, pipeline, textures);
+    return analyzePerformance({
+      metrics,
+      pipeline,
+      shadowsEnabled: this.adapter.getShadowsEnabled(),
+      adaptiveEnabled: this.config.adaptive.enabled,
+      dynamicResolutionEnabled: this.config.dynamicResolution.enabled,
+      scene,
+      worldCulling: scene === null ? [] : this.adapter.getWorldCulling(scene.sceneId),
+      textures,
+      thresholds,
+    });
+  }
+
+  async sampleGpuTiming(): Promise<PerformanceGpuTimingSnapshot> {
+    this.assertAlive();
+    if (!this.adapter.isGpuTimingRequested()) return this.gpuTimingSnapshot();
+    let value: number | null = null;
+    try {
+      value = await this.adapter.resolveGpuTiming();
+    } catch {
+      value = null;
+    }
+    this.assertAlive();
+    this.gpuTimingAttempts += 1;
+    if (value !== null && Number.isFinite(value) && value >= 0) {
+      this.gpuTimingSamples += 1;
+      this.gpuTimingLastMs = value;
+    }
+    return this.gpuTimingSnapshot();
   }
 
   snapshot(): PerformanceState {
@@ -257,13 +327,24 @@ export class PerformanceManager implements PerformanceApi {
     this.lastWarmUpDurationMs = 0;
     this.lastWarmUpProgramsAdded = 0;
     this.lastWarmUpFrames = 0;
+    this.cpuSamples = 0;
+    this.cpuSumMs = 0;
+    this.cpuLastMs = 0;
+    this.gpuTimingLastMs = null;
+    this.gpuTimingSamples = 0;
+    this.gpuTimingAttempts = 0;
     return this;
   }
 
   /** @internal Records one rendered frame and applies adaptive and budget rules. */
-  sampleFrame(frameMs: number, frameNumber: number): void {
+  sampleFrame(frameMs: number, frameNumber: number, cpuMs?: number): void {
     if (this.disposedFlag) return;
     this.frames += 1;
+    if (cpuMs !== undefined && Number.isFinite(cpuMs) && cpuMs >= 0) {
+      this.cpuSamples += 1;
+      this.cpuSumMs += cpuMs;
+      this.cpuLastMs = cpuMs;
+    }
     this.controller.syncQuality(this.adapter.getPipelineQuality());
     const action = this.controller.sample(frameMs);
     let eventAction: PerformanceAction = 'none';
@@ -303,6 +384,69 @@ export class PerformanceManager implements PerformanceApi {
     if (this.disposedFlag) return [];
     this.disposedFlag = true;
     return this.poolManager.disposeAll();
+  }
+
+  private buildMonitorSnapshot(
+    scene: PerformanceSceneState | null,
+    pipeline: PipelineState = this.adapter.getPipelineState(),
+    textures: readonly NexusTexture[] = this.adapter.getTextures(),
+  ): PerformanceMonitorSnapshot {
+    const cpu = {
+      samples: this.cpuSamples,
+      lastMs: round(this.cpuLastMs, 2),
+      averageMs: this.cpuSamples > 0 ? round(this.cpuSumMs / this.cpuSamples, 2) : 0,
+    };
+    return buildPerformanceMonitorSnapshot({
+      backend: this.adapter.getBackend(),
+      state: this.snapshot(),
+      renderer: this.adapter.getRendererInfo(),
+      cpu,
+      gpuTiming: this.gpuTimingSnapshot(),
+      pipeline,
+      scene,
+      textures,
+    });
+  }
+
+  private gpuTimingSnapshot(): PerformanceGpuTimingSnapshot {
+    const requested = this.adapter.isGpuTimingRequested();
+    if (!requested) {
+      return {
+        requested: false,
+        available: false,
+        lastMs: null,
+        samples: 0,
+        source: 'none',
+        reason:
+          'GPU timing is disabled. Set gpuTiming: true in createNexus() to enable timestamp queries.',
+      };
+    }
+    if (this.gpuTimingSamples > 0 && this.gpuTimingLastMs !== null) {
+      const backend = this.adapter.getBackend();
+      const source = backend === 'webgpu' ? 'webgpu-timestamp-query' : 'webgl2-timer-query';
+      return {
+        requested: true,
+        available: true,
+        lastMs: round(this.gpuTimingLastMs, 3),
+        samples: this.gpuTimingSamples,
+        source,
+        reason:
+          backend === 'webgpu'
+            ? 'Resolved from WebGPU timestamp queries.'
+            : 'Resolved from WebGL2 EXT_disjoint_timer_query_webgl2.',
+      };
+    }
+    return {
+      requested: true,
+      available: false,
+      lastMs: null,
+      samples: 0,
+      source: 'none',
+      reason:
+        this.gpuTimingAttempts > 0
+          ? 'GPU timestamp queries returned no value. The backend or device may not support timestamp queries.'
+          : 'No GPU timing sample yet. Render a frame and call nx.performance.sampleGpuTiming().',
+    };
   }
 
   private applyAction(action: ControllerAction): void {

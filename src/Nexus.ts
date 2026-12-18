@@ -23,7 +23,9 @@ import type {
 } from './core/types.js';
 import { MaterialLibrary } from './materials/MaterialLibrary.js';
 import type { MaterialLibraryApi } from './materials/types.js';
+import type { PerformanceSceneState, PerformanceWorldCullingState } from './performance/intelligence.js';
 import { PerformanceManager } from './performance/PerformanceManager.js';
+import type { PerformanceRendererInfo } from './performance/PerformanceManager.js';
 import type { PerformanceApi } from './performance/types.js';
 import { Pipeline } from './pipeline/Pipeline.js';
 import type { PipelineApi, PipelineState, ResolvedPipelineOptions } from './pipeline/types.js';
@@ -174,6 +176,7 @@ export class Nexus {
   private lastTime: number | null = null;
   private elapsed = 0;
   private frame = 0;
+  private lastFrameInfo: PerformanceRendererInfo | null = null;
   private fallbackNotified = false;
   private disposedFlag = false;
   private runningFlag = false;
@@ -189,6 +192,8 @@ export class Nexus {
     size: { width: number; height: number },
   ) {
     this.renderer = renderer;
+    // Reset once per rendered frame in renderFrameStep so counters include scene, shadow, and effect passes.
+    renderer.info.autoReset = false;
     this.options = options;
     this.canvas = canvas;
     this.backend = backend;
@@ -315,8 +320,8 @@ export class Nexus {
       getRendererInfo: () => {
         const info = this.renderer.info;
         return {
-          drawCalls: info.render.drawCalls,
-          triangles: info.render.triangles,
+          drawCalls: this.lastFrameInfo?.drawCalls ?? info.render.drawCalls,
+          triangles: this.lastFrameInfo?.triangles ?? info.render.triangles,
           programs: info.memory.programs,
           geometries: info.memory.geometries,
           textures: info.memory.textures,
@@ -372,6 +377,42 @@ export class Nexus {
         this.events.emit('qualitychange', payload);
       },
       isEngineDisposed: () => this.disposedFlag,
+      getShadowsEnabled: () => this.options.shadows,
+      getPipelineState: () => this.pipelineImpl.snapshot(),
+      getPerformanceScene: (scene): PerformanceSceneState | null => {
+        const resolved = scene === undefined ? this.sceneManager.active : this.sceneManager.resolveScene(scene);
+        if (resolved === null) return null;
+        return { sceneId: resolved.id, sceneName: resolved.name, inspection: resolved.inspect() };
+      },
+      getTextures: () => this.textureManager.list(),
+      getWorldCulling: (sceneId): readonly PerformanceWorldCullingState[] =>
+        this.worldManager
+          .list()
+          .filter((world) => !world.disposed && world.sceneId === sceneId)
+          .map((world) => {
+            const culling = world.snapshot().culling;
+            return {
+              worldId: world.id,
+              worldName: world.name,
+              frustum: culling.frustum,
+              occlusion: culling.occlusion,
+              totalSectors: culling.total,
+              loadedSectors: culling.loaded,
+              visibleSectors: culling.visible,
+              frustumCulledSectors: culling.frustumCulled,
+              occlusionCulledSectors: culling.occlusionCulled,
+            };
+          }),
+      isGpuTimingRequested: () => this.options.gpuTiming,
+      resolveGpuTiming: async () => {
+        if (!this.options.gpuTiming) return null;
+        try {
+          const value = await this.renderer.resolveTimestampsAsync('render');
+          return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+        } catch {
+          return null;
+        }
+      },
     });
     this.performance = this.performanceManager;
     this.setupResize();
@@ -469,18 +510,29 @@ export class Nexus {
     this.elapsed += delta;
 
     const info = this.renderer.info;
-    this.statsImpl.recordFrame(delta, {
+    const frameInfo: PerformanceRendererInfo = {
       drawCalls: info.render.drawCalls,
       triangles: info.render.triangles,
+      programs: info.memory.programs,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
-      programs: info.memory.programs,
       renderTargets: info.memory.renderTargets,
       totalBytes: info.memory.total,
+    };
+    // Keep the last rendered frame values so later asynchronous calls do not change stats.
+    this.lastFrameInfo = frameInfo;
+    this.statsImpl.recordFrame(delta, {
+      drawCalls: frameInfo.drawCalls,
+      triangles: frameInfo.triangles,
+      geometries: frameInfo.geometries,
+      textures: frameInfo.textures,
+      programs: frameInfo.programs,
+      renderTargets: frameInfo.renderTargets,
+      totalBytes: frameInfo.totalBytes,
     });
     const wallMs = now() - startMs;
     const frameMs = delta > 0 ? delta * 1000 : wallMs;
-    this.performanceManager.sampleFrame(frameMs, this.frame);
+    this.performanceManager.sampleFrame(frameMs, this.frame, wallMs);
     this.events.emit('frame', {
       delta,
       elapsed: this.elapsed,

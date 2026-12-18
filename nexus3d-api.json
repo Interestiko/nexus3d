@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 281
+      "exportCount": 302
     },
     {
       "name": "nexus3d/physics",
@@ -9641,6 +9641,16 @@
           "experimental": false
         },
         {
+          "name": "gpuTiming",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Enable optional GPU timestamp queries for `nx.performance.sampleGpuTiming()`. Default: false.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "decoderPath",
           "kind": "property",
           "type": "DecoderPathOption | undefined",
@@ -11271,6 +11281,222 @@
       "type": "'none' | 'quality-down' | 'quality-up' | 'resolution-down' | 'resolution-up' | 'memory-trim'"
     },
     {
+      "name": "PerformanceAnalysisOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.performance.analyze()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "extends": [
+        "PerformanceMonitorOptions"
+      ],
+      "members": [
+        {
+          "name": "thresholds",
+          "kind": "property",
+          "type": "PerformanceThresholds | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Threshold overrides. Omitted fields use defaults derived from the frame budget.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "NexusScene | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Scene to inspect. Default: the active scene.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceAnalysisReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.performance.analyze()`. Read-only; makes no rendering changes.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "backend",
+          "kind": "property",
+          "type": "Backend",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active graphics backend.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "quality",
+          "kind": "property",
+          "type": "QualityPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current pipeline quality preset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Selected scene id, or null when no scene is selected.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metrics",
+          "kind": "property",
+          "type": "PerformanceMonitorSnapshot",
+          "readonly": true,
+          "optional": false,
+          "summary": "Monitoring snapshot used by the detectors.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "thresholds",
+          "kind": "property",
+          "type": "PerformanceThresholdsState",
+          "readonly": true,
+          "optional": false,
+          "summary": "Thresholds used by the detectors.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bottlenecks",
+          "kind": "property",
+          "type": "readonly PerformanceBottleneck[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Detected bottlenecks in deterministic order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestions",
+          "kind": "property",
+          "type": "readonly PerformanceSuggestion[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unique actionable suggestions derived from the bottlenecks.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "summary",
+          "kind": "property",
+          "type": "PerformanceAnalysisSummary",
+          "readonly": true,
+          "optional": false,
+          "summary": "Counts and highest severity.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceAnalysisSummary",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Counts in a performance analysis report.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "bottlenecks",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of detected bottlenecks.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestions",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of unique suggestions.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "warnings",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bottlenecks with warning severity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "critical",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bottlenecks with critical severity.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "highestSeverity",
+          "kind": "property",
+          "type": "PerformanceBottleneckSeverity | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Highest bottleneck severity, or null when no bottleneck was found.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "measuredMetrics",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Metrics with kind `measured`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "estimatedMetrics",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Metrics with kind `estimated`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unavailableMetrics",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Metrics with kind `unavailable`.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "PerformanceApi",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -11327,6 +11553,65 @@
           ]
         },
         {
+          "name": "monitor",
+          "kind": "method",
+          "summary": "Returns measured and estimated monitoring metrics for the engine and a scene. Does not change engine state.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "PerformanceMonitorOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "PerformanceMonitorSnapshot"
+              }
+            }
+          ]
+        },
+        {
+          "name": "analyze",
+          "kind": "method",
+          "summary": "Detects bottlenecks and returns actionable suggestions. Read-only; never applies an optimization.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "PerformanceAnalysisOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "PerformanceAnalysisReport"
+              }
+            }
+          ]
+        },
+        {
+          "name": "sampleGpuTiming",
+          "kind": "method",
+          "summary": "Resolves the latest GPU timestamp query when `gpuTiming` is enabled.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "Promise<PerformanceGpuTimingSnapshot>"
+              }
+            }
+          ]
+        },
+        {
           "name": "warmUp",
           "kind": "method",
           "summary": "Compiles materials and renders warm-up frames before the first visible frame.",
@@ -11366,7 +11651,7 @@
         {
           "name": "resetStats",
           "kind": "method",
-          "summary": "Resets frame statistics and counters. Settings, quality, and render scale stay unchanged.",
+          "summary": "Resets frame statistics, counters, CPU samples, and GPU timing samples. Settings, quality, and render scale stay unchanged.",
           "deprecated": false,
           "experimental": false,
           "signatures": [
@@ -11379,6 +11664,97 @@
           ]
         }
       ]
+    },
+    {
+      "name": "PerformanceBottleneck",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One detected performance problem with measured evidence.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "PerformanceBottleneckCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable bottleneck code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "PerformanceBottleneckSeverity",
+          "readonly": true,
+          "optional": false,
+          "summary": "Warning for a limit overrun; critical for a large or sustained overrun.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "summary",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "One-line description of the finding.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "detail",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Longer explanation of the cause and what to compare.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "evidence",
+          "kind": "property",
+          "type": "Readonly<Record<string, PerformanceEvidenceValue>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Measured or estimated values that support the finding.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestionCodes",
+          "kind": "property",
+          "type": "readonly PerformanceSuggestionCode[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Codes of the related optimization suggestions.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceBottleneckCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable code of a detected performance bottleneck.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "'frame-time-high' | 'excessive-draw-calls' | 'excessive-triangles' | 'unbatched-repeated-objects' | 'disabled-lod-groups' | 'unnecessary-object-rendering' | 'excessive-shadow-rendering' | 'expensive-shader-configuration' | 'large-textures' | 'excessive-resource-allocation' | 'unnecessary-material-changes'"
+    },
+    {
+      "name": "PerformanceBottleneckSeverity",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Severity of a detected performance bottleneck.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "'warning' | 'critical'"
     },
     {
       "name": "PerformanceBudgetOptions",
@@ -11707,6 +12083,16 @@
       ]
     },
     {
+      "name": "PerformanceEvidenceValue",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "A scalar or string-list value in bottleneck evidence.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "string | number | boolean | null | readonly string[]"
+    },
+    {
       "name": "PerformanceFrameStats",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -11782,6 +12168,77 @@
           "readonly": true,
           "optional": false,
           "summary": "Frames per second derived from the average frame time.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceGpuTimingSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "State of optional GPU timestamp collection.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "requested",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the engine was created with `gpuTiming: true`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "available",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when a valid GPU timing sample was resolved.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lastMs",
+          "kind": "property",
+          "type": "number | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Last resolved GPU duration in milliseconds, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "samples",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of resolved GPU timing samples since the last reset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "\"none\" | \"webgl2-timer-query\" | \"webgpu-timestamp-query\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Query source in use, or `'none'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "reason",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Why GPU timing is unavailable, or how the value was obtained.",
           "deprecated": false,
           "experimental": false
         }
@@ -11873,6 +12330,553 @@
           "readonly": true,
           "optional": false,
           "summary": "Total bytes freed by memory trims since the last reset.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMetric",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One performance metric with its unit and how the value was obtained.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "value",
+          "kind": "property",
+          "type": "number | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Numeric value, or null when the metric is unavailable.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "PerformanceMetricKind",
+          "readonly": true,
+          "optional": false,
+          "summary": "True measurement, estimate, or unavailable.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unit",
+          "kind": "property",
+          "type": "\"bytes\" | \"count\" | \"fps\" | \"ms\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unit of `value`: frames per second, milliseconds, item count, or bytes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Short description of where the value comes from.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMetricKind",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "How a performance metric value was obtained.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "'measured' | 'estimated' | 'unavailable'"
+    },
+    {
+      "name": "PerformanceMonitorFrame",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Frame metrics returned by `nx.performance.monitor()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "samples",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of frame samples since the last reset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fps",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Frames per second derived from the average frame time.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "averageMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Average frame time in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "minMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shortest frame time in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Longest frame time in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "p95Ms",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "95th percentile frame time in the recent sample window, in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "emaMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Smoothed frame time in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cpuLastMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "JavaScript side wall time of the last rendered frame in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "cpuAverageMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Average JavaScript side wall time per rendered frame in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "gpuMs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Last resolved GPU frame duration in milliseconds.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMonitorMemory",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Memory metrics returned by `nx.performance.monitor()`. Estimates are labeled `estimated`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "rendererBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Renderer memory estimate reported by Three.js.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Texture memory estimate from live texture dimensions.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometryBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Geometry memory estimate from built-in geometry buffers in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assetCacheBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset download cache bytes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "poolBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Pool free-list bytes from configured `itemBytes` values.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "totalBytes",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Renderer estimate plus asset cache plus pool bytes.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMonitorOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.performance.monitor()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "NexusScene | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Scene to inspect. Default: the active scene.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMonitorRendering",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Renderer and pipeline metrics returned by `nx.performance.monitor()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "drawCalls",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Draw calls in the last rendered frame.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Triangles in the last rendered frame.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometries",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Uploaded geometries reported by the renderer.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Uploaded textures reported by the renderer.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "programs",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Compiled shader programs reported by the renderer.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "renderTargets",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Live render targets reported by the renderer.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "quality",
+          "kind": "property",
+          "type": "QualityPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current pipeline quality preset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "enabledEffects",
+          "kind": "property",
+          "type": "readonly EffectName[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Enabled pipeline effects in render order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fallbackEffects",
+          "kind": "property",
+          "type": "readonly EffectName[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Enabled pipeline effects whose fallback path is active.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMonitorScene",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Scene metrics returned by `nx.performance.monitor()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Selected scene id, or null when no scene is selected.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sceneName",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Selected scene name, or null when no scene is selected.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "objects",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Geometry objects in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visibleObjects",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Visible geometry objects in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowCastingObjects",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Geometry objects that cast shadows.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "instances",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset instances in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Lights in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowLights",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shadow-casting lights in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodGroups",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "LOD groups in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "particles",
+          "kind": "property",
+          "type": "PerformanceMetric",
+          "readonly": true,
+          "optional": false,
+          "summary": "Particle systems in the selected scene.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceMonitorSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Complete monitoring snapshot returned by `nx.performance.monitor()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "backend",
+          "kind": "property",
+          "type": "Backend",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active graphics backend.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "frame",
+          "kind": "property",
+          "type": "PerformanceMonitorFrame",
+          "readonly": true,
+          "optional": false,
+          "summary": "Frame timing metrics and sample count.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "PerformanceMonitorScene",
+          "readonly": true,
+          "optional": false,
+          "summary": "Selected scene metrics.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rendering",
+          "kind": "property",
+          "type": "PerformanceMonitorRendering",
+          "readonly": true,
+          "optional": false,
+          "summary": "Renderer counters and pipeline state.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "memory",
+          "kind": "property",
+          "type": "PerformanceMonitorMemory",
+          "readonly": true,
+          "optional": false,
+          "summary": "Memory measurements and estimates.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "gpuTiming",
+          "kind": "property",
+          "type": "PerformanceGpuTimingSnapshot",
+          "readonly": true,
+          "optional": false,
+          "summary": "GPU timing state.",
           "deprecated": false,
           "experimental": false
         }
@@ -12005,6 +13009,319 @@
           "readonly": true,
           "optional": false,
           "summary": "Performance counters.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceSuggestion",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One actionable optimization suggestion. Suggestions are never applied automatically.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "PerformanceSuggestionCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable suggestion code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "priority",
+          "kind": "property",
+          "type": "PerformanceSuggestionPriority",
+          "readonly": true,
+          "optional": false,
+          "summary": "Suggested order of work: high, medium, or low.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "title",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Short action title.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "detail",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "What to change and why.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "apis",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Existing APIs that can apply the change.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "automatic",
+          "kind": "property",
+          "type": "false",
+          "readonly": true,
+          "optional": false,
+          "summary": "Always false: the engine never applies an optimization without an explicit call.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceSuggestionCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable code of an optimization suggestion.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "'enable-adaptive-quality' | 'enable-dynamic-resolution' | 'reduce-quality' | 'reduce-post-effects' | 'use-effect-fallback' | 'use-instancing' | 'use-batching' | 'enable-lod' | 'enable-culling' | 'reduce-geometry-detail' | 'reduce-shadow-casters' | 'reduce-shadow-map-size' | 'reduce-texture-size' | 'reuse-materials' | 'trim-resource-caches' | 'release-unused-resources' | 'measure-effect-cost'"
+    },
+    {
+      "name": "PerformanceSuggestionPriority",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Priority of an optimization suggestion.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "type": "'high' | 'medium' | 'low'"
+    },
+    {
+      "name": "PerformanceThresholds",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Configurable limits used by `nx.performance.analyze()`. A value of 0 disables that check.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "frameMs",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Frame-time target in milliseconds. Range 0 to 1000. Default: the configured frame budget, or 16.67.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "drawCalls",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Draw-call limit. Integer from 0 to 10000000. Default: 200.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Triangle limit. Integer from 0 to 1000000000. Default: 1000000.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowLights",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow-casting light limit. Integer from 0 to 1000. Default: 2.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowMapPixels",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Total shadow-map pixel limit for shadow-casting lights. Integer from 0 to 1000000000000. Default: 4194304.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "effects",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Enabled-effect limit for the expensive-shader check. Integer from 0 to 100. Default: 4.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "largeTextureSize",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Texture dimension in pixels at or above which a texture is large. Integer from 0 to 65536. Default: 2048.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "memoryBytes",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Total memory estimate limit in bytes. Integer from 0 to 1000000000000000. Default: 268435456.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unbatchedObjects",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Repeated visible objects with shared geometry and material before batching is suggested. Integer from 0 to 10000000. Default: 12.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "singleUseMaterials",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Materials used by exactly one object before material reuse is suggested. Integer from 0 to 10000000. Default: 8.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "PerformanceThresholdsState",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Fully resolved threshold values returned in an analysis report.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/performance/types.ts",
+      "members": [
+        {
+          "name": "frameMs",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Frame-time target in milliseconds. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "drawCalls",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Draw-call limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Triangle limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowLights",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shadow-casting light limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowMapPixels",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total shadow-map pixel limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "effects",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Enabled-effect limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "largeTextureSize",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Threshold texture dimension in pixels. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "memoryBytes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total memory limit in bytes. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unbatchedObjects",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Repeated-object count limit. 0 disables the check.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "singleUseMaterials",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Single-use material count limit. 0 disables the check.",
           "deprecated": false,
           "experimental": false
         }

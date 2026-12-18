@@ -20,6 +20,7 @@ function makeOptions(
     exposure: 1,
     pipeline: resolvePipelineOptions(),
     performance: resolvePerformanceOptions(),
+    gpuTiming: false,
     ...overrides,
   };
 }

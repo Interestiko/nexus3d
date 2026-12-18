@@ -30,6 +30,7 @@ export async function createRenderer(
     antialias: options.antialias,
     alpha: false,
     forceWebGL: options.backend === 'webgl2',
+    trackTimestamp: options.gpuTiming,
   });
 
   renderer.setPixelRatio(options.pixelRatio);

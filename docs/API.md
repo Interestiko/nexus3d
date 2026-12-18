@@ -337,17 +337,38 @@ The tables below list every public export by module area. All names are exported
 | `DynamicResolutionState` | interface | Current dynamic resolution settings and counters. | [performance.ts](examples/performance.ts) |
 | `NexusPool` | interface | A reusable object pool. | [performance.ts](examples/performance.ts) |
 | `PerformanceAction` | type | Action taken by the performance manager after a frame sample. | [performance.ts](examples/performance.ts) |
+| `PerformanceAnalysisOptions` | interface | Options for `nx.performance.analyze()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceAnalysisReport` | interface | Result of `nx.performance.analyze()` with metrics, bottlenecks, and suggestions. | [performance.ts](examples/performance.ts) |
+| `PerformanceAnalysisSummary` | interface | Counts and highest severity in a performance analysis report. | [performance.ts](examples/performance.ts) |
 | `PerformanceApi` | interface | The public performance surface at `nx.performance`. | [performance.ts](examples/performance.ts) |
+| `PerformanceBottleneck` | interface | One detected performance problem with measured evidence. | [performance.ts](examples/performance.ts) |
+| `PerformanceBottleneckCode` | type | Stable code of a detected performance bottleneck. | [performance.ts](examples/performance.ts) |
+| `PerformanceBottleneckSeverity` | type | Severity of a detected performance bottleneck. | [performance.ts](examples/performance.ts) |
 | `PerformanceBudgetOptions` | interface | Frame-time, draw-call, triangle, and memory budget options. | [performance.ts](examples/performance.ts) |
 | `PerformanceBudgetState` | interface | Fully resolved performance budget limits. | [performance.ts](examples/performance.ts) |
 | `PerformanceBudgetStatus` | interface | Current budget comparison returned by `nx.performance.snapshot()`. | [performance.ts](examples/performance.ts) |
 | `PerformanceBudgetValues` | interface | Measured values compared with the performance budget. | [performance.ts](examples/performance.ts) |
 | `PerformanceBudgetViolations` | interface | Which budget limits were exceeded on a frame. | [performance.ts](examples/performance.ts) |
 | `PerformanceCounters` | interface | Performance counters since the last reset. | [performance.ts](examples/performance.ts) |
+| `PerformanceEvidenceValue` | type | A scalar or string-list value in bottleneck evidence. | [performance.ts](examples/performance.ts) |
 | `PerformanceFrameStats` | interface | Frame-time statistics collected by the performance manager. | [performance.ts](examples/performance.ts) |
+| `PerformanceGpuTimingSnapshot` | interface | State of optional GPU timestamp collection. | [performance.ts](examples/performance.ts) |
 | `PerformanceMemoryState` | interface | Memory usage and enforcement counters. | [performance.ts](examples/performance.ts) |
+| `PerformanceMetric` | interface | One performance metric with its unit and how the value was obtained. | [performance.ts](examples/performance.ts) |
+| `PerformanceMetricKind` | type | How a performance metric value was obtained. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorFrame` | interface | Frame metrics returned by `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorMemory` | interface | Memory metrics returned by `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorOptions` | interface | Options for `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorRendering` | interface | Renderer and pipeline metrics returned by `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorScene` | interface | Scene metrics returned by `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceMonitorSnapshot` | interface | Complete monitoring snapshot returned by `nx.performance.monitor()`. | [performance.ts](examples/performance.ts) |
 | `PerformanceOptions` | interface | Options for `nx.performance.configure()`. | [performance.ts](examples/performance.ts) |
 | `PerformanceState` | interface | Complete performance state returned by `nx.performance.snapshot()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceSuggestion` | interface | One actionable optimization suggestion. | [performance.ts](examples/performance.ts) |
+| `PerformanceSuggestionCode` | type | Stable code of an optimization suggestion. | [performance.ts](examples/performance.ts) |
+| `PerformanceSuggestionPriority` | type | Priority of an optimization suggestion. | [performance.ts](examples/performance.ts) |
+| `PerformanceThresholds` | interface | Configurable limits used by `nx.performance.analyze()`. | [performance.ts](examples/performance.ts) |
+| `PerformanceThresholdsState` | interface | Fully resolved threshold values returned in an analysis report. | [performance.ts](examples/performance.ts) |
 | `PerformanceWarmUpState` | interface | Summary of the last shader warm-up. | [performance.ts](examples/performance.ts) |
 | `PoolManagerApi` | interface | Pool collection at `nx.performance.pools`. | [performance.ts](examples/performance.ts) |
 | `PoolManagerSnapshot` | interface | Aggregate pool totals returned by `nx.performance.pools.snapshot()`. | [performance.ts](examples/performance.ts) |
@@ -418,6 +439,7 @@ The tables below list every public export by module area. All names are exported
 | `exposure` | `number` | `1` | Range `0.1` to `10`. |
 | `pipeline` | `PipelineOptions` | quality `high`, effects off | See Render pipeline. |
 | `performance` | `PerformanceOptions` | budget `frameMs` `16.67`, adaptive and dynamic resolution off | See Performance. |
+| `gpuTiming` | `boolean` | `false` | Enable optional GPU timestamp queries for `nx.performance.sampleGpuTiming()`. |
 | `decoderPath` | `DecoderPathOption` | Three.js bundled local files | `string` base folder with `draco/` and `ktx2/`, or `{ draco?, ktx2? }`. |
 | `onError` | `(error: NexusError) => void` | none | Called for runtime errors reported by the engine. |
 
@@ -760,7 +782,7 @@ Example: [world.ts](examples/world.ts).
 
 ## Performance
 
-`nx.performance` is the performance surface. `PerformanceOptions` has three optional sections: `budget`, `adaptive`, and `dynamicResolution`. `configure(options)` merges omitted fields and returns `this`. `snapshot()` returns `PerformanceState`: `budget`, `adaptive`, `dynamicResolution`, `frame`, `memory`, `pools`, `warmUp`, and `counters`. `resetStats()` clears frame statistics and counters while keeping settings, quality, and render scale. `trimMemory()` clears asset caches and pool free lists and returns the estimated bytes freed. `warmUp(options?)` compiles materials and renders warm-up frames. Mutating calls after disposal throw `DISPOSED`; `snapshot()` remains readable.
+`nx.performance` is the performance surface. `PerformanceOptions` has three optional sections: `budget`, `adaptive`, and `dynamicResolution`. `configure(options)` merges omitted fields and returns `this`. `snapshot()` returns `PerformanceState`: `budget`, `adaptive`, `dynamicResolution`, `frame`, `memory`, `pools`, `warmUp`, and `counters`. `monitor(options?)` returns measured and estimated metrics. `analyze(options?)` detects bottlenecks and returns suggestions without changing engine state. `sampleGpuTiming()` resolves optional GPU timestamp queries. `resetStats()` clears frame statistics, counters, CPU samples, and GPU timing samples while keeping settings, quality, and render scale. `trimMemory()` clears asset caches and pool free lists and returns the estimated bytes freed. `warmUp(options?)` compiles materials and renders warm-up frames. Mutating calls after disposal throw `DISPOSED`; calling `monitor()`, `analyze()`, or `sampleGpuTiming()` after disposal also throws `DISPOSED` (or rejects for the async call).
 
 ### Budgets
 
@@ -783,6 +805,24 @@ The controller uses an exponential moving average of frame time, a hysteresis ba
 ### Object pools
 
 `nx.performance.pools` is a `PoolManagerApi` with `create(options)`, `list()`, `snapshot()` (`PoolManagerSnapshot`), and `trimAll()`. `PoolOptions<T>`: `name?`, `create` (required), `reset?`, `maxSize?` (integer `0` to `100000`, default `1024`), `initialSize?` (integer `0` to `maxSize`, default `0`), and `itemBytes?` (default `0`). `NexusPool<T>`: `id`, `name`, `maxSize`, `available`, `inUse`, `created`, `acquired`, `released`, `reused`, `dropped`, `trimmed`, `bytes`, `disposed`, `acquire()`, `release(item)`, `trim(targetFree?)`, `clear()`, `snapshot()` (`PoolSnapshot`), and `dispose()`. `release()` resets the item and returns it to the free list; when the free list is full the item is dropped and counted. Releasing an item twice, releasing a dropped item, or releasing an item that was not acquired from the pool throws `INVALID_OPTION` (path `pool.release`). Pools are disposed with the engine; `acquire()`, `release()`, `trim()`, and `clear()` after disposal throw `DISPOSED`, while `snapshot()` remains readable.
+
+### Monitoring and GPU timing
+
+`monitor(options?)` accepts `PerformanceMonitorOptions` (`scene?`, default the active scene) and returns a `PerformanceMonitorSnapshot` with `backend`, `frame`, `scene`, `rendering`, `memory`, and `gpuTiming`. Every numeric value is a `PerformanceMetric` with `value`, `kind` (`measured`, `estimated`, or `unavailable`), `unit` (`fps`, `ms`, `count`, or `bytes`), and `source`. Passing a disposed scene throws `SCENE_DISPOSED`; a scene from another engine throws `UNKNOWN_SCENE`. With no selected scene, scene metrics are `unavailable`.
+
+`PerformanceMonitorFrame` contains `samples` and metrics for `fps`, `averageMs`, `minMs`, `maxMs`, `p95Ms`, `emaMs`, `cpuLastMs`, `cpuAverageMs`, and `gpuMs`. CPU values measure the wall time of `Nexus.renderFrame()` on the JavaScript thread. GPU values are measured only from resolved timestamp queries; otherwise `gpuMs` is `unavailable` with the reason from `gpuTiming`. `PerformanceMonitorScene` contains `sceneId`, `sceneName`, and measured counts for objects, visible objects, shadow-casting objects, instances, lights, shadow lights, LOD groups, and particle systems. `PerformanceMonitorRendering` contains measured renderer counters (`drawCalls`, `triangles`, `geometries`, `textures`, `programs`, `renderTargets`) from the last rendered frame, including scene, shadow, and post-effect passes, plus pipeline `quality`, `enabledEffects`, and `fallbackEffects`.
+
+Memory metrics in `PerformanceMonitorMemory`: `rendererBytes` is an estimate from Three.js `renderer.info.memory.total`; `textureBytes` estimates live textures created through `nx.textures` as `width * height * 4 * 4/3` (RGBA8 with mipmaps) and excludes asset-owned textures and render targets; `geometryBytes` estimates built-in geometry vertex and index buffers in the selected scene (32 bytes per vertex, 2 bytes per index; unavailable without a scene); `assetCacheBytes` is measured from the asset cache; `poolBytes` estimates pool free-list bytes from configured `itemBytes`; and `totalBytes` is the combined estimate. The renderer counters come from the last rendered frame and stay valid across asynchronous calls such as `sampleGpuTiming()`.
+
+`NexusOptions.gpuTiming` (`false` by default) enables timestamp tracking on the renderer. `sampleGpuTiming()` returns a `PerformanceGpuTimingSnapshot`: `requested`, `available`, `lastMs`, `samples`, `source` (`webgpu-timestamp-query`, `webgl2-timer-query`, or `none`), and `reason`. WebGPU needs the device `timestamp-query` feature; WebGL2 uses `EXT_disjoint_timer_query_webgl2`. When a backend or device does not support timestamp queries, `available` stays `false` and `reason` explains why; no error is thrown. `resetStats()` also resets GPU samples.
+
+### Bottleneck analysis and suggestions
+
+`analyze(options?)` accepts `PerformanceAnalysisOptions` (`scene?` and `thresholds?`) and returns a `PerformanceAnalysisReport` with `backend`, `quality`, `sceneId`, `metrics` (a `PerformanceMonitorSnapshot`), resolved `thresholds`, `bottlenecks`, `suggestions`, and `summary`. `PerformanceThresholds` fields (each `0` disables that check where applicable): `frameMs` (default the configured frame budget or `16.67`, range `0` to `1000`), `drawCalls` (default `200`), `triangles` (default `1000000`), `shadowLights` (default `2`), `shadowMapPixels` (default `4194304`), `effects` (default `4`), `largeTextureSize` (default `2048` pixels), `memoryBytes` (default `268435456`), `unbatchedObjects` (default `12`), and `singleUseMaterials` (default `8`). `PerformanceThresholdsState` is the fully resolved numeric set.
+
+`PerformanceBottleneckCode` values, in report order: `frame-time-high` (average frame time above `frameMs`; critical above twice the target), `excessive-draw-calls` (last-frame draw calls above `drawCalls`; critical above twice), `excessive-triangles` (triangle count above `triangles`; critical above twice), `unbatched-repeated-objects` (visible non-LOD objects sharing geometry and material at or above `unbatchedObjects`; largest group reported), `disabled-lod-groups`, `unnecessary-object-rendering` (a world attached to the selected scene has frustum or occlusion culling disabled), `excessive-shadow-rendering` (when shadows are enabled; shadow-casting light count above `shadowLights` or total shadow-map pixels above `shadowMapPixels`), `expensive-shader-configuration` (at least `effects` enabled pipeline effects at any quality preset), `large-textures` (live `nx.textures` textures with a dimension at or above `largeTextureSize`; asset textures and render targets are excluded), `excessive-resource-allocation` (total memory estimate above `memoryBytes`; critical above twice), and `unnecessary-material-changes` (single-use visible materials at or above `singleUseMaterials`). Each `PerformanceBottleneck` has `code`, `severity` (`warning` or `critical`), `summary`, `detail`, `evidence` (scalar or string-list `PerformanceEvidenceValue` entries), and `suggestionCodes`.
+
+Each `PerformanceSuggestion` has `code` (`PerformanceSuggestionCode`), `priority` (`high`, `medium`, or `low`), `title`, `detail`, `apis` (existing API names that can apply the change), and `automatic: false`. Suggestion codes cover adaptive quality, dynamic resolution, lower quality, fewer post effects, effect fallbacks, instancing, batching, LOD, sector culling, lighter geometry, fewer shadow casters, smaller shadow maps, smaller textures, material reuse, cache trimming, releasing unused resources, and measuring effect cost. Adaptive quality and dynamic resolution are not suggested when enabled; effect fallbacks are not suggested when all enabled effects already use them; a lower quality preset is not suggested at `low`. Reports contain no timestamps and use deterministic ordering. `analyze()` is read-only: it never changes quality, effects, render scale, scene content, or resources. `PerformanceAnalysisSummary` counts `bottlenecks`, `suggestions`, `warnings`, `critical`, `highestSeverity`, and metrics by `measured`, `estimated`, and `unavailable` kinds.
 
 Example: [performance.ts](examples/performance.ts).
 

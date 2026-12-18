@@ -13,17 +13,38 @@ import type {
   NexusPool,
   NexusScene,
   PerformanceAction,
+  PerformanceAnalysisOptions,
+  PerformanceAnalysisReport,
+  PerformanceAnalysisSummary,
   PerformanceApi,
+  PerformanceBottleneck,
+  PerformanceBottleneckCode,
+  PerformanceBottleneckSeverity,
   PerformanceBudgetOptions,
   PerformanceBudgetState,
   PerformanceBudgetStatus,
   PerformanceBudgetValues,
   PerformanceBudgetViolations,
   PerformanceCounters,
+  PerformanceEvidenceValue,
   PerformanceFrameStats,
+  PerformanceGpuTimingSnapshot,
   PerformanceMemoryState,
+  PerformanceMetric,
+  PerformanceMetricKind,
+  PerformanceMonitorFrame,
+  PerformanceMonitorMemory,
+  PerformanceMonitorOptions,
+  PerformanceMonitorRendering,
+  PerformanceMonitorScene,
+  PerformanceMonitorSnapshot,
   PerformanceOptions,
   PerformanceState,
+  PerformanceSuggestion,
+  PerformanceSuggestionCode,
+  PerformanceSuggestionPriority,
+  PerformanceThresholds,
+  PerformanceThresholdsState,
   PerformanceWarmUpState,
   PoolManagerApi,
   PoolManagerSnapshot,
@@ -231,6 +252,85 @@ export async function configurePerformance(nx: Nexus, scene: NexusScene): Promis
     counters.resolutionChanges,
     counters.memoryTrims,
     counters.warmUps,
+  );
+  const monitorOptions: PerformanceMonitorOptions = { scene };
+  const monitor: PerformanceMonitorSnapshot = performance.monitor(monitorOptions);
+  const monitorFrame: PerformanceMonitorFrame = monitor.frame;
+  const monitorScene: PerformanceMonitorScene = monitor.scene;
+  const monitorRendering: PerformanceMonitorRendering = monitor.rendering;
+  const monitorMemory: PerformanceMonitorMemory = monitor.memory;
+  const gpuTiming: PerformanceGpuTimingSnapshot = monitor.gpuTiming;
+  const metric: PerformanceMetric = monitorFrame.averageMs;
+  const metricKind: PerformanceMetricKind = metric.kind;
+  console.log(
+    monitor.backend,
+    monitorFrame.samples,
+    metric.value,
+    metric.unit,
+    metric.source,
+    metricKind,
+    monitorScene.sceneId,
+    monitorScene.objects.value,
+    monitorRendering.drawCalls.value,
+    monitorRendering.quality,
+    monitorRendering.enabledEffects.length,
+    monitorRendering.fallbackEffects.length,
+    monitorMemory.totalBytes.value,
+    monitorMemory.textureBytes.kind,
+    monitorMemory.geometryBytes.kind,
+    gpuTiming.requested,
+    gpuTiming.available,
+    gpuTiming.reason,
+  );
+
+  const thresholds: PerformanceThresholds = {
+    frameMs: 16.67,
+    drawCalls: 400,
+    triangles: 500000,
+    shadowLights: 2,
+    shadowMapPixels: 4194304,
+    effects: 4,
+    largeTextureSize: 2048,
+    memoryBytes: 256 * 1024 * 1024,
+    unbatchedObjects: 12,
+    singleUseMaterials: 8,
+  };
+  const analysisOptions: PerformanceAnalysisOptions = { scene, thresholds };
+  const analysis: PerformanceAnalysisReport = performance.analyze(analysisOptions);
+  const resolvedThresholds: PerformanceThresholdsState = analysis.thresholds;
+  const summary: PerformanceAnalysisSummary = analysis.summary;
+  const bottleneck: PerformanceBottleneck | undefined = analysis.bottlenecks[0];
+  const bottleneckCode: PerformanceBottleneckCode = 'excessive-draw-calls';
+  const severity: PerformanceBottleneckSeverity = 'warning';
+  const evidence: PerformanceEvidenceValue = 201;
+  const suggestion: PerformanceSuggestion | undefined = analysis.suggestions[0];
+  const suggestionCode: PerformanceSuggestionCode = 'use-instancing';
+  const priority: PerformanceSuggestionPriority = 'high';
+  const gpuSample: PerformanceGpuTimingSnapshot = await performance.sampleGpuTiming();
+  console.log(
+    analysis.backend,
+    analysis.quality,
+    analysis.sceneId,
+    analysis.metrics.frame.samples,
+    resolvedThresholds.drawCalls,
+    summary.bottlenecks,
+    summary.suggestions,
+    summary.highestSeverity,
+    summary.measuredMetrics,
+    summary.estimatedMetrics,
+    summary.unavailableMetrics,
+    bottleneck?.code,
+    bottleneck?.severity,
+    bottleneck?.evidence,
+    bottleneckCode,
+    severity,
+    evidence,
+    suggestion?.code,
+    suggestion?.priority,
+    suggestion?.automatic,
+    suggestionCode,
+    priority,
+    gpuSample.available,
   );
   console.log(performance.trimMemory());
   performance.resetStats();

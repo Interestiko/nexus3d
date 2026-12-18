@@ -128,13 +128,65 @@ Effect: a memory budget violation trims asset caches and pool free lists without
 
 Effect: memory stays stable. The soak test asserts exact equality of used bytes, renderer resource counts, and pool bytes between frame 100 and frame 600.
 
+## Performance intelligence (Phase E)
+
+Phase E adds read-only monitoring, bottleneck detection, optimization suggestions, optional GPU timing, and the `nexus3d benchmark` command. It keeps the Phase 9 budget, adaptive quality, dynamic resolution, warm-up, LOD, and pool behavior unchanged.
+
+### Monitoring
+
+`nx.performance.monitor(options?)` returns a `PerformanceMonitorSnapshot` for the active scene or `options.scene`. Every numeric value is a `PerformanceMetric` with `value`, `kind` (`measured`, `estimated`, or `unavailable`), `unit`, and `source`. The snapshot covers:
+
+- frame timing: FPS, average, minimum, maximum, p95, EMA, CPU wall time of `Nexus.renderFrame()`, and optional GPU time;
+- scene counts: objects, visible objects, shadow-casting objects, instances, lights, shadow lights, LOD groups, and particle systems;
+- rendering: draw calls, triangles, geometries, textures, programs, render targets, quality, enabled effects, and active effect fallbacks;
+- memory: renderer estimate, texture estimate, geometry estimate, asset cache bytes, pool bytes, and total estimate.
+
+Renderer draw calls and triangles are captured from the last rendered frame, including the scene, shadow, and post-effect passes, and stay valid after asynchronous calls such as `sampleGpuTiming()`. The texture memory estimate and large-texture check cover live textures created through `nx.textures`; asset-owned textures and render targets are not included. Memory values from Three.js, texture dimensions, geometry buffers, and pool `itemBytes` are estimates and are labeled `estimated`; asset cache bytes are measured. Geometry memory is unavailable when no scene is selected.
+
+`NexusOptions.gpuTiming` (default `false`) enables timestamp tracking. `nx.performance.sampleGpuTiming()` resolves the latest GPU timestamp query and returns a `PerformanceGpuTimingSnapshot` with `requested`, `available`, `lastMs`, `samples`, `source`, and `reason`. WebGPU uses timestamp queries when the device supports `timestamp-query`; WebGL2 uses `EXT_disjoint_timer_query_webgl2`. Unsupported devices report `available: false` with a reason and do not throw.
+
+### Bottleneck detection and suggestions
+
+`nx.performance.analyze(options?)` returns a `PerformanceAnalysisReport` with the monitoring snapshot, resolved thresholds, bottlenecks, unique suggestions, and summary counts. Detectors cover:
+
+- high average frame time (`frame-time-high`);
+- excessive draw calls and triangles (`excessive-draw-calls`, `excessive-triangles`);
+- repeated visible objects with shared geometry and material that are not instanced or batched (`unbatched-repeated-objects`);
+- disabled LOD groups (`disabled-lod-groups`);
+- worlds attached to the selected scene with frustum or occlusion culling disabled, which renders unnecessary sectors (`unnecessary-object-rendering`);
+- excessive shadow-casting lights or shadow-map pixels (`excessive-shadow-rendering`);
+- at least `effects` enabled pipeline effects at any quality preset (`expensive-shader-configuration`);
+- large live textures (`large-textures`);
+- high estimated memory use (`excessive-resource-allocation`);
+- single-use visible materials (`unnecessary-material-changes`).
+
+Thresholds are configurable with `PerformanceAnalysisOptions.thresholds`; `0` disables a check where applicable. Frame, draw-call, triangle, and memory findings become `critical` above twice the limit and `warning` above the limit; other findings are warnings. Each bottleneck carries evidence values and suggestion codes. Suggestions reflect current settings: adaptive quality, dynamic resolution, effect fallbacks, and a lower quality preset are not suggested when already active. Suggestions name existing APIs that can apply the change and always have `automatic: false`. `analyze()` never changes quality, effects, render scale, scene content, or resources. Reports have deterministic ordering and no timestamps.
+
+### Benchmark command
+
+`nexus3d benchmark` runs fixed browser workloads through the public engine API and prints monitoring metrics, bottlenecks, and suggestions for each scenario. It requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright (`@playwright/test` or `playwright`), and Chrome or Playwright Chromium.
+
+```bash
+npm run build:lib
+node dist/cli.js benchmark --list
+node dist/cli.js benchmark --scenario baseline --frames 30 --warmup 5 --json
+node dist/cli.js benchmark --backend webgl2 --gpu-timing
+```
+
+Scenarios: `baseline` (lit ground and four shadowed boxes), `draw-calls` (225 shared-material boxes), `shadows` (three 2048 px shadow lights), and `shader-effects` (high quality with ambient occlusion, volumetric fog, bloom, and color grading). Options: `--scenario <name|all>` (default `all`), `--frames <1..600>` (default `60`), `--warmup <0..120>` (default `10`), `--backend <auto|webgpu|webgl2>` (default `auto`), `--gpu-timing`, and `--list`. `--backend webgpu` fails with `CLI_BENCHMARK_FAILED` if the engine falls back to WebGL2. Missing harness files, `three`, Playwright, or a launchable browser produce `CLI_BENCHMARK_UNAVAILABLE` (exit `1`).
+
+Benchmark results depend on the browser, GPU, driver, viewport, and headless frame pacing. Use the same command on target hardware to compare changes. The command measures fixed built-in scenarios, not arbitrary project scenes; use `nx.performance.monitor()` and `nx.performance.analyze()` in the app for its own scenes. The full command contract is in [CLI.md](CLI.md#benchmark).
+
 ## Test coverage
 
 - `tests/unit/performance.test.ts` (18 tests): validation, controller math, hysteresis, cooldowns, closed-loop anti-oscillation, backoff, budget checks, memory trims, pools, warm-up, disposal.
+- `tests/unit/performance-intelligence.test.ts` (15 tests): threshold validation, monitoring metrics and kinds, scene selection and disposal, CPU and GPU timing, all eleven bottleneck detectors, threshold overrides, configuration-aware suggestions, summary counts, and read-only analysis.
 - `tests/unit/lod.test.ts` (5 tests): scene LOD switching, hysteresis, `distanceScale`, enable/disable, disabled creation, disposal, batch LOD switching and validation.
 - `tests/browser/phase9.spec.ts` (12 tests, WebGPU and WebGL2): budgets, adaptive quality, dynamic resolution, noise run, closed-loop anti-oscillation, warm-up, pools, memory trims, scene LOD, batch LOD, soak, and disposal.
 - `tests/browser/performance-demo.spec.ts` (4 tests, WebGPU and WebGL2): the `/performance.html` demo and its controls.
 - `tests/browser/phase9-benchmark.spec.ts` (1 test): the measurements in this document.
+- `tests/browser/phase-e.spec.ts` (2 tests): the `nexus3d benchmark` command in headless Chrome on WebGPU/WebGL2, including GPU timing requests, detector findings, suggestion flags, and human/JSON output.
+- `tests/unit/cli-benchmark.test.ts` (4 tests): benchmark scenario listing, option validation, missing-harness diagnostics, and help.
 
 ## Notes
 
@@ -145,3 +197,6 @@ Effect: memory stays stable. The soak test asserts exact equality of used bytes,
 - `nx.performance.trimMemory()` clears asset caches and pool free lists and returns the estimated bytes freed. `resetStats()` clears counters while keeping settings, quality, and render scale.
 - Scene LOD groups update in `nx.renderFrame()`. Batch LOD levels update in `world.update()`, which `nx.renderFrame()` calls.
 - Headless Chrome frame pacing can differ from a visible browser window. Use the same benchmark on your target hardware to compare.
+- `monitor()` and `analyze()` are read-only. They never apply suggestions; apply changes explicitly with the APIs listed in each suggestion.
+- GPU timing is opt-in with `NexusOptions.gpuTiming: true` and depends on backend timestamp support. When unavailable, `gpuMs` is `unavailable` and `gpuTiming.reason` explains why.
+- Memory values from Three.js, texture dimensions, geometry buffers, and pool `itemBytes` are estimates. Only asset cache bytes are measured directly.

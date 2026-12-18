@@ -12,6 +12,7 @@ Commands:
   validate [project]         Validate project configuration, imports, scenes, assets, and peers
   validate scene <file>      Validate a scene document (JSON), or "-" for stdin
   build [--dry-run]          Run the configured build command
+  benchmark [options]        Run browser performance scenarios and report bottlenecks and suggestions
   generate scene <file>      Write a scene document template; use "-" or --stdout for stdout
   version                    Print the Nexus3D version
 
@@ -106,6 +107,24 @@ build.command in nexus3d.config.json, or defaults to "npm run build" when
 package.json has a build script. --dry-run prints the resolved command
 without running it. JSON output includes the command, exit code, stdout,
 and stderr. Exits 1 when the build command fails.
+`,
+  benchmark: `Usage: nexus3d benchmark [options] [--json] [--project <dir>]
+
+Runs browser performance scenarios through the engine performance API and
+reports measured metrics, bottlenecks, and suggestions for each scenario.
+
+Options:
+  --scenario <name|all>      Scenario to run. Default: all
+  --frames <1..600>          Measured frames per scenario. Default: 60
+  --warmup <0..120>          Warm-up frames per scenario. Default: 10
+  --backend <auto|webgpu|webgl2>  Requested backend. Default: auto
+  --gpu-timing               Request GPU timestamp queries
+  --list                     List scenarios without launching a browser
+
+The command needs a built Nexus3D engine with dist/benchmark-harness.js,
+the three peer, Playwright (@playwright/test or playwright), and Chrome or
+Playwright Chromium. Without them it exits 1 with CLI_BENCHMARK_UNAVAILABLE.
+A scenario or page failure exits 1 with CLI_BENCHMARK_FAILED.
 `,
   generate: `Usage: nexus3d generate scene <file|-> [options]
 

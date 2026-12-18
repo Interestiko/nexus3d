@@ -26,7 +26,7 @@ Version 1.0.0. This guide is for AI coding agents and developers who build apps 
    - `collider.friction`, `collider.restitution`, `collider.density`, `collider.sensor` are readonly properties. Setters stay methods: `setFriction()`, `setRestitution()`, `setDensity()`, `setSensor()`.
    - `nx.materials.disposeCustom(handle)` releases a custom material handle.
    - `occluder.setPosition(x, y, z)` and `occluder.setSize(x, y, z)` use three numbers like other handles.
-   - `nx.performance.configure()`, `snapshot()`, `warmUp()`, `trimMemory()`, and `resetStats()` control budgets, adaptive quality, dynamic resolution, warm-up, and memory. Pools live at `nx.performance.pools`. Scene LOD groups live at `scene.lods`; batch LOD uses `BatchOptions.lod`.
+   - `nx.performance.configure()`, `snapshot()`, `warmUp()`, `trimMemory()`, and `resetStats()` control budgets, adaptive quality, dynamic resolution, warm-up, and memory. `monitor()` returns measured and estimated metrics, `analyze()` detects bottlenecks and returns read-only suggestions, and `sampleGpuTiming()` resolves optional GPU timestamps when `NexusOptions.gpuTiming` is true. Pools live at `nx.performance.pools`. Scene LOD groups live at `scene.lods`; batch LOD uses `BatchOptions.lod`.
 3. **TypeScript is strict.** Write full types, handle `undefined` from indexed arrays, and do not use `any`, `@ts-ignore`, or non-null assertions to hide errors.
 4. **Dispose what you create.** Call `dispose()` on temporary handles, `await nx.dispose()` at shutdown, and dispose asset instances, assets, players, clips, and worlds when they are no longer used. Disposal is idempotent for most owners; calls after disposal throw `DISPOSED` or `SCENE_DISPOSED`.
 5. **Validate with `NexusError`.** Catch errors with `isNexusError(error)` and use `error.code`, `error.path`, and `error.hint`. Never parse message text to detect an error type.
@@ -312,7 +312,7 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 | glTF and GLB assets | `nx.assets.load()` | `NexusAsset`, `NexusAssetInstance` | [assets.ts](docs/examples/assets.ts) |
 | Animation clips and players | `nx.animations.createClip()` / `.createPlayer()` | `NexusAnimationClip`, `NexusAnimationPlayer` | [animations.ts](docs/examples/animations.ts) |
 | Outdoor worlds | `nx.worlds.create(scene, options)` | `NexusWorld`, `NexusOccluder`, `NexusInstanceGroup`, `NexusBatch` | [world.ts](docs/examples/world.ts) |
-| Performance and LOD | `nx.performance.configure()` / `scene.lods.add()` | `PerformanceApi`, `NexusPool`, `NexusLod` | [performance.ts](docs/examples/performance.ts) |
+| Performance and LOD | `nx.performance.monitor()` / `analyze()` / `scene.lods.add()` | `PerformanceApi`, `PerformanceMonitorSnapshot`, `PerformanceAnalysisReport`, `NexusPool`, `NexusLod` | [performance.ts](docs/examples/performance.ts) |
 | Physics | `createPhysics(options)` from `nexus3d/physics` | `PhysicsWorldApi`, `NexusPhysicsBody`, `NexusPhysicsCollider`, `NexusPhysicsJoint` | [physics.ts](docs/examples/physics.ts) |
 | Errors | `isNexusError`, `NexusError` | `NexusErrorCode` | [errors.ts](docs/examples/errors.ts) |
 
@@ -550,7 +550,7 @@ Call `world.update(dt)` or render with `nx.renderFrame(dt)`. `world.measure()` i
 
 ### Tune performance and LOD
 
-`nx.performance` enforces budgets, adapts quality and render scale without oscillation (downshift memory blocks a quick return to a level that failed), warms up shaders, trims memory, and owns object pools. Scene LOD groups switch object visibility by camera distance; batch LOD levels switch merged meshes in `world.update()`.
+`nx.performance` enforces budgets, adapts quality and render scale without oscillation (downshift memory blocks a quick return to a level that failed), warms up shaders, trims memory, and owns object pools. `monitor()` returns measured and estimated metrics with `kind` and `source`; `analyze()` returns bottlenecks and actionable suggestions with `automatic: false` and never changes engine state. Enable `gpuTiming: true` in `createNexus()` to use `sampleGpuTiming()`. Scene LOD groups switch object visibility by camera distance; batch LOD levels switch merged meshes in `world.update()`.
 
 ```ts
 // docs/examples/performance.ts excerpt lines 38-66
@@ -591,7 +591,29 @@ Call `world.update(dt)` or render with `nx.renderFrame(dt)`. `world.measure()` i
   const report: WarmUpReport = await performance.warmUp(warmUpOptions);
 ```
 
-See [performance.ts](docs/examples/performance.ts) for pools, scene LOD, batch LOD, and the full snapshot. Measurements on named hardware are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+```ts
+// docs/examples/performance.ts excerpt
+  const monitorOptions: PerformanceMonitorOptions = { scene };
+  const monitor: PerformanceMonitorSnapshot = performance.monitor(monitorOptions);
+  const monitorFrame: PerformanceMonitorFrame = monitor.frame;
+  const monitorScene: PerformanceMonitorScene = monitor.scene;
+  const monitorRendering: PerformanceMonitorRendering = monitor.rendering;
+  const monitorMemory: PerformanceMonitorMemory = monitor.memory;
+  const gpuTiming: PerformanceGpuTimingSnapshot = monitor.gpuTiming;
+  const metric: PerformanceMetric = monitorFrame.averageMs;
+  const metricKind: PerformanceMetricKind = metric.kind;
+```
+
+```ts
+// docs/examples/performance.ts excerpt
+  const analysisOptions: PerformanceAnalysisOptions = { scene, thresholds };
+  const analysis: PerformanceAnalysisReport = performance.analyze(analysisOptions);
+  const resolvedThresholds: PerformanceThresholdsState = analysis.thresholds;
+  const summary: PerformanceAnalysisSummary = analysis.summary;
+  const bottleneck: PerformanceBottleneck | undefined = analysis.bottlenecks[0];
+```
+
+See [performance.ts](docs/examples/performance.ts) for pools, scene LOD, batch LOD, monitoring, analysis, and the full snapshot. Measurements on named hardware are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md). For browser benchmarks, run `node dist/cli.js benchmark --list` or `node dist/cli.js benchmark --json` after `npm run build:lib`; see [docs/CLI.md](docs/CLI.md#benchmark).
 
 ### Add physics
 

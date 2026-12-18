@@ -439,6 +439,7 @@ describe('Nexus asset surface', () => {
       exposure: 1,
       pipeline: resolvePipelineOptions(),
       performance: resolvePerformanceOptions(),
+      gpuTiming: false,
     };
     return createNexusInstance(
       renderer as never,

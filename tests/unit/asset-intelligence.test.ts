@@ -26,6 +26,7 @@ function makeOptions(canvas: HTMLCanvasElement): ResolvedNexusOptions {
     exposure: 1,
     pipeline: resolvePipelineOptions(),
     performance: resolvePerformanceOptions(),
+    gpuTiming: false,
   };
 }
 

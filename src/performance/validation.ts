@@ -15,6 +15,8 @@ import type {
   DynamicResolutionOptions,
   PerformanceBudgetOptions,
   PerformanceOptions,
+  PerformanceThresholds,
+  PerformanceThresholdsState,
   PoolOptions,
   WarmUpOptions,
 } from './types.js';
@@ -57,6 +59,19 @@ export interface ResolvedPerformanceOptions {
   budget: ResolvedPerformanceBudget;
   adaptive: ResolvedAdaptiveQuality;
   dynamicResolution: ResolvedDynamicResolution;
+}
+
+/** Fully resolved analysis thresholds. */
+export type ResolvedPerformanceThresholds = PerformanceThresholdsState;
+
+/** Resolved scene option for `monitor()` or `analyze()`. */
+export interface ResolvedMonitorOptions {
+  scene?: NexusScene;
+}
+
+/** Resolved options for `analyze()`. */
+export interface ResolvedAnalysisOptions extends ResolvedMonitorOptions {
+  thresholds?: unknown;
 }
 
 /** Fully resolved warm-up options. */
@@ -426,4 +441,137 @@ export function resolvePoolOptions<T>(
   return resolved;
 }
 
-export type { AdaptiveQualityOptions, DynamicResolutionOptions, PerformanceBudgetOptions, PerformanceOptions, PoolOptions, WarmUpOptions };
+/** Validates the optional scene option shared by monitoring and analysis. */
+export function resolveMonitorOptions(
+  value?: unknown,
+  path = 'performance.monitor',
+): ResolvedMonitorOptions {
+  if (value === undefined) return {};
+  const record = assertRecord(value, path);
+  const sceneValue = record.scene;
+  if (sceneValue !== undefined && (sceneValue === null || typeof sceneValue !== 'object')) {
+    throw invalid(
+      `${path}.scene`,
+      `${path}.scene must be a scene handle.`,
+      'Pass a scene returned by nx.scenes.create().',
+    );
+  }
+  const resolved: ResolvedMonitorOptions = {};
+  if (sceneValue !== undefined) resolved.scene = sceneValue as NexusScene;
+  return resolved;
+}
+
+/** Validates options for `nx.performance.analyze()`. */
+export function resolveAnalysisOptions(
+  value?: unknown,
+  path = 'performance.analyze',
+): ResolvedAnalysisOptions {
+  if (value === undefined) return {};
+  const record = assertRecord(value, path);
+  const sceneValue = record.scene;
+  if (sceneValue !== undefined && (sceneValue === null || typeof sceneValue !== 'object')) {
+    throw invalid(
+      `${path}.scene`,
+      `${path}.scene must be a scene handle.`,
+      'Pass a scene returned by nx.scenes.create().',
+    );
+  }
+  const resolved: ResolvedAnalysisOptions = {};
+  if (sceneValue !== undefined) resolved.scene = sceneValue as NexusScene;
+  if (record.thresholds !== undefined) resolved.thresholds = record.thresholds;
+  return resolved;
+}
+
+/** Validates threshold overrides and fills defaults from the frame budget. */
+export function resolvePerformanceThresholds(
+  value: unknown,
+  budgetFrameMs: number,
+  path = 'performance.analyze.thresholds',
+): ResolvedPerformanceThresholds {
+  const defaults: ResolvedPerformanceThresholds = {
+    frameMs: budgetFrameMs > 0 ? budgetFrameMs : 16.67,
+    drawCalls: 200,
+    triangles: 1_000_000,
+    shadowLights: 2,
+    shadowMapPixels: 4_194_304,
+    effects: 4,
+    largeTextureSize: 2048,
+    memoryBytes: 268_435_456,
+    unbatchedObjects: 12,
+    singleUseMaterials: 8,
+  };
+  if (value === undefined) return defaults;
+  const record = assertRecord(value, path);
+  return {
+    frameMs: readNumber(record.frameMs, `${path}.frameMs`, {
+      fallback: defaults.frameMs,
+      min: 0,
+      max: 1000,
+    }),
+    drawCalls: readNumber(record.drawCalls, `${path}.drawCalls`, {
+      fallback: defaults.drawCalls,
+      min: 0,
+      max: 10_000_000,
+      integer: true,
+    }),
+    triangles: readNumber(record.triangles, `${path}.triangles`, {
+      fallback: defaults.triangles,
+      min: 0,
+      max: 1_000_000_000,
+      integer: true,
+    }),
+    shadowLights: readNumber(record.shadowLights, `${path}.shadowLights`, {
+      fallback: defaults.shadowLights,
+      min: 0,
+      max: 1000,
+      integer: true,
+    }),
+    shadowMapPixels: readNumber(record.shadowMapPixels, `${path}.shadowMapPixels`, {
+      fallback: defaults.shadowMapPixels,
+      min: 0,
+      max: 1_000_000_000_000,
+      integer: true,
+    }),
+    effects: readNumber(record.effects, `${path}.effects`, {
+      fallback: defaults.effects,
+      min: 0,
+      max: 100,
+      integer: true,
+    }),
+    largeTextureSize: readNumber(record.largeTextureSize, `${path}.largeTextureSize`, {
+      fallback: defaults.largeTextureSize,
+      min: 0,
+      max: 65_536,
+      integer: true,
+    }),
+    memoryBytes: readNumber(record.memoryBytes, `${path}.memoryBytes`, {
+      fallback: defaults.memoryBytes,
+      min: 0,
+      max: 1_000_000_000_000_000,
+      integer: true,
+    }),
+    unbatchedObjects: readNumber(record.unbatchedObjects, `${path}.unbatchedObjects`, {
+      fallback: defaults.unbatchedObjects,
+      min: 0,
+      max: 10_000_000,
+      integer: true,
+    }),
+    singleUseMaterials: readNumber(record.singleUseMaterials, `${path}.singleUseMaterials`, {
+      fallback: defaults.singleUseMaterials,
+      min: 0,
+      max: 10_000_000,
+      integer: true,
+    }),
+  };
+}
+
+export type {
+  AdaptiveQualityOptions,
+  DynamicResolutionOptions,
+  PerformanceBudgetOptions,
+  PerformanceOptions,
+  PerformanceThresholds,
+  PerformanceThresholdsState,
+  PoolOptions,
+  WarmUpOptions,
+};

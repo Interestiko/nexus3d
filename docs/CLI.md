@@ -1,6 +1,6 @@
 # Nexus3D CLI
 
-The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, and runs the project build command. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
+The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, runs the project build command, and runs browser performance benchmarks. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
 
 The CLI is part of the `nexus3d` package (`dist/cli.js`, exposed as the `nexus3d` bin entry). It does not add public exports to the `nexus3d` or `nexus3d/physics` API and does not change `nexus3d-api.json`.
 
@@ -12,6 +12,8 @@ Inside this repository, build the tool first and run it from source output:
 npm run build:lib
 node dist/cli.js doctor
 npm run --silent cli -- inspect api --entry nexus3d/physics --search createPhysics --json
+node dist/cli.js benchmark --list
+node dist/cli.js benchmark --scenario baseline --frames 30 --warmup 5 --json
 ```
 
 `node dist/cli.js ...` and `npm run --silent cli -- ...` print only CLI output. Without `--silent`, npm prints its own `> nexus3d@1.0.0 cli` banner to stdout, which breaks JSON parsing.
@@ -40,12 +42,13 @@ Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands 
 | `nexus3d validate scene <file\|->` | Validate one scene JSON document with the engine scene validator. |
 | `nexus3d generate scene <file\|-> [options]` | Write or print a valid scene template (`minimal` or `lit`). |
 | `nexus3d build [--dry-run]` | Run the configured build command or `npm run build`. |
+| `nexus3d benchmark [options]` | Run browser performance scenarios and report metrics, bottlenecks, and suggestions. |
 | `nexus3d version` | Print the package version. |
 | `nexus3d help [command...]` | Print general or command-specific help. |
 
 `nexus3d inspect` is the same as `nexus3d inspect project`; `nexus3d validate` is the same as `nexus3d validate project`.
 
-`nexus3d benchmark` is not implemented in Phase D. Performance benchmarking belongs to Phase E and will use a separate command contract; there is no placeholder command, option, or JSON schema for it.
+`nexus3d benchmark` runs built-in browser performance scenarios through the public engine performance API. `--list` prints the scenario catalog without loading an engine or launching a browser; a full run requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. See [`benchmark`](#benchmark).
 
 ## Global options
 
@@ -204,6 +207,44 @@ Runs the project build command in the project root:
 
 With `--dry-run`, the command is resolved and printed but not executed. In JSON mode, `data` contains `command`, `source` (`config` or `package-script`), `cwd`, `dryRun`, `executed`, `exitCode`, `stdout`, and `stderr`. The child process runs through the platform shell with stdout and stderr captured (32 MiB limit). A non-zero child exit code maps to CLI exit code `1` and diagnostic `CLI_BUILD_FAILED`; the child exit code is kept in `data.exitCode`. Invalid package or configuration files fail before the command runs.
 
+### `benchmark`
+
+```bash
+nexus3d benchmark [--scenario <name|all>] [--frames <1..600>] [--warmup <0..120>]
+                 [--backend <auto|webgpu|webgl2>] [--gpu-timing] [--list]
+                 [--json] [--project <dir>]
+```
+
+Runs browser performance scenarios with the engine performance API and reports measured and estimated metrics, detected bottlenecks, and actionable suggestions for each scenario. The command starts a temporary local HTTP server on `127.0.0.1`, serves the built engine, the browser harness, and the `three` files, opens the harness in headless Chrome (falling back to Playwright Chromium), and closes the browser and server after the run.
+
+| Option | Meaning |
+| --- | --- |
+| `--scenario <name\|all>` | Scenario to run: `baseline`, `draw-calls`, `shadows`, `shader-effects`, or `all`. Default: `all`. |
+| `--frames <1..600>` | Measured frames per scenario. Integer. Default: `60`. |
+| `--warmup <0..120>` | Warm-up frames per scenario before measurement. Integer. Default: `10`. |
+| `--backend <auto\|webgpu\|webgl2>` | Requested backend. `auto` tries WebGPU then WebGL2; `webgl2` forces WebGL2; `webgpu` fails if the engine falls back to WebGL2. Default: `auto`. |
+| `--gpu-timing` | Enable `gpuTiming` and request a GPU timestamp sample after the measured frames. |
+| `--list` | Print scenarios, defaults, and limits without loading an engine or browser. |
+
+Scenarios:
+
+| Name | Workload |
+| --- | --- |
+| `baseline` | Lit ground plane, four shadowed boxes, one shadow-casting directional light. |
+| `draw-calls` | 225 visible boxes sharing one geometry and one material over a lit ground plane. |
+| `shadows` | Three shadow-casting directional lights at 2048 px shadow maps with eight boxes. |
+| `shader-effects` | High quality with ambient occlusion, volumetric fog, bloom, and color grading enabled. |
+
+Failure handling:
+
+- Invalid `--scenario`, `--frames`, `--warmup`, or `--backend` values are usage errors (exit `2`, `CLI_INVALID_ARGUMENT`).
+- Missing engine harness build files, a missing `three` package, missing Playwright (`@playwright/test` or `playwright`), or a browser that cannot start produce `CLI_BENCHMARK_UNAVAILABLE` (exit `1`). This includes clean projects that install Nexus3D without Playwright.
+- A harness load failure, scenario failure, page error, or a `--backend webgpu` run that falls back to WebGL2 produces `CLI_BENCHMARK_FAILED` (exit `1`).
+
+In JSON mode, successful `data` contains: `backend`, `requestedBackend`, `gpuTimingRequested`, `browser` (`name`, `version`), `environment` (`userAgent`, `cores`, `devicePixelRatio`, `viewport`), `frames`, `warmup`, `scenarios`, and `summary`. Each scenario entry has `name`, `title`, `description`, and `report` (a `PerformanceAnalysisReport` with `metrics`, `thresholds`, `bottlenecks`, `suggestions`, and `summary`). `summary` counts scenarios, bottlenecks, suggestions, critical findings, and warnings. On failure, `data` keeps the requested options and reports `backend`, `browser`, `environment` as `null`, `scenarios: []`, and zeroed summary counts.
+
+`--list` JSON `data` contains `scenarios` (`name`, `title`, `description`), `defaults`, and `limits` (`frames`, `warmup`, `backends`). Benchmark results depend on browser, GPU, driver, viewport, and headless frame pacing; compare runs on the same target hardware. Memory values marked `estimated` are estimates; GPU timing is `unavailable` with a reason when timestamp queries are not supported.
+
 ### `version` and `help`
 
 ```bash
@@ -212,7 +253,7 @@ nexus3d help [command...]
 nexus3d <command> --help
 ```
 
-`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
+`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `benchmark`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
 
 ## Project configuration
 
@@ -355,6 +396,8 @@ JSON output is stable for automation. Human output is for people and is not a st
 | `CLI_ASSET_MISSING_RESOURCE` | error | asset | A local buffer or image referenced by a glTF file is missing. |
 | `CLI_BUILD_NOT_CONFIGURED` | error | configuration | No build command or `scripts.build` exists. `doctor` reports this code as a warning; `build` reports it as an error. |
 | `CLI_BUILD_FAILED` | error | build | The build command could not start or exited with a non-zero code. |
+| `CLI_BENCHMARK_UNAVAILABLE` | error | environment | The benchmark needs a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright, and a launchable browser. |
+| `CLI_BENCHMARK_FAILED` | error | benchmark | The benchmark harness, browser page, or a scenario failed, or a requested WebGPU backend was not selected. |
 | `CLI_FILE_EXISTS` | error | project | `generate scene` refused to overwrite an existing file without `--force`. |
 | `CLI_IO_ERROR` | error | project | A generated scene file could not be created or written. |
 | `CLI_UNEXPECTED_ERROR` | error | internal | An unexpected CLI or generator failure. |
@@ -397,10 +440,10 @@ Asset validation is structural. It does not perform a complete glTF schema valid
 
 ## Deferred work and limits
 
-Phase D delivers the CLI commands above, project and API inspection, validation, JSON output, and automated diagnostics. These items are deferred or limited:
+The CLI delivers the commands above, project and API inspection, validation, JSON output, automated diagnostics, and browser performance benchmarks. These items are limited:
 
-- **`nexus3d benchmark` is deferred to Phase E.** There is no placeholder command. Performance measurement stays in the existing API (`nx.pipeline.measureCost()`, `nx.performance`, `nx.stats`) and the browser tests.
-- **No public engine API changes.** The CLI is an internal tool and adds no `nexus3d` or `nexus3d/physics` exports. `nexus3d-api.json` remains the generated metadata for the engine API.
+- **`nexus3d benchmark` needs a browser toolchain.** It requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright (`@playwright/test` or `playwright`), and Chrome or Playwright Chromium. It runs four fixed built-in browser scenarios, not arbitrary project scenes, and uses a temporary local server on `127.0.0.1`. Results depend on hardware, browser, and headless frame pacing. A clean project without Playwright exits `1` with `CLI_BENCHMARK_UNAVAILABLE`; `--list` works without these requirements.
+- **No public CLI exports.** The CLI is an internal tool and adds no `nexus3d` or `nexus3d/physics` exports. `nexus3d-api.json` is the generated metadata for the engine API, including the Phase E performance types and methods.
 - **Installed package only.** The `nexus3d` bin and `docs/CLI.md` are included in the package `files`; the package is not published to the npm registry yet. In this repository use `node dist/cli.js` or `npm run --silent cli -- <args>`.
 - **Static checks only.** Project validation does not typecheck the project, bundle it, render it, or check browser/GPU availability. Scene commands need the `three` peer available to the CLI's bundled scene validator; without it they report `CLI_SCENE_VALIDATOR_UNAVAILABLE`.
 - **No network access.** Asset and scene validation never fetch URLs.
@@ -408,4 +451,4 @@ Phase D delivers the CLI commands above, project and API inspection, validation,
 - **Fixed templates.** `generate scene` offers `minimal` and `lit` only.
 - **Project configuration only.** `nexus3d.config.json` schema `1.0` has fixed fields and no environment variable or per-command overrides.
 
-More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts`; the install gate runs the installed CLI against clean core and physics projects.
+More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts` and `tests/unit/cli-benchmark.test.ts`; browser coverage for `benchmark` is in `tests/browser/phase-e.spec.ts`. The install gate runs the installed CLI against clean core and physics projects, including `benchmark --list --json` and the missing-Playwright `CLI_BENCHMARK_UNAVAILABLE` path.

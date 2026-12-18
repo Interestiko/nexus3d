@@ -47,13 +47,13 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 | --- | --- |
 | [AI_USAGE.md](AI_USAGE.md) | Complete guide for AI agents, a full working app built from the documentation, rules, pitfalls, and a delivery checklist. |
 | [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) | Reusable guide for adding Nexus3D to a game project: boundaries, architecture, loop, physics, cleanup, testing, and the compiled game shell. |
-| [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, and `build` commands, configuration, JSON output, and diagnostics. |
+| [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, `build`, and `benchmark` commands, configuration, JSON output, and diagnostics. |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Consolidated known limits: package, backends, scenes, effects, assets, worlds, physics, performance, showcase, and scope. |
 | [docs/RELEASE.md](docs/RELEASE.md) | Version 1.0.0 release criteria, 10-phase gate verification, audit fixes, install gate evidence, and license note. |
 | [docs/API.md](docs/API.md) | Full API reference: every public export with a description, example link, signatures, options, defaults, and behavior. |
 | [docs/RECIPES.md](docs/RECIPES.md) | Task recipes extracted from compiled examples. |
 | [docs/ERRORS.md](docs/ERRORS.md) | Error catalog: every `NexusErrorCode` with cause, path, and fix. |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance guide: budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, soak results, and measurements on named hardware. |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance guide: budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, monitoring, bottleneck analysis, benchmark command, soak results, and measurements on named hardware. |
 | [docs/SHOWCASE.md](docs/SHOWCASE.md) | Final showcase: four scenes, controls, fixed capture mode, CC0 license manifest, review and install gate results, and known limits. |
 | [docs/examples/](docs/examples/) | Compiled TypeScript examples and the guide app. |
 | [CHANGELOG.md](CHANGELOG.md) | Release history. |
@@ -147,6 +147,7 @@ The package includes the `nexus3d` developer CLI (`dist/cli.js`, `nexus3d` bin e
 - `nexus3d validate` validates configuration, imports, peers, configured scenes, and configured assets. `nexus3d validate scene <file>` validates one scene document.
 - `nexus3d generate scene <file>` writes a valid `minimal` or `lit` scene template.
 - `nexus3d build` runs the configured build command or `npm run build`.
+- `nexus3d benchmark` runs browser performance scenarios through the engine performance API and reports metrics, bottlenecks, and suggestions. `--list` prints the scenarios without launching a browser.
 
 Every command supports `--json` for structured output and `--project <dir>` for a different project root. Commands exit `0` on success, `1` on validation or command failure, and `2` on usage errors. In this repository, run `npm run --silent cli -- doctor` after `npm run build:lib` (`--silent` keeps npm's banner out of stdout so `--json` output stays parseable; `node dist/cli.js doctor` also works). The full command reference, configuration schema, JSON envelope, and diagnostic catalog are in [docs/CLI.md](docs/CLI.md).
 
@@ -158,6 +159,7 @@ npm run typecheck    # strict TypeScript check for src, demo, tests, docs/exampl
 npm test             # Vitest unit tests, including docs coverage
 npm run build        # library, demo, and guide app builds
 npm run --silent cli -- doctor # developer CLI from dist/cli.js (run npm run build:lib first)
+npm run --silent cli -- benchmark --list # list benchmark scenarios without a browser
 npm run test:browser # Playwright browser tests (Chrome WebGPU and WebGL2)
 npm run test:install # clean-project package install gate (offline local tarballs, build, Chrome render)
 npm run verify       # typecheck, unit tests, builds, install gate, and browser tests

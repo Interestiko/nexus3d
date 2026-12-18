@@ -83,6 +83,7 @@ export function validateCreateOptions(options: NexusOptions): ResolvedNexusOptio
     }),
     pipeline: resolvePipelineOptions(record.pipeline, 'options.pipeline'),
     performance: resolvePerformanceOptions(record.performance, 'options.performance'),
+    gpuTiming: readBoolean(record.gpuTiming, 'options.gpuTiming', false),
     decoderPath: validateDecoderPathOption(record.decoderPath, 'options.decoderPath'),
     onError: readOptionalFunction<(error: NexusError) => void>(record.onError, 'options.onError'),
   };

@@ -36,7 +36,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run build:lib && npm run build:demo && npm run build:guide",
-    "build:lib": "vite build --config vite.lib.config.ts && vite build --config vite.cli.config.ts && tsc -p tsconfig.build.json",
+    "build:lib": "vite build --config vite.lib.config.ts && vite build --config vite.cli.config.ts && vite build --config vite.benchmark.config.ts && tsc -p tsconfig.build.json",
     "build:demo": "vite build",
     "build:guide": "vite build --config vite.docs.config.ts",
     "prepare": "npm run build:lib",

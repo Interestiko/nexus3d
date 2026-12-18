@@ -29,6 +29,7 @@ const REQUIRED_FILES = [
   'dist/index.js',
   'dist/index.d.ts',
   'dist/cli.js',
+  'dist/benchmark-harness.js',
   'dist/physics.js',
   'dist/physics/index.d.ts',
   'docs/CLI.md',
@@ -726,6 +727,34 @@ async function main() {
       const binVersion = runCliBinJson(app.dir, binPath, ['version', '--json']);
       if (binVersion.command !== 'version' || binVersion.data?.version !== pkg.version) {
         fail(`${app.name} project installed bin returned unexpected version output.`);
+      }
+      const benchmarkList = runCliJson(app.dir, installedCli, ['benchmark', '--list', '--json']);
+      if (!Array.isArray(benchmarkList.data?.scenarios) || benchmarkList.data.scenarios.length !== 4) {
+        fail(`${app.name} project benchmark --list did not return four scenarios.`);
+      }
+      const benchmarkUnavailable = spawnSync(
+        process.execPath,
+        [installedCli, 'benchmark', '--scenario', 'baseline', '--frames', '1', '--warmup', '0', '--json'],
+        { cwd: app.dir, encoding: 'utf8' },
+      );
+      if (benchmarkUnavailable.error) throw benchmarkUnavailable.error;
+      if (benchmarkUnavailable.status !== 1) {
+        fail(
+          `${app.name} project benchmark without Playwright exited ${String(benchmarkUnavailable.status)} instead of 1.\n${benchmarkUnavailable.stdout ?? ''}\n${benchmarkUnavailable.stderr ?? ''}`,
+        );
+      }
+      let benchmarkPayload;
+      try {
+        benchmarkPayload = JSON.parse(benchmarkUnavailable.stdout ?? '');
+      } catch (error) {
+        fail(`${app.name} project benchmark failure did not print valid JSON: ${String(error)}`);
+      }
+      if (
+        benchmarkPayload.ok !== false ||
+        !Array.isArray(benchmarkPayload.diagnostics) ||
+        !benchmarkPayload.diagnostics.some((entry) => entry.code === 'CLI_BENCHMARK_UNAVAILABLE')
+      ) {
+        fail(`${app.name} project benchmark without Playwright did not report CLI_BENCHMARK_UNAVAILABLE.`);
       }
     }
 

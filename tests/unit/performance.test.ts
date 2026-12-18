@@ -28,7 +28,13 @@ function expectNexusError(fn: () => unknown, code: string, path?: string): Nexus
   throw new Error(`Expected a ${code} error.`);
 }
 
-function makeNexus(overrides: { performance?: unknown; pixelRatio?: number } = {}): {
+function makeNexus(overrides: {
+  performance?: unknown;
+  pixelRatio?: number;
+  gpuTiming?: boolean;
+  shadows?: boolean;
+  timestamps?: () => Promise<number | undefined>;
+} = {}): {
   nx: ReturnType<typeof createNexusInstance>;
   info: {
     render: { drawCalls: number; triangles: number };
@@ -64,6 +70,7 @@ function makeNexus(overrides: { performance?: unknown; pixelRatio?: number } = {
     render,
     setPixelRatio,
     setSize: vi.fn(),
+    resolveTimestampsAsync: vi.fn(overrides.timestamps ?? (async () => undefined)),
     info,
   };
   const canvas = {} as HTMLCanvasElement;
@@ -73,11 +80,12 @@ function makeNexus(overrides: { performance?: unknown; pixelRatio?: number } = {
     autoResize: false,
     pixelRatio: overrides.pixelRatio ?? 1,
     antialias: true,
-    shadows: true,
+    shadows: overrides.shadows ?? true,
     toneMapping: 'aces',
     exposure: 1,
     pipeline: resolvePipelineOptions(),
     performance: resolvePerformanceOptions(overrides.performance),
+    gpuTiming: overrides.gpuTiming ?? false,
   };
   const nx = createNexusInstance(
     renderer as never,
@@ -420,6 +428,13 @@ describe('PerformanceManager', () => {
       emitBudget: (payload) => budgetEvents.push(payload),
       emitQualityChange: (payload) => qualityEvents.push(payload),
       isEngineDisposed: () => false,
+      getShadowsEnabled: () => false,
+      getPipelineState: () => ({ quality } as never),
+      getPerformanceScene: () => null,
+      getWorldCulling: () => [],
+      getTextures: () => [],
+      isGpuTimingRequested: () => false,
+      resolveGpuTiming: async () => null,
     };
     const manager = new PerformanceManager(
       resolvePerformanceOptions({

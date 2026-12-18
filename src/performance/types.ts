@@ -1,6 +1,6 @@
 import type { Backend } from '../core/types.js';
 import type { MaterialCompileReport } from '../materials/types.js';
-import type { QualityPreset } from '../pipeline/types.js';
+import type { EffectName, QualityPreset } from '../pipeline/types.js';
 import type { NexusScene } from '../scene/types.js';
 
 /** Action taken by the performance manager after a frame sample. */
@@ -424,6 +424,314 @@ export interface PoolManagerApi {
   trimAll(): number;
 }
 
+/** How a performance metric value was obtained. */
+export type PerformanceMetricKind = 'measured' | 'estimated' | 'unavailable';
+
+/** One performance metric with its unit and how the value was obtained. */
+export interface PerformanceMetric {
+  /** Numeric value, or null when the metric is unavailable. */
+  readonly value: number | null;
+  /** True measurement, estimate, or unavailable. */
+  readonly kind: PerformanceMetricKind;
+  /** Unit of `value`: frames per second, milliseconds, item count, or bytes. */
+  readonly unit: 'fps' | 'ms' | 'count' | 'bytes';
+  /** Short description of where the value comes from. */
+  readonly source: string;
+}
+
+/** State of optional GPU timestamp collection. */
+export interface PerformanceGpuTimingSnapshot {
+  /** True when the engine was created with `gpuTiming: true`. */
+  readonly requested: boolean;
+  /** True when a valid GPU timing sample was resolved. */
+  readonly available: boolean;
+  /** Last resolved GPU duration in milliseconds, or null. */
+  readonly lastMs: number | null;
+  /** Number of resolved GPU timing samples since the last reset. */
+  readonly samples: number;
+  /** Query source in use, or `'none'`. */
+  readonly source: 'webgpu-timestamp-query' | 'webgl2-timer-query' | 'none';
+  /** Why GPU timing is unavailable, or how the value was obtained. */
+  readonly reason: string;
+}
+
+/** Frame metrics returned by `nx.performance.monitor()`. */
+export interface PerformanceMonitorFrame {
+  /** Number of frame samples since the last reset. */
+  readonly samples: number;
+  /** Frames per second derived from the average frame time. */
+  readonly fps: PerformanceMetric;
+  /** Average frame time in milliseconds. */
+  readonly averageMs: PerformanceMetric;
+  /** Shortest frame time in milliseconds. */
+  readonly minMs: PerformanceMetric;
+  /** Longest frame time in milliseconds. */
+  readonly maxMs: PerformanceMetric;
+  /** 95th percentile frame time in the recent sample window, in milliseconds. */
+  readonly p95Ms: PerformanceMetric;
+  /** Smoothed frame time in milliseconds. */
+  readonly emaMs: PerformanceMetric;
+  /** JavaScript side wall time of the last rendered frame in milliseconds. */
+  readonly cpuLastMs: PerformanceMetric;
+  /** Average JavaScript side wall time per rendered frame in milliseconds. */
+  readonly cpuAverageMs: PerformanceMetric;
+  /** Last resolved GPU frame duration in milliseconds. */
+  readonly gpuMs: PerformanceMetric;
+}
+
+/** Scene metrics returned by `nx.performance.monitor()`. */
+export interface PerformanceMonitorScene {
+  /** Selected scene id, or null when no scene is selected. */
+  readonly sceneId: string | null;
+  /** Selected scene name, or null when no scene is selected. */
+  readonly sceneName: string | null;
+  /** Geometry objects in the selected scene. */
+  readonly objects: PerformanceMetric;
+  /** Visible geometry objects in the selected scene. */
+  readonly visibleObjects: PerformanceMetric;
+  /** Geometry objects that cast shadows. */
+  readonly shadowCastingObjects: PerformanceMetric;
+  /** Asset instances in the selected scene. */
+  readonly instances: PerformanceMetric;
+  /** Lights in the selected scene. */
+  readonly lights: PerformanceMetric;
+  /** Shadow-casting lights in the selected scene. */
+  readonly shadowLights: PerformanceMetric;
+  /** LOD groups in the selected scene. */
+  readonly lodGroups: PerformanceMetric;
+  /** Particle systems in the selected scene. */
+  readonly particles: PerformanceMetric;
+}
+
+/** Renderer and pipeline metrics returned by `nx.performance.monitor()`. */
+export interface PerformanceMonitorRendering {
+  /** Draw calls in the last rendered frame. */
+  readonly drawCalls: PerformanceMetric;
+  /** Triangles in the last rendered frame. */
+  readonly triangles: PerformanceMetric;
+  /** Uploaded geometries reported by the renderer. */
+  readonly geometries: PerformanceMetric;
+  /** Uploaded textures reported by the renderer. */
+  readonly textures: PerformanceMetric;
+  /** Compiled shader programs reported by the renderer. */
+  readonly programs: PerformanceMetric;
+  /** Live render targets reported by the renderer. */
+  readonly renderTargets: PerformanceMetric;
+  /** Current pipeline quality preset. */
+  readonly quality: QualityPreset;
+  /** Enabled pipeline effects in render order. */
+  readonly enabledEffects: readonly EffectName[];
+  /** Enabled pipeline effects whose fallback path is active. */
+  readonly fallbackEffects: readonly EffectName[];
+}
+
+/** Memory metrics returned by `nx.performance.monitor()`. Estimates are labeled `estimated`. */
+export interface PerformanceMonitorMemory {
+  /** Renderer memory estimate reported by Three.js. */
+  readonly rendererBytes: PerformanceMetric;
+  /** Texture memory estimate from live texture dimensions. */
+  readonly textureBytes: PerformanceMetric;
+  /** Geometry memory estimate from built-in geometry buffers in the selected scene. */
+  readonly geometryBytes: PerformanceMetric;
+  /** Asset download cache bytes. */
+  readonly assetCacheBytes: PerformanceMetric;
+  /** Pool free-list bytes from configured `itemBytes` values. */
+  readonly poolBytes: PerformanceMetric;
+  /** Renderer estimate plus asset cache plus pool bytes. */
+  readonly totalBytes: PerformanceMetric;
+}
+
+/** Complete monitoring snapshot returned by `nx.performance.monitor()`. */
+export interface PerformanceMonitorSnapshot {
+  /** Active graphics backend. */
+  readonly backend: Backend;
+  /** Frame timing metrics and sample count. */
+  readonly frame: PerformanceMonitorFrame;
+  /** Selected scene metrics. */
+  readonly scene: PerformanceMonitorScene;
+  /** Renderer counters and pipeline state. */
+  readonly rendering: PerformanceMonitorRendering;
+  /** Memory measurements and estimates. */
+  readonly memory: PerformanceMonitorMemory;
+  /** GPU timing state. */
+  readonly gpuTiming: PerformanceGpuTimingSnapshot;
+}
+
+/** Options for `nx.performance.monitor()`. */
+export interface PerformanceMonitorOptions {
+  /** Scene to inspect. Default: the active scene. */
+  scene?: NexusScene;
+}
+
+/** Configurable limits used by `nx.performance.analyze()`. A value of 0 disables that check. */
+export interface PerformanceThresholds {
+  /** Frame-time target in milliseconds. Range 0 to 1000. Default: the configured frame budget, or 16.67. */
+  frameMs?: number;
+  /** Draw-call limit. Integer from 0 to 10000000. Default: 200. */
+  drawCalls?: number;
+  /** Triangle limit. Integer from 0 to 1000000000. Default: 1000000. */
+  triangles?: number;
+  /** Shadow-casting light limit. Integer from 0 to 1000. Default: 2. */
+  shadowLights?: number;
+  /** Total shadow-map pixel limit for shadow-casting lights. Integer from 0 to 1000000000000. Default: 4194304. */
+  shadowMapPixels?: number;
+  /** Enabled-effect limit for the expensive-shader check. Integer from 0 to 100. Default: 4. */
+  effects?: number;
+  /** Texture dimension in pixels at or above which a texture is large. Integer from 0 to 65536. Default: 2048. */
+  largeTextureSize?: number;
+  /** Total memory estimate limit in bytes. Integer from 0 to 1000000000000000. Default: 268435456. */
+  memoryBytes?: number;
+  /** Repeated visible objects with shared geometry and material before batching is suggested. Integer from 0 to 10000000. Default: 12. */
+  unbatchedObjects?: number;
+  /** Materials used by exactly one object before material reuse is suggested. Integer from 0 to 10000000. Default: 8. */
+  singleUseMaterials?: number;
+}
+
+/** Fully resolved threshold values returned in an analysis report. */
+export interface PerformanceThresholdsState {
+  /** Frame-time target in milliseconds. 0 disables the check. */
+  readonly frameMs: number;
+  /** Draw-call limit. 0 disables the check. */
+  readonly drawCalls: number;
+  /** Triangle limit. 0 disables the check. */
+  readonly triangles: number;
+  /** Shadow-casting light limit. 0 disables the check. */
+  readonly shadowLights: number;
+  /** Total shadow-map pixel limit. 0 disables the check. */
+  readonly shadowMapPixels: number;
+  /** Enabled-effect limit. 0 disables the check. */
+  readonly effects: number;
+  /** Threshold texture dimension in pixels. 0 disables the check. */
+  readonly largeTextureSize: number;
+  /** Total memory limit in bytes. 0 disables the check. */
+  readonly memoryBytes: number;
+  /** Repeated-object count limit. 0 disables the check. */
+  readonly unbatchedObjects: number;
+  /** Single-use material count limit. 0 disables the check. */
+  readonly singleUseMaterials: number;
+}
+
+/** Severity of a detected performance bottleneck. */
+export type PerformanceBottleneckSeverity = 'warning' | 'critical';
+
+/** Stable code of a detected performance bottleneck. */
+export type PerformanceBottleneckCode =
+  | 'frame-time-high'
+  | 'excessive-draw-calls'
+  | 'excessive-triangles'
+  | 'unbatched-repeated-objects'
+  | 'disabled-lod-groups'
+  | 'unnecessary-object-rendering'
+  | 'excessive-shadow-rendering'
+  | 'expensive-shader-configuration'
+  | 'large-textures'
+  | 'excessive-resource-allocation'
+  | 'unnecessary-material-changes';
+
+/** A scalar or string-list value in bottleneck evidence. */
+export type PerformanceEvidenceValue = string | number | boolean | null | readonly string[];
+
+/** One detected performance problem with measured evidence. */
+export interface PerformanceBottleneck {
+  /** Stable bottleneck code. */
+  readonly code: PerformanceBottleneckCode;
+  /** Warning for a limit overrun; critical for a large or sustained overrun. */
+  readonly severity: PerformanceBottleneckSeverity;
+  /** One-line description of the finding. */
+  readonly summary: string;
+  /** Longer explanation of the cause and what to compare. */
+  readonly detail: string;
+  /** Measured or estimated values that support the finding. */
+  readonly evidence: Readonly<Record<string, PerformanceEvidenceValue>>;
+  /** Codes of the related optimization suggestions. */
+  readonly suggestionCodes: readonly PerformanceSuggestionCode[];
+}
+
+/** Stable code of an optimization suggestion. */
+export type PerformanceSuggestionCode =
+  | 'enable-adaptive-quality'
+  | 'enable-dynamic-resolution'
+  | 'reduce-quality'
+  | 'reduce-post-effects'
+  | 'use-effect-fallback'
+  | 'use-instancing'
+  | 'use-batching'
+  | 'enable-lod'
+  | 'enable-culling'
+  | 'reduce-geometry-detail'
+  | 'reduce-shadow-casters'
+  | 'reduce-shadow-map-size'
+  | 'reduce-texture-size'
+  | 'reuse-materials'
+  | 'trim-resource-caches'
+  | 'release-unused-resources'
+  | 'measure-effect-cost';
+
+/** Priority of an optimization suggestion. */
+export type PerformanceSuggestionPriority = 'high' | 'medium' | 'low';
+
+/** One actionable optimization suggestion. Suggestions are never applied automatically. */
+export interface PerformanceSuggestion {
+  /** Stable suggestion code. */
+  readonly code: PerformanceSuggestionCode;
+  /** Suggested order of work: high, medium, or low. */
+  readonly priority: PerformanceSuggestionPriority;
+  /** Short action title. */
+  readonly title: string;
+  /** What to change and why. */
+  readonly detail: string;
+  /** Existing APIs that can apply the change. */
+  readonly apis: readonly string[];
+  /** Always false: the engine never applies an optimization without an explicit call. */
+  readonly automatic: false;
+}
+
+/** Options for `nx.performance.analyze()`. */
+export interface PerformanceAnalysisOptions extends PerformanceMonitorOptions {
+  /** Threshold overrides. Omitted fields use defaults derived from the frame budget. */
+  thresholds?: PerformanceThresholds;
+}
+
+/** Counts in a performance analysis report. */
+export interface PerformanceAnalysisSummary {
+  /** Number of detected bottlenecks. */
+  readonly bottlenecks: number;
+  /** Number of unique suggestions. */
+  readonly suggestions: number;
+  /** Bottlenecks with warning severity. */
+  readonly warnings: number;
+  /** Bottlenecks with critical severity. */
+  readonly critical: number;
+  /** Highest bottleneck severity, or null when no bottleneck was found. */
+  readonly highestSeverity: PerformanceBottleneckSeverity | null;
+  /** Metrics with kind `measured`. */
+  readonly measuredMetrics: number;
+  /** Metrics with kind `estimated`. */
+  readonly estimatedMetrics: number;
+  /** Metrics with kind `unavailable`. */
+  readonly unavailableMetrics: number;
+}
+
+/** Result of `nx.performance.analyze()`. Read-only; makes no rendering changes. */
+export interface PerformanceAnalysisReport {
+  /** Active graphics backend. */
+  readonly backend: Backend;
+  /** Current pipeline quality preset. */
+  readonly quality: QualityPreset;
+  /** Selected scene id, or null when no scene is selected. */
+  readonly sceneId: string | null;
+  /** Monitoring snapshot used by the detectors. */
+  readonly metrics: PerformanceMonitorSnapshot;
+  /** Thresholds used by the detectors. */
+  readonly thresholds: PerformanceThresholdsState;
+  /** Detected bottlenecks in deterministic order. */
+  readonly bottlenecks: readonly PerformanceBottleneck[];
+  /** Unique actionable suggestions derived from the bottlenecks. */
+  readonly suggestions: readonly PerformanceSuggestion[];
+  /** Counts and highest severity. */
+  readonly summary: PerformanceAnalysisSummary;
+}
+
 /** The public performance surface at `nx.performance`. */
 export interface PerformanceApi {
   /** Object pools owned by the engine. */
@@ -432,10 +740,16 @@ export interface PerformanceApi {
   configure(options: PerformanceOptions): this;
   /** Returns a copy of the current performance state. */
   snapshot(): PerformanceState;
+  /** Returns measured and estimated monitoring metrics for the engine and a scene. Does not change engine state. */
+  monitor(options?: PerformanceMonitorOptions): PerformanceMonitorSnapshot;
+  /** Detects bottlenecks and returns actionable suggestions. Read-only; never applies an optimization. */
+  analyze(options?: PerformanceAnalysisOptions): PerformanceAnalysisReport;
+  /** Resolves the latest GPU timestamp query when `gpuTiming` is enabled. */
+  sampleGpuTiming(): Promise<PerformanceGpuTimingSnapshot>;
   /** Compiles materials and renders warm-up frames before the first visible frame. */
   warmUp(options?: WarmUpOptions): Promise<WarmUpReport>;
   /** Trims asset caches and pool free lists. Returns the estimated bytes freed. */
   trimMemory(): number;
-  /** Resets frame statistics and counters. Settings, quality, and render scale stay unchanged. */
+  /** Resets frame statistics, counters, CPU samples, and GPU timing samples. Settings, quality, and render scale stay unchanged. */
   resetStats(): this;
 }

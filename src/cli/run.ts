@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { COMMAND_OPTION_SPECS, commandLabelFromTokens, parseCommandOptions, splitGlobalOptions } from './args.js';
+import { parseBenchmarkOptions, runBenchmark } from './benchmark.js';
+import type { BenchmarkCommandOptions } from './benchmark.js';
 import {
   runBuild,
   runDoctor,
@@ -54,6 +56,7 @@ type Invocation =
   | { readonly kind: 'validateProject' }
   | { readonly kind: 'validateScene'; readonly file: string }
   | { readonly kind: 'build'; readonly dryRun: boolean }
+  | { readonly kind: 'benchmark'; readonly options: BenchmarkCommandOptions }
   | { readonly kind: 'generateScene'; readonly options: GenerateSceneOptions };
 
 interface ResolvedInvocation {
@@ -178,6 +181,11 @@ function resolveInvocation(tokens: readonly string[]): ResolvedInvocation {
       const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.build, 'build');
       requireNoPositionals(parsed, 'build');
       return { command: 'build', invocation: { kind: 'build', dryRun: parsed.flags['dry-run'] === true } };
+    }
+    case 'benchmark': {
+      const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.benchmark, 'benchmark');
+      requireNoPositionals(parsed, 'benchmark');
+      return { command: 'benchmark', invocation: { kind: 'benchmark', options: parseBenchmarkOptions(parsed.flags) } };
     }
     case 'generate': {
       const target = tokens[1];
@@ -421,6 +429,9 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         break;
       case 'build':
         outcome = runBuild(ctx, invocation.dryRun);
+        break;
+      case 'benchmark':
+        outcome = await runBenchmark(ctx, invocation.options);
         break;
       case 'generateScene':
         outcome = await runGenerateScene(ctx, invocation.options);

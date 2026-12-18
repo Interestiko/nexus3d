@@ -71,6 +71,8 @@ export interface NexusOptions {
   pipeline?: PipelineOptions;
   /** Optional performance budget, adaptive quality, and dynamic resolution settings. */
   performance?: PerformanceOptions;
+  /** Enable optional GPU timestamp queries for `nx.performance.sampleGpuTiming()`. Default: false. */
+  gpuTiming?: boolean;
   /** Local decoder folders for Draco and KTX2 assets. Defaults to the bundled local files. */
   decoderPath?: DecoderPathOption;
   /** Called when a runtime error is reported. */
@@ -89,6 +91,7 @@ export interface ResolvedNexusOptions {
   exposure: number;
   pipeline: ResolvedPipelineOptions;
   performance: ResolvedPerformanceOptions;
+  gpuTiming: boolean;
   decoderPath?: AssetDecoderPaths;
   onError?: (error: NexusError) => void;
 }
