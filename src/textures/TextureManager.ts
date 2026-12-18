@@ -12,12 +12,16 @@ import type {
   TextureManagerSnapshot,
 } from './types.js';
 import { validateProceduralTextureOptions, validateTextureLoadOptions } from './validation.js';
+import type { RegistryFailedLoad, RegistryPendingLoad } from '../registry/loadInfo.js';
 
 /** Owns procedural and loaded textures for one engine. */
 export class TextureManager implements TextureManagerApi {
   private readonly isEngineDisposed: () => boolean;
   private readonly handles: TextureHandle[] = [];
   private readonly ownerToken: object = {};
+  private readonly pendingLoads = new Map<number, { readonly url: string }>();
+  private readonly failedLoads = new Map<string, { readonly url: string; readonly code: string; readonly message: string }>();
+  private nextPendingId = 1;
   private disposedFlag = false;
 
   constructor(isEngineDisposed: () => boolean) {
@@ -43,18 +47,28 @@ export class TextureManager implements TextureManagerApi {
       throw invalid('texture.url', 'texture.url must be a non-empty string.', 'Pass an image URL.');
     }
     const resolved = validateTextureLoadOptions(options, 'texture');
+    const pendingId = this.nextPendingId;
+    this.nextPendingId += 1;
+    this.pendingLoads.set(pendingId, { url });
+    this.failedLoads.delete(url);
 
     let base: Texture;
     try {
-      const loader = new TextureLoader();
-      loader.setCrossOrigin('anonymous');
-      base = await loader.loadAsync(url);
-    } catch (cause) {
-      throw new NexusError('TEXTURE_LOAD_FAILED', `Texture could not be loaded from "${url}".`, {
-        path: 'texture.url',
-        hint: 'Check that the URL is reachable and points to a supported image.',
-        cause,
-      });
+      try {
+        const loader = new TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        base = await loader.loadAsync(url);
+      } catch (cause) {
+        const error = new NexusError('TEXTURE_LOAD_FAILED', `Texture could not be loaded from "${url}".`, {
+          path: 'texture.url',
+          hint: 'Check that the URL is reachable and points to a supported image.',
+          cause,
+        });
+        this.failedLoads.set(url, { url, code: error.code, message: error.message });
+        throw error;
+      }
+    } finally {
+      this.pendingLoads.delete(pendingId);
     }
 
     if (this.isEngineDisposed() || this.disposedFlag) {
@@ -85,6 +99,7 @@ export class TextureManager implements TextureManagerApi {
       url,
     );
     this.handles.push(handle);
+    this.failedLoads.delete(url);
     return handle;
   }
 
@@ -105,10 +120,31 @@ export class TextureManager implements TextureManagerApi {
     return { count: this.handles.length, live, procedural, loaded };
   }
 
+  /** @internal Returns pending texture loads for registry snapshots. */
+  pendingRegistryLoads(): readonly RegistryPendingLoad[] {
+    const result: RegistryPendingLoad[] = [];
+    for (const [id, entry] of this.pendingLoads) {
+      result.push({ cacheKey: `texture-${id}`, url: entry.url, phase: 'load' });
+    }
+    return result;
+  }
+
+  /** @internal Returns failed texture loads kept for missing asset detection. */
+  failedRegistryLoads(): readonly RegistryFailedLoad[] {
+    return [...this.failedLoads.values()].map((entry) => ({
+      cacheKey: entry.url,
+      url: entry.url,
+      code: entry.code,
+      message: entry.message,
+    }));
+  }
+
   /** @internal Disposes every texture handle and reports failures. */
   disposeAll(): NexusError[] {
     if (this.disposedFlag) return [];
     this.disposedFlag = true;
+    this.pendingLoads.clear();
+    this.failedLoads.clear();
     const errors: NexusError[] = [];
     for (const handle of this.handles) {
       try {

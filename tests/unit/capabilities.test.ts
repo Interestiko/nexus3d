@@ -73,6 +73,13 @@ describe('nx.capabilities', () => {
       'glass',
       'emissive',
       'subsurface',
+      'rusty-metal',
+      'wet-concrete',
+      'weathered-wood',
+      'polished-glass',
+      'rough-stone',
+      'painted-plastic',
+      'brushed-steel',
     ]);
     expect(snapshot.materials.features).toContain('physical-transmission');
     expect(snapshot.materials.customMaterials.status).toBe('conditional');

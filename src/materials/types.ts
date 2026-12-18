@@ -11,7 +11,7 @@ export type MaterialType = 'standard' | 'physical' | 'subsurface';
 /** Material model reported by a material handle, including custom materials. */
 export type MaterialKind = MaterialType | 'custom';
 
-/** Built-in material presets. */
+/** Built-in material presets, including descriptive surface presets. */
 export type MaterialPreset =
   | 'standard'
   | 'matte'
@@ -19,7 +19,57 @@ export type MaterialPreset =
   | 'plastic'
   | 'glass'
   | 'emissive'
-  | 'subsurface';
+  | 'subsurface'
+  | 'rusty-metal'
+  | 'wet-concrete'
+  | 'weathered-wood'
+  | 'polished-glass'
+  | 'rough-stone'
+  | 'painted-plastic'
+  | 'brushed-steel';
+
+/** Human-readable description of one built-in material preset. */
+export interface MaterialPresetInfo {
+  /** Preset identifier accepted by `MaterialOptions.preset`. */
+  readonly preset: MaterialPreset;
+  /** Short display name. */
+  readonly name: string;
+  /** One-sentence description of the look and the supported properties behind it. */
+  readonly description: string;
+  /** Material model produced by the preset. */
+  readonly type: MaterialType;
+  /** Lowercase search tags for choosing a preset from a description. */
+  readonly tags: readonly string[];
+}
+
+/** Stable issue code returned by `nx.materials.validate()`. */
+export type MaterialValidationIssueCode =
+  | 'invalid-value'
+  | 'unsupported-feature'
+  | 'invalid-texture'
+  | 'disposed-resource';
+
+/** One finding of `nx.materials.validate()`. */
+export interface MaterialValidationIssue {
+  /** Severity of the finding. Material validation reports errors only. */
+  readonly severity: 'error';
+  /** Stable issue code. */
+  readonly code: MaterialValidationIssueCode;
+  /** Option path of the finding, such as `material.roughness`. */
+  readonly path: string;
+  /** Human-readable description. */
+  readonly message: string;
+  /** Suggested fix. */
+  readonly hint?: string;
+}
+
+/** Result of `nx.materials.validate()`. */
+export interface MaterialValidationReport {
+  /** True when no issue was found. */
+  readonly valid: boolean;
+  /** One finding for the first invalid option. */
+  readonly issues: readonly MaterialValidationIssue[];
+}
 
 /** Cheap translucency settings for the subsurface material model. */
 export interface SubsurfaceOptions {
@@ -218,6 +268,10 @@ export interface MaterialLibraryApi {
   create(options?: MaterialOptions): NexusMaterial;
   /** Registers a custom Three.js material, such as a TSL NodeMaterial. */
   createCustom(material: Material, options?: CustomMaterialOptions): NexusMaterial;
+  /** Returns the built-in preset catalog with names, descriptions, models, and search tags. */
+  presets(): readonly MaterialPresetInfo[];
+  /** Validates built-in material options without throwing and reports the first invalid value, unsupported field, or bad texture. */
+  validate(options?: MaterialOptions): MaterialValidationReport;
   /**
    * Compiles materials on the current backend. Pass no argument to compile every
    * material in the library. Unsupported materials return a precise `limit`.

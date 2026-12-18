@@ -4,7 +4,7 @@ import { NexusError } from '../core/errors.js';
 import { invalid, readNumber } from '../core/readers.js';
 import type { NexusMaterial } from '../materials/types.js';
 import type { Scene } from '../scene/Scene.js';
-import type { NexusAssetInstance } from './types.js';
+import type { AssetStats, NexusAssetInstance } from './types.js';
 import {
   validateAnimationClipSelector,
   validateAnimationDelta,
@@ -93,6 +93,16 @@ export class AssetInstance implements NexusAssetInstance {
       url: this.template.url,
       format: this.template.format,
     };
+  }
+
+  /** @internal Returns template statistics for registry snapshots. */
+  get templateStats(): AssetStats {
+    return this.template.stats;
+  }
+
+  /** @internal Returns the id of the scene that owns this instance. */
+  get sceneId(): string {
+    return this.scene.id;
   }
 
   /** @internal Shadow casting flag applied when the instance was created. */

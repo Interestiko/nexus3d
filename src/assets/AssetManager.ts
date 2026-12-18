@@ -31,6 +31,7 @@ import {
   validateAssetUrl,
 } from './validation.js';
 import type { ResolvedAssetLoadOptions } from './validation.js';
+import type { RegistryFailedLoad, RegistryPendingLoad } from '../registry/loadInfo.js';
 
 interface DownloadedSource {
   readonly bytes: Uint8Array;
@@ -206,6 +207,10 @@ export class AssetManager implements AssetManagerApi {
   private readonly pendingParses = new Map<string, PendingParse>();
   private readonly assets = new Set<AssetHandle>();
   private readonly instances = new Set<AssetInstance>();
+  private readonly failedLoads = new Map<
+    string,
+    { readonly cacheKey: string; readonly url: string; readonly code: string; readonly message: string }
+  >();
 
   private dracoLoader: DRACOLoader | null = null;
   private ktx2Loader: KTX2Loader | null = null;
@@ -231,6 +236,7 @@ export class AssetManager implements AssetManagerApi {
     const resolvedOptions = validateAssetLoadOptions(options, 'asset');
     const resolvedUrl = resolveAssetUrl(rawUrl, 'asset.url');
     const cacheKey = resolvedOptions.cacheKey ?? resolvedUrl;
+    this.clearFailedLoad(cacheKey, resolvedUrl);
 
     this.pendingLoads += 1;
     let acquiredTemplate: AssetTemplate | null = null;
@@ -262,6 +268,7 @@ export class AssetManager implements AssetManagerApi {
       const handle = new AssetHandle(acquiredTemplate, this);
       acquiredTemplate = null;
       this.assets.add(handle);
+      this.clearFailedLoad(cacheKey, resolvedUrl);
       emitProgress(resolvedOptions.onProgress, {
         phase: 'done',
         loaded: source.bytes.byteLength,
@@ -286,6 +293,12 @@ export class AssetManager implements AssetManagerApi {
         this.cancelled += 1;
       } else if (nexusError.code !== 'DISPOSED') {
         this.failed += 1;
+        this.failedLoads.set(cacheKey, {
+          cacheKey,
+          url: resolvedUrl,
+          code: nexusError.code,
+          message: nexusError.message,
+        });
       }
       throw nexusError;
     } finally {
@@ -334,6 +347,35 @@ export class AssetManager implements AssetManagerApi {
   clearCache(): void {
     this.assertAlive();
     this.trimCache();
+  }
+
+  private clearFailedLoad(cacheKey: string, url: string): void {
+    this.failedLoads.delete(cacheKey);
+    for (const [key, entry] of this.failedLoads) {
+      if (entry.url === url) this.failedLoads.delete(key);
+    }
+  }
+
+  /** @internal Returns pending asset loads for registry snapshots. */
+  pendingRegistryLoads(): readonly RegistryPendingLoad[] {
+    const result: RegistryPendingLoad[] = [];
+    const seen = new Set<string>();
+    for (const [cacheKey, entry] of this.pendingDownloads) {
+      if (seen.has(cacheKey)) continue;
+      seen.add(cacheKey);
+      result.push({ cacheKey, url: entry.url, phase: 'download' });
+    }
+    for (const [cacheKey, entry] of this.pendingParses) {
+      if (seen.has(cacheKey)) continue;
+      seen.add(cacheKey);
+      result.push({ cacheKey, url: entry.url, phase: 'parse' });
+    }
+    return result;
+  }
+
+  /** @internal Returns failed asset loads kept for missing asset detection. */
+  failedRegistryLoads(): readonly RegistryFailedLoad[] {
+    return [...this.failedLoads.values()];
   }
 
   /** @internal Returns the total bytes held in download caches. */
@@ -443,6 +485,7 @@ export class AssetManager implements AssetManagerApi {
     this.activeTemplates.clear();
     this.sourceCache.clear();
     this.externalCache.clear();
+    this.failedLoads.clear();
 
     if (this.dracoLoader !== null) {
       try {

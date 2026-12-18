@@ -7,11 +7,12 @@ import {
 } from 'three';
 import type { Material } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { NexusError } from '../core/errors.js';
+import { NexusError, isNexusError } from '../core/errors.js';
 import { createId } from '../core/ids.js';
 import { assertRecord, invalid, readOptionalString } from '../core/readers.js';
 import type { Backend } from '../core/types.js';
 import { MaterialHandle, isMaterialHandle } from './MaterialHandle.js';
+import { MATERIAL_PRESET_CATALOG } from './presets.js';
 import { createNativeMaterial } from './materialFactory.js';
 import type { TextureHandle } from '../textures/TextureHandle.js';
 import type {
@@ -21,6 +22,10 @@ import type {
   MaterialLibraryApi,
   MaterialLibrarySnapshot,
   MaterialOptions,
+  MaterialPresetInfo,
+  MaterialValidationIssue,
+  MaterialValidationIssueCode,
+  MaterialValidationReport,
   NexusMaterial,
 } from './types.js';
 import {
@@ -48,6 +53,45 @@ const MATERIAL_MAP_FIELDS = [
   'transmissionMap',
   'thicknessMap',
 ] as const;
+
+function materialValidationIssue(error: unknown): MaterialValidationIssue {
+  if (isNexusError(error)) {
+    const path = error.path ?? 'material';
+    let code: MaterialValidationIssueCode = 'invalid-value';
+    if (error.code === 'DISPOSED') {
+      code = 'disposed-resource';
+    } else if (error.code === 'UNKNOWN_TEXTURE') {
+      code = 'invalid-texture';
+    } else if (error.code === 'INVALID_OPTION') {
+      const field = path.slice(path.lastIndexOf('.') + 1);
+      if (
+        (MATERIAL_MAP_FIELDS as readonly string[]).includes(field) &&
+        error.message.toLowerCase().includes('texture')
+      ) {
+        code = 'invalid-texture';
+      } else if (
+        error.message.includes('needs a physical material') ||
+        error.message.includes('needs a subsurface material')
+      ) {
+        code = 'unsupported-feature';
+      }
+    }
+    return {
+      severity: 'error',
+      code,
+      path,
+      message: error.message,
+      ...(error.hint !== undefined ? { hint: error.hint } : {}),
+    };
+  }
+  return {
+    severity: 'error',
+    code: 'invalid-value',
+    path: 'material',
+    message: error instanceof Error ? error.message : 'Material options are invalid.',
+    hint: 'Pass valid material options or a preset name.',
+  };
+}
 
 /** Owns built-in and custom materials, the material cache, and compile results. */
 export class MaterialLibrary implements MaterialLibraryApi {
@@ -113,6 +157,20 @@ export class MaterialLibrary implements MaterialLibraryApi {
     this.assertAlive();
     const resolved = validateMaterialOptions(options, 'material');
     return this.createFromResolved(resolved);
+  }
+
+  presets(): readonly MaterialPresetInfo[] {
+    return MATERIAL_PRESET_CATALOG.map((info) => ({ ...info, tags: info.tags.slice() }));
+  }
+
+  validate(options: MaterialOptions = {}): MaterialValidationReport {
+    try {
+      const resolved = validateMaterialOptions(options, 'material');
+      this.assertResolvedTexturesOwned(resolved, 'material');
+      return { valid: true, issues: [] };
+    } catch (error) {
+      return { valid: false, issues: [materialValidationIssue(error)] };
+    }
   }
 
   /** @internal Creates or reuses a built-in material from validated options. */

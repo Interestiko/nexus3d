@@ -217,7 +217,9 @@ describe('nexus3d-api.json machine-readable API metadata', () => {
       expect(entry.deprecated, entry.name).toBe(false);
       expect(entry.experimental, entry.name).toBe(false);
       expect(['nexus3d', 'nexus3d/physics'], entry.name).toContain(entry.entryPoint);
-      expect(['class', 'interface', 'function', 'type'], entry.name).toContain(entry.kind);
+      expect(['class', 'interface', 'function', 'type', 'const'], entry.name).toContain(
+        entry.kind,
+      );
       if (entry.entryPoint === 'nexus3d/physics') {
         expect(entry.source, entry.name).toMatch(/^src\/physics\//);
       }
@@ -229,6 +231,10 @@ describe('nexus3d-api.json machine-readable API metadata', () => {
 
   it('captures classes, constructors, members, generics, functions, and aliases', () => {
     const byName = new Map(metadata.exports.map((entry) => [entry.name, entry]));
+
+    const lightingPresets = byName.get('LIGHTING_PRESETS');
+    expect(lightingPresets).toMatchObject({ kind: 'const' });
+    expect(lightingPresets?.type).toContain('readonly LightingPresetInfo[]');
 
     const nexusError = byName.get('NexusError');
     expect(nexusError?.kind).toBe('class');

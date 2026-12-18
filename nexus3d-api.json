@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 260
+      "exportCount": 281
     },
     {
       "name": "nexus3d/physics",
@@ -1928,6 +1928,113 @@
           "summary": "`loaded / total`, clamped from 0 to 1. 0 while the total is unknown.",
           "deprecated": false,
           "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetRegistryApi",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Central asset registry surface at `nx.registry`. Read-only and safe after engine disposal.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "snapshot",
+          "kind": "method",
+          "summary": "Builds a fresh snapshot of catalog entries, live resources, pending loads, and failed loads.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "RegistrySnapshot"
+              }
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "kind": "method",
+          "summary": "Returns one registry entry by id, or null when it is absent.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "RegistryAsset | null"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dependencies",
+          "kind": "method",
+          "summary": "Returns dependency edges from one asset, or all edges when id is omitted.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "readonly RegistryDependency[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dependents",
+          "kind": "method",
+          "summary": "Returns dependency edges that point to one asset.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "readonly RegistryDependency[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates live resources, dependencies, and failed asset loads. Never throws for missing resources.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "ResourceValidationReport"
+              }
+            }
+          ]
         }
       ]
     },
@@ -4945,6 +5052,16 @@
       ]
     },
     {
+      "name": "LIGHTING_PRESETS",
+      "kind": "const",
+      "entryPoint": "nexus3d",
+      "summary": "Built-in lighting presets. The catalog and all nested objects are frozen. Each preset uses only supported light types and environment presets.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "type": "readonly LightingPresetInfo[]"
+    },
+    {
       "name": "LightBaseOptions",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -5042,6 +5159,87 @@
       "experimental": false,
       "source": "src/scene/types.ts",
       "type": "LightOptions['type']"
+    },
+    {
+      "name": "LightingPresetInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One reusable lighting preset made of environment lighting and supported light options.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "LightingPresetName",
+          "readonly": true,
+          "optional": false,
+          "summary": "Preset identifier.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Short display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "description",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "One-sentence description of the intended lighting setup.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environment",
+          "kind": "property",
+          "type": "EnvironmentOptions",
+          "readonly": true,
+          "optional": false,
+          "summary": "Environment lighting settings to pass to `scene.setEnvironment()`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lights",
+          "kind": "property",
+          "type": "readonly LightOptions[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Light options to add with `scene.lights.add()`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tags",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Lowercase search tags.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "LightingPresetName",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Built-in lighting preset names.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "type": "'studio' | 'daylight' | 'sunset' | 'night'"
     },
     {
       "name": "LodLevel",
@@ -5496,6 +5694,43 @@
               ],
               "returns": {
                 "type": "NexusMaterial"
+              }
+            }
+          ]
+        },
+        {
+          "name": "presets",
+          "kind": "method",
+          "summary": "Returns the built-in preset catalog with names, descriptions, models, and search tags.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "readonly MaterialPresetInfo[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates built-in material options without throwing and reports the first invalid value, unsupported field, or bad texture.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "MaterialOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "MaterialValidationReport"
               }
             }
           ]
@@ -6082,11 +6317,72 @@
       "name": "MaterialPreset",
       "kind": "type",
       "entryPoint": "nexus3d",
-      "summary": "Built-in material presets.",
+      "summary": "Built-in material presets, including descriptive surface presets.",
       "deprecated": false,
       "experimental": false,
       "source": "src/materials/types.ts",
-      "type": "'standard' | 'matte' | 'metal' | 'plastic' | 'glass' | 'emissive' | 'subsurface'"
+      "type": "'standard' | 'matte' | 'metal' | 'plastic' | 'glass' | 'emissive' | 'subsurface' | 'rusty-metal' | 'wet-concrete' | 'weathered-wood' | 'polished-glass' | 'rough-stone' | 'painted-plastic' | 'brushed-steel'"
+    },
+    {
+      "name": "MaterialPresetInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Human-readable description of one built-in material preset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/materials/types.ts",
+      "members": [
+        {
+          "name": "preset",
+          "kind": "property",
+          "type": "MaterialPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Preset identifier accepted by `MaterialOptions.preset`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Short display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "description",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "One-sentence description of the look and the supported properties behind it.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "MaterialType",
+          "readonly": true,
+          "optional": false,
+          "summary": "Material model produced by the preset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tags",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Lowercase search tags for choosing a preset from a description.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "MaterialSide",
@@ -6107,6 +6403,108 @@
       "experimental": false,
       "source": "src/materials/types.ts",
       "type": "'standard' | 'physical' | 'subsurface'"
+    },
+    {
+      "name": "MaterialValidationIssue",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One finding of `nx.materials.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/materials/types.ts",
+      "members": [
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "\"error\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Severity of the finding. Material validation reports errors only.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "MaterialValidationIssueCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable issue code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Option path of the finding, such as `material.roughness`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable description.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "hint",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Suggested fix.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "MaterialValidationIssueCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable issue code returned by `nx.materials.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/materials/types.ts",
+      "type": "'invalid-value' | 'unsupported-feature' | 'invalid-texture' | 'disposed-resource'"
+    },
+    {
+      "name": "MaterialValidationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.materials.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/materials/types.ts",
+      "members": [
+        {
+          "name": "valid",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when no issue was found.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly MaterialValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "One finding for the first invalid option.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "MeasureCostOptions",
@@ -6306,6 +6704,16 @@
           "readonly": true,
           "optional": false,
           "summary": "Structured diagnostics at `nx.diagnostics`. Records engine errors, the WebGL2 fallback, and unsupported material compile warnings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "registry",
+          "kind": "property",
+          "type": "AssetRegistryApi",
+          "readonly": true,
+          "optional": false,
+          "summary": "Central asset registry at `nx.registry`. Read-only and safe after engine disposal.",
           "deprecated": false,
           "experimental": false
         },
@@ -12650,6 +13058,412 @@
       "experimental": false,
       "source": "src/pipeline/types.ts",
       "type": "'low' | 'medium' | 'high'"
+    },
+    {
+      "name": "RegistryAsset",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One asset entry in the central registry.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unique registry id. Runtime resources use handle or scene-scoped ids; catalog entries use prefixed ids.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "RegistryAssetKind",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset category.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Kind-specific type such as a material model, texture source, geometry type, or model format.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "status",
+          "kind": "property",
+          "type": "RegistryAssetStatus",
+          "readonly": true,
+          "optional": false,
+          "summary": "Lifecycle or loading status.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "RegistryAssetSource",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for built-in catalog entries, false for live engine resources.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "disposed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the entry is a disposed runtime resource.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metadata",
+          "kind": "property",
+          "type": "Readonly<Record<string, RegistryMetadataValue>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Machine-readable details that depend on the asset kind.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "RegistryAssetKind",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Category of a central asset registry entry.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "'texture' | 'material' | 'shader' | 'geometry' | 'model' | 'environment' | 'lighting'"
+    },
+    {
+      "name": "RegistryAssetSource",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Origin of a registry asset: a live engine resource or a built-in catalog definition.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "'runtime' | 'catalog'"
+    },
+    {
+      "name": "RegistryAssetStatus",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Lifecycle or load status of a registry asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "'ready' | 'loading' | 'missing' | 'disposed'"
+    },
+    {
+      "name": "RegistryCounts",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Counts of registry entries by kind and status.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "total",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total number of entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "byKind",
+          "kind": "property",
+          "type": "Readonly<Record<RegistryAssetKind, number>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry counts by kind.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "byStatus",
+          "kind": "property",
+          "type": "Readonly<Record<RegistryAssetStatus, number>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry counts by status.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "RegistryDependency",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One reference from a registry asset to another asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "from",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Registry asset id that holds the reference.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "to",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Referenced asset id. It can be absent when the target is missing.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "RegistryAssetKind",
+          "readonly": true,
+          "optional": false,
+          "summary": "Expected category of the referenced asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "slot",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Optional slot or role of the reference, such as a material texture map name.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "RegistryMetadata",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only metadata map of one registry asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "Readonly<Record<string, RegistryMetadataValue>>"
+    },
+    {
+      "name": "RegistryMetadataValue",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Scalar or list metadata value stored on a registry entry.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "string | number | boolean | null | readonly string[]"
+    },
+    {
+      "name": "RegistrySnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Snapshot of the central asset registry returned by `nx.registry.snapshot()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "entries",
+          "kind": "property",
+          "type": "readonly RegistryAsset[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "All asset entries in deterministic order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependencies",
+          "kind": "property",
+          "type": "readonly RegistryDependency[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Reference edges from entries to their dependencies in deterministic order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "counts",
+          "kind": "property",
+          "type": "RegistryCounts",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry totals.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ResourceValidationIssue",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One finding of `nx.registry.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "\"error\" | \"warning\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Error issues make the report invalid; warnings do not block resource use.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "ResourceValidationIssueCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable issue code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Registry path of the finding, such as `entries[material-1].map` or `entries[model:failed:...]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable description.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "hint",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Suggested fix.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assetId",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Registry id of the asset that owns the finding when applicable.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ResourceValidationIssueCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable issue code returned by `nx.registry.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "type": "'missing-asset' | 'disposed-resource' | 'duplicate-asset'"
+    },
+    {
+      "name": "ResourceValidationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.registry.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/registry/types.ts",
+      "members": [
+        {
+          "name": "valid",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the report contains no error issues.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "errors",
+          "kind": "property",
+          "type": "readonly ResourceValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Error issues only.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "warnings",
+          "kind": "property",
+          "type": "readonly ResourceValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Warning issues only.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly ResourceValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "All issues in traversal order.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "SceneAssetDocument",
@@ -19533,6 +20347,30 @@
           ],
           "returns": {
             "type": "NexusDiagnostic"
+          }
+        }
+      ]
+    },
+    {
+      "name": "getLightingPreset",
+      "kind": "function",
+      "entryPoint": "nexus3d",
+      "summary": "Returns one frozen built-in lighting preset by name.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "signatures": [
+        {
+          "parameters": [
+            {
+              "name": "preset",
+              "type": "LightingPresetName",
+              "optional": false,
+              "rest": false
+            }
+          ],
+          "returns": {
+            "type": "LightingPresetInfo"
           }
         }
       ]

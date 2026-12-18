@@ -27,6 +27,8 @@ import { PerformanceManager } from './performance/PerformanceManager.js';
 import type { PerformanceApi } from './performance/types.js';
 import { Pipeline } from './pipeline/Pipeline.js';
 import type { PipelineApi, PipelineState, ResolvedPipelineOptions } from './pipeline/types.js';
+import { AssetRegistry } from './registry/AssetRegistry.js';
+import type { AssetRegistryApi } from './registry/types.js';
 import type { SceneRuntimeContext } from './scene/context.js';
 import { SceneManager } from './scene/SceneManager.js';
 import type { SceneManagerApi } from './scene/types.js';
@@ -148,6 +150,8 @@ export class Nexus {
   readonly capabilities: CapabilitiesApi;
   /** Structured diagnostics at `nx.diagnostics`. Records engine errors, the WebGL2 fallback, and unsupported material compile warnings. */
   readonly diagnostics: DiagnosticsApi;
+  /** Central asset registry at `nx.registry`. Read-only and safe after engine disposal. */
+  readonly registry: AssetRegistryApi;
 
   private readonly renderer: WebGPURenderer;
   private readonly options: ResolvedNexusOptions;
@@ -250,6 +254,18 @@ export class Nexus {
       sceneContext,
     );
     this.scenes = this.sceneManager;
+    this.registry = new AssetRegistry({
+      textures: () => this.textureManager.list(),
+      materials: () => this.materialLibrary.list(),
+      assets: () => this.assetManager.list(),
+      instances: () => this.assetManager.listInstances(),
+      scenes: () => this.sceneManager.list(),
+      materialPresets: () => this.materialLibrary.presets(),
+      pendingLoads: () => this.assetManager.pendingRegistryLoads(),
+      failedLoads: () => this.assetManager.failedRegistryLoads(),
+      texturePendingLoads: () => this.textureManager.pendingRegistryLoads(),
+      textureFailedLoads: () => this.textureManager.failedRegistryLoads(),
+    });
     this.worldManager = new WorldManager({
       resolveScene: (scene) => this.sceneManager.resolveScene(scene),
       getStats: () => this.statsImpl.snapshot(),

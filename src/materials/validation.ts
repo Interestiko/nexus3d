@@ -42,6 +42,13 @@ export const MATERIAL_PRESETS: readonly MaterialPreset[] = [
   'glass',
   'emissive',
   'subsurface',
+  'rusty-metal',
+  'wet-concrete',
+  'weathered-wood',
+  'polished-glass',
+  'rough-stone',
+  'painted-plastic',
+  'brushed-steel',
 ];
 
 /** Fully validated built-in material options. */
@@ -204,6 +211,72 @@ const PRESETS: Record<MaterialPreset, PresetDefinition> = {
         power: 2,
         scale: 12,
       },
+    },
+  },
+  'rusty-metal': {
+    type: 'standard',
+    values: {
+      color: '#8a4a2a',
+      metalness: 0.45,
+      roughness: 0.85,
+    },
+  },
+  'wet-concrete': {
+    type: 'physical',
+    values: {
+      color: '#6e7275',
+      metalness: 0,
+      roughness: 0.42,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.25,
+    },
+  },
+  'weathered-wood': {
+    type: 'standard',
+    values: {
+      color: '#7d6a55',
+      metalness: 0,
+      roughness: 0.88,
+    },
+  },
+  'polished-glass': {
+    type: 'physical',
+    values: {
+      color: '#ffffff',
+      metalness: 0,
+      roughness: 0.02,
+      transmission: 1,
+      thickness: 1.2,
+      ior: 1.52,
+      attenuationColor: '#e8f4ff',
+      attenuationDistance: 3,
+    },
+  },
+  'rough-stone': {
+    type: 'standard',
+    values: {
+      color: '#7b7d78',
+      metalness: 0,
+      roughness: 0.94,
+    },
+  },
+  'painted-plastic': {
+    type: 'physical',
+    values: {
+      color: '#c9d0da',
+      metalness: 0,
+      roughness: 0.38,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.18,
+    },
+  },
+  'brushed-steel': {
+    type: 'physical',
+    values: {
+      color: '#b8bdc4',
+      metalness: 1,
+      roughness: 0.32,
+      anisotropy: 0.65,
     },
   },
 };

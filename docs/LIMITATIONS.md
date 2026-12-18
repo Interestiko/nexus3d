@@ -37,6 +37,19 @@ Version 1.0.0. This page collects the supported scope and known limits of Nexus3
 - **Serialization preconditions:** `scene.serialize()` throws `SCENE_DISPOSED` on a disposed scene and `DISPOSED` when a referenced texture or material was disposed after being added. Disposed resources make `scene.validate()` and `scene.inspect()` report `disposed-resource` issues.
 - **Metadata-only asset scan:** `resources.assets` lists assets referenced by live instances; loading the same URL through the shared cache creates one resource entry per URL.
 
+## Asset intelligence
+
+- **Snapshots, not events:** `nx.registry` is rebuilt on every call from current engine resources. It has no subscription or change feed, and it does not store state across engines or reloads.
+- **Dependency coverage:** registry edges cover built-in material texture slots, material-to-shader links, material presets, scene geometry to materials, model assets to their material handles, environment lighting to its preset or texture, and lighting preset definitions to environment presets. Asset-internal texture usage, scene cameras and lights, and custom material internals are not dependency edges. Model entries list the ids of scenes with live instances in `metadata.sceneIds`, but there is no scene-to-model dependency edge.
+- **Validation is structural:** `nx.registry.validate()` checks missing dependency targets, disposed references, failed model loads, and exact-URL duplicates among live textures and separate live model templates. It does not fetch or repair assets, check URLs for reachability, hash file content, or validate scene documents (use `scene.validate()` for that).
+- **Duplicate warnings are URL-based:** two live textures with the same exact URL or two separate live model templates with the same exact URL produce one `duplicate-asset` warning each. Different URLs that serve identical bytes are not detected. Multiple handles sharing one asset template are grouped into one model entry.
+- **Failed load retention:** failed model loads are remembered per cache key and failed texture loads per URL until a later load for the same URL or cache key starts or succeeds, or the engine is disposed. Pending entries exist only while a load is active. Aborted and disposed-engine loads do not create missing entries. Texture loads have a single `load` phase; model loads report `download` and `parse` phases.
+- **First material finding only:** `nx.materials.validate()` reports one issue for the first invalid option. It checks option values and texture ownership and disposal, not shader compilation, backend feature support, or custom Three.js materials.
+- **Preset scope:** the new material presets are parameter-only surfaces with no textures and use only supported material fields. Material validation and preset metadata are not a shader or asset authoring system.
+- **Lighting presets are definitions:** `LIGHTING_PRESETS` entries are frozen plain option records. They are not auto-applied, not tracked as scene resources, and not owned handles. Fog, post-processing, and exposure are not included.
+- **Registry entries for geometry:** the catalog lists the three built-in geometry shapes, and live scene objects add runtime geometry entries. There is no API to register custom geometry assets or external models that were not loaded through `nx.assets`.
+- **Disposed custom materials:** after `nx.materials.disposeCustom()`, the library removes the handle from its live list. If a scene object still binds it, the registry synthesizes a disposed material entry and shader entry so validation can report the dangling scene reference.
+
 ## Materials, textures, and effects
 
 - **Procedural textures** are checker, gradient, noise, and normal maps, with a maximum size of 1024 pixels per side. Loaded textures come from URLs. Procedural canvas/video texture sources are not exposed.

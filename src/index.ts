@@ -4,6 +4,8 @@ export { isNexusError, NexusError } from './core/errors.js';
 export type { NexusErrorCode, NexusErrorOptions } from './core/errors.js';
 export { diagnoseError } from './core/diagnostics.js';
 export { validateSceneDocument } from './scene/serialization.js';
+export { LIGHTING_PRESETS, getLightingPreset } from './lighting/presets.js';
+export type { LightingPresetInfo, LightingPresetName } from './lighting/presets.js';
 export type {
   SceneAssetDocument,
   SceneCameraChanges,
@@ -158,12 +160,31 @@ export type {
   MaterialLibrarySnapshot,
   MaterialOptions,
   MaterialPreset,
+  MaterialPresetInfo,
   MaterialSide,
   MaterialType,
+  MaterialValidationIssue,
+  MaterialValidationIssueCode,
+  MaterialValidationReport,
   NexusMaterial,
   ShaderCacheSnapshot,
   SubsurfaceOptions,
 } from './materials/types.js';
+export type {
+  AssetRegistryApi,
+  RegistryAsset,
+  RegistryAssetKind,
+  RegistryAssetSource,
+  RegistryAssetStatus,
+  RegistryCounts,
+  RegistryDependency,
+  RegistryMetadata,
+  RegistryMetadataValue,
+  RegistrySnapshot,
+  ResourceValidationIssue,
+  ResourceValidationIssueCode,
+  ResourceValidationReport,
+} from './registry/types.js';
 export type {
   EnvironmentOptions,
   EnvironmentPreset,

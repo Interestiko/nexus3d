@@ -146,6 +146,32 @@ The tables below list every public export by module area. All names are exported
 | `SceneCameraModificationSummary` | interface | Camera part of SceneModificationReport. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
 | `SceneModificationReport` | interface | Report returned by scene.apply. | [scene-intelligence.ts](examples/scene-intelligence.ts) |
 
+### Asset intelligence
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `AssetRegistryApi` | interface | Central asset registry surface at `nx.registry`. Read-only and safe after engine disposal. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryAsset` | interface | One asset entry in the central registry. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryAssetKind` | type | Category of a central asset registry entry. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryAssetSource` | type | Origin of a registry asset: live runtime resource or built-in catalog definition. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryAssetStatus` | type | Lifecycle or load status of a registry asset. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryCounts` | interface | Counts of registry entries by kind and status. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryDependency` | interface | One reference from a registry asset to another asset. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryMetadata` | type | Read-only metadata map of one registry asset. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistryMetadataValue` | type | Scalar or list metadata value stored on a registry entry. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `RegistrySnapshot` | interface | Snapshot of the central asset registry returned by `nx.registry.snapshot()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `ResourceValidationIssue` | interface | One finding of `nx.registry.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `ResourceValidationIssueCode` | type | Stable issue code returned by `nx.registry.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `ResourceValidationReport` | interface | Result of `nx.registry.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `MaterialPresetInfo` | interface | Human-readable description of one built-in material preset. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `MaterialValidationIssue` | interface | One finding of `nx.materials.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `MaterialValidationIssueCode` | type | Stable issue code returned by `nx.materials.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `MaterialValidationReport` | interface | Result of `nx.materials.validate()`. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `LIGHTING_PRESETS` | const | Frozen built-in lighting presets with environment settings, light options, and tags. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `getLightingPreset` | function | Returns one built-in lighting preset by name and rejects unknown names. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `LightingPresetInfo` | interface | One reusable lighting preset made of environment lighting and supported light options. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+| `LightingPresetName` | type | Built-in lighting preset names. | [asset-intelligence.ts](examples/asset-intelligence.ts) |
+
 ### Textures and materials
 
 | Export | Kind | Summary | Example |
@@ -421,6 +447,7 @@ Example: [minimal.ts](examples/minimal.ts).
 | `materials` | `MaterialLibraryApi` | Material library. |
 | `textures` | `TextureManagerApi` | Texture library. |
 | `assets` | `AssetManagerApi` | glTF/GLB asset pipeline. |
+| `registry` | `AssetRegistryApi` | Central asset registry with dependencies, counts, validation, and load states. Read-only and safe after disposal. |
 | `animations` | `AnimationManagerApi` | Clips and players. |
 | `worlds` | `WorldManagerApi` | Outdoor worlds. |
 | `toneMapping` | `ToneMappingApi` | Runtime tone mapping. |
@@ -548,6 +575,67 @@ Scene intelligence adds scene serialization, deserialization, inspection, valida
 
 Example: [scene-intelligence.ts](examples/scene-intelligence.ts).
 
+## Asset intelligence
+
+Asset intelligence adds a central read-only asset registry, descriptive material presets, non-throwing material validation, and reusable lighting presets.
+
+### Material presets and validation
+
+`nx.materials.presets()` returns the 14 built-in `MaterialPresetInfo` entries (`preset`, `name`, `description`, `type`, `tags`) in a fresh copy. The preset catalog covers the original seven presets (`standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, `subsurface`) and seven surface presets: `rusty-metal`, `wet-concrete`, `weathered-wood`, `polished-glass`, `rough-stone`, `painted-plastic`, and `brushed-steel`. `nx.capabilities.snapshot().materials.presets` lists the same names in the same order.
+
+`nx.materials.validate(options?)` validates built-in material options and returns a `MaterialValidationReport`: `valid` and `issues`. It never throws for invalid options, bad textures, or disposed textures. Each `MaterialValidationIssue` has `severity: 'error'`, `code`, `path`, `message`, and optional `hint`. The report contains the first finding:
+
+- `invalid-value`: malformed options or values outside the supported ranges or types.
+- `unsupported-feature`: a physical or subsurface field is combined with a material model that does not support it; for example `clearcoat` with `type: 'standard'`.
+- `invalid-texture`: a map slot is not a texture handle or the texture belongs to another engine.
+- `disposed-resource`: a referenced texture was disposed.
+
+Validation checks the same option rules as `nx.materials.create()` plus engine texture ownership. It does not compile shaders, detect unsupported backend features, or validate custom Three.js materials.
+
+### Lighting presets
+
+`LIGHTING_PRESETS` is a catalog of `LightingPresetInfo` entries and `getLightingPreset(name)` returns one entry by `LightingPresetName`. Names are `studio`, `daylight`, `sunset`, and `night`. Each entry has `id`, `name`, `description`, `environment` (`EnvironmentOptions`), `lights` (supported `LightOptions` entries), and `tags`. Unknown names throw `INVALID_OPTION` with path `lighting.preset`.
+
+Lighting presets are plain definitions. They are not applied automatically and are not owned or tracked as scene resources. Apply one with `scene.setEnvironment(preset.environment)` and add each entry of `preset.lights` with `scene.lights.add(light)`. The definitions use only supported environment presets and light types, including supported shadow fields; fog, post-processing, and exposure are not part of a lighting preset. `LIGHTING_PRESETS`, its entries, and all nested objects and arrays are frozen; mutation attempts throw a `TypeError` in strict mode.
+
+### Central asset registry
+
+`nx.registry` is an `AssetRegistryApi`. It is read-only, builds a fresh deterministic snapshot on each call, and remains readable after engine disposal.
+
+- `snapshot()` returns a `RegistrySnapshot`: `entries` (`RegistryAsset[]`), `dependencies` (`RegistryDependency[]`), and `counts` (`RegistryCounts` with `total`, `byKind`, and `byStatus`).
+- `get(id)` returns one `RegistryAsset` or `null`.
+- `dependencies(id?)` returns outgoing `RegistryDependency` edges (`from`, `to`, `kind`, optional `slot`) for one asset or all edges.
+- `dependents(id)` returns incoming edges that point to one asset.
+- `validate()` returns a `ResourceValidationReport`.
+
+A `RegistryAsset` has `id`, `kind`, `name`, `type`, `status`, `source`, `disposed`, and `metadata`. `RegistryAssetKind` is one of `texture`, `material`, `shader`, `geometry`, `model`, `environment`, or `lighting`. `RegistryAssetStatus` is `ready`, `loading`, `missing`, or `disposed`. `RegistryAssetSource` is `runtime` or `catalog`. `RegistryMetadata` maps names to `RegistryMetadataValue` values (`string`, `number`, `boolean`, `null`, or `readonly string[]`), and snapshots are JSON-serializable.
+
+Catalog entries have `source: 'catalog'` and stable prefixed ids:
+
+- `material-preset:<preset>`: one `material` entry per built-in material preset with description and tags.
+- `environment-preset:<preset>`: one `environment` entry per environment preset.
+- `lighting-preset:<name>`: one `lighting` entry per lighting preset with description, tags, environment settings, and light counts; it has a dependency edge to its `environment-preset:<preset>` with slot `environment`.
+- `geometry:builtin:box`, `geometry:builtin:sphere`, and `geometry:builtin:plane`: built-in geometry definitions.
+
+Runtime entries have `source: 'runtime'`:
+
+- Textures use the texture handle id, type `procedural` or `loaded`, and metadata `textureSource`, `width`, `height`, `url`, `pattern`, and `wrap`. Disposed textures remain listed with status `disposed`. Active texture loads add `texture:pending:<cacheKey>` entries with kind `texture`, type `pending`, status `loading`, and metadata `url`, `cacheKey`, and `phase: 'load'`. Failed texture loads add `texture:failed:<url>` entries with kind `texture`, type `failed`, status `missing`, and metadata `url`, `cacheKey`, `errorCode`, and `message`. A failed texture entry is removed when a later load for the same URL starts or succeeds, or when the engine is disposed.
+- Built-in materials use the material handle id with metadata `custom: false`, `preset`, `color`, `metalness`, `roughness`, `opacity`, and `textureSlots`. Dependency edges point to each texture map by slot name, to `shader:<materialId>` with slot `shader`, and, when present, to `material-preset:<preset>` with slot `preset`. Custom materials have metadata `custom: true` and `nodeMaterial`, no texture or preset edges, and still depend on their shader entry.
+- Shader entries use id `shader:<materialId>`, kind `shader`, and metadata `materialId` and `mode` (`built-in` or `custom`).
+- Each live scene object adds a geometry entry `geometry:<objectId>` with metadata `sceneId`, `objectId`, `geometryType`, and its numeric geometry options. It has a dependency edge to its material handle with slot `material` when the object has a bound material handle.
+- Model entries use the asset template id and group all live handles of that template plus its scene instances. Metadata includes `url`, `format`, `handles`, `instances`, `sceneIds` (sorted ids of scenes that own live instances), and asset statistics (`bytes`, `nodes`, `meshes`, `geometries`, `materials`, `textures`, `compressedTextures`, `animations`, `triangles`, and `animationNames`). Statistics come from the asset template even when only instances remain live. Dependency edges point to the asset material handles with slot `material`.
+- Active model loads add `model:pending:<cacheKey>` entries with kind `model`, type `pending`, status `loading`, and metadata `url`, `cacheKey`, and `phase` (`download` or `parse`).
+- Failed model loads add `model:failed:<cacheKey>` entries with kind `model`, type `failed`, status `missing`, and metadata `url`, `cacheKey`, `errorCode`, and `message`. A failed model entry is removed when a later load for the same URL or cache key starts or succeeds, or when the engine is disposed.
+- Each live scene environment adds an entry `environment:<sceneId>` with metadata `sceneId`, `preset`, `textureId`, `intensity`, and `rotation`. It depends on `environment-preset:<preset>` with slot `preset` for preset environments or on the texture handle id with slot `texture` for texture environments. Scene disposal removes its runtime entries.
+
+`nx.registry.validate()` returns a `ResourceValidationReport`: `valid`, `errors`, `warnings`, and `issues`. `valid` is true when `errors` is empty. Each `ResourceValidationIssue` has `severity` (`error` or `warning`), `code`, `path`, `message`, optional `hint`, and optional `assetId`. Issue codes are `missing-asset`, `disposed-resource`, and `duplicate-asset`:
+
+- `missing-asset` errors report failed model and texture load entries (`entries[model:failed:<cacheKey>]`, `entries[texture:failed:<url>]`) and dependency targets that are absent or missing (`entries[<from>].<slot>`). Pending `loading` entries do not make the report invalid.
+- `disposed-resource` errors report dependency targets in status `disposed`, including disposed texture map references, disposed custom material references, and disposed environment textures.
+- `duplicate-asset` warnings report multiple live textures with the same URL or multiple separate live model templates with the same URL. They do not make the report invalid. Handles that share one asset template are grouped into one model entry and do not warn. Duplicate checks compare exact URLs only; they do not hash content.
+
+Example: [asset-intelligence.ts](examples/asset-intelligence.ts).
+
 ## Textures and materials
 
 ### Textures
@@ -567,7 +655,11 @@ Example: [scene-intelligence.ts](examples/scene-intelligence.ts).
 - Physical fields: `transmission?`, `thickness?`, `ior?`, `attenuationColor?`, `attenuationDistance?`, `clearcoat?`, `clearcoatRoughness?`, `sheen?`, `sheenColor?`, `sheenRoughness?`, `specularIntensity?`, `specularColor?`, `iridescence?`, `anisotropy?`, and `dispersion?`. Incompatible fields throw `INVALID_OPTION` with the field path.
 - Subsurface: `subsurface?: SubsurfaceOptions` with `color?`, `distortion?` (`0` to `1`), `ambient?` (`0` to `5`), `attenuation?` (`0` to `5`), `power?` (`0.1` to `20`), and `scale?` (`0` to `100`). It infers the `subsurface` model.
 
-Presets: `standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, and `subsurface`. A preset supplies base values before explicit fields are applied.
+Presets: `standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, `subsurface`, `rusty-metal`, `wet-concrete`, `weathered-wood`, `polished-glass`, `rough-stone`, `painted-plastic`, and `brushed-steel`. A preset supplies base values before explicit fields are applied. The descriptive surface presets use only supported fields: `rusty-metal` is a rough orange-brown standard metal, `wet-concrete` adds a moderate clearcoat to damp gray concrete, `weathered-wood` is a dry gray-brown timber, `polished-glass` is smooth fully transmissive glass with cool attenuation, `rough-stone` is matte gray stone, `painted-plastic` is light gray coated plastic, and `brushed-steel` is anisotropic steel.
+
+`nx.materials.presets()` returns the full built-in preset catalog as `MaterialPresetInfo` entries: `preset`, `name`, `description`, `type`, and `tags`. The returned array, entries, and tags are fresh copies.
+
+`nx.materials.validate(options?)` checks built-in material options without throwing and returns a `MaterialValidationReport`: `valid` and `issues`. Each `MaterialValidationIssue` has `severity` (`error`), `code`, `path` (for example `material.roughness` or `material.map`), `message`, and optional `hint`. Issue codes are `invalid-value` for malformed or out-of-range options, `unsupported-feature` for physical or subsurface fields that need another material model, `invalid-texture` for a malformed or foreign-engine texture, and `disposed-resource` for a disposed texture. The report contains the first finding. Validation checks options and texture ownership and disposal only; it does not compile shaders or test backend feature support.
 
 `NexusMaterial`: `id`, `name`, `type` (`standard`, `physical`, `subsurface`, or `custom`), `preset` (or `null`), `custom`, and `disposed`.
 
