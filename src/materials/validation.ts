@@ -22,6 +22,18 @@ import type {
 
 export const MATERIAL_TYPES: readonly MaterialType[] = ['standard', 'physical', 'subsurface'];
 export const MATERIAL_SIDES: readonly MaterialSide[] = ['front', 'back', 'double'];
+
+/** Three.js material types accepted by `createCustom()` in addition to TSL NodeMaterial instances. */
+export const SUPPORTED_CUSTOM_MATERIAL_TYPES: readonly string[] = [
+  'MeshBasicMaterial',
+  'MeshLambertMaterial',
+  'MeshPhongMaterial',
+  'MeshStandardMaterial',
+  'MeshPhysicalMaterial',
+  'MeshToonMaterial',
+  'MeshNormalMaterial',
+  'MeshMatcapMaterial',
+];
 export const MATERIAL_PRESETS: readonly MaterialPreset[] = [
   'standard',
   'matte',

@@ -60,6 +60,7 @@ describe('package release metadata', () => {
       expect(entry.import).toBe(expected[key].import);
       expect(entry.default).toBe(expected[key].import);
     }
+    expect(pkg.exports['./api.json']).toBe('./nexus3d-api.json');
     expect(pkg.exports['./package.json']).toBe('./package.json');
     expect(pkg.main).toBe('./dist/index.js');
     expect(pkg.module).toBe('./dist/index.js');
@@ -83,6 +84,17 @@ describe('package release metadata', () => {
 
   it('builds the library when npm installs the package from Git', () => {
     expect(pkg.scripts?.prepare).toBe('npm run build:lib');
+  });
+
+  it('ships and exposes the generated API metadata', () => {
+    expect(pkg.scripts?.['api:metadata']).toBe('node scripts/generate-api-metadata.mjs');
+    expect(pkg.scripts?.['api:metadata:check']).toBe(
+      'node scripts/generate-api-metadata.mjs --check',
+    );
+    expect(pkg.files).toContain('nexus3d-api.json');
+    const metadata = JSON.parse(readText('nexus3d-api.json')) as { exports?: unknown[] };
+    expect(metadata.exports?.length).toBeGreaterThan(200);
+    expect(existsSync(resolve(ROOT, 'scripts/generate-api-metadata.mjs'))).toBe(true);
   });
 
   it('ships the GitHub sync helper, hook template, and agent instructions', () => {

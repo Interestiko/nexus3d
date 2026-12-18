@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- AI-native evolution, Phase A (foundation and API intelligence):
+  - `nexus3d-api.json` machine-readable API metadata generated from the TypeScript source by `scripts/generate-api-metadata.mjs` (`npm run api:metadata`, check with `npm run api:metadata:check`). It describes all public exports of `nexus3d` and `nexus3d/physics` with kind, summary, source file, signatures and parameters, return types, members, type parameters, required/optional dependencies, supported backends, compatibility ranges, and deprecated/experimental flags. The file is exposed as `nexus3d/api.json`, included in the package, and checked by a unit test that regenerates it from source.
+  - Runtime capability discovery at `nx.capabilities.snapshot()`: backend availability, WebGL2 fallback reason, material models/presets/features and custom material rules, procedural texture types, wrap modes, and texture formats, light types, environment presets, shadow support and limits, shader compile behavior, post-processing effects with live `enabled`, `fallbackActive`, and derived `status` state (including particle fallback state), physics adapter status, active backend device limits and WebGPU features, and API restrictions with backend-specific notes (WebGL2 limits, WebGPU GI feature fallback). New types: `CapabilitiesApi`, `CapabilitiesSnapshot`, `Capability`, `CapabilityStatus`, `DeviceLimitsSnapshot`.
+  - Structured diagnostics: `diagnoseError(error, context?)` and `nx.diagnostics` (`history()`, `snapshot()`, `explain()`, `clear()`). Every `NexusErrorCode` maps to a namespaced id (`NEXUS3D-1001` to `NEXUS3D-1019`) with category, severity, subsystem, summary, explanation, related APIs, causes, and solutions. Warning codes are `BACKEND_FALLBACK` (`NEXUS3D-W001`) and `MATERIAL_UNSUPPORTED` (`NEXUS3D-W002`); unknown thrown values use `UNKNOWN_ERROR` (`NEXUS3D-9000`). History is a bounded 100-entry store that stays readable after disposal and records engine error-path reports, disposal failures, `renderFrame()` errors, failed `materials.compile()` calls, the WebGL2 fallback warning, and fresh unsupported material compile warnings. Errors thrown synchronously by other manager methods are not recorded automatically; callers pass them to `diagnoseError()` or `nx.diagnostics.explain()`. New types: `DiagnosticCategory`, `DiagnosticCode`, `DiagnosticContext`, `DiagnosticSeverity`, `DiagnosticSubsystem`, `DiagnosticsApi`, `DiagnosticsSnapshot`, `NexusDiagnostic`.
+  - Compiled example `docs/examples/capabilities-diagnostics.ts`, API reference and error catalog updates in [docs/API.md](docs/API.md#capabilities-and-diagnostics) and [docs/ERRORS.md](docs/ERRORS.md#structured-diagnostics), and unit tests for capabilities, diagnostics, and source-to-metadata consistency.
+- Package `exports` adds `./api.json`, `files` includes `nexus3d-api.json`, and `scripts/verify-install.mjs` checks both.
+
 ## 1.0.0 — Production release (Phase 10 audit)
 
 ### Added

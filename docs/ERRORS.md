@@ -12,6 +12,46 @@ Every Nexus3D failure uses `NexusError` (or the type guard `isNexusError`) with 
 - Do not retry `INVALID_OPTION`, `DISPOSED`, `SCENE_DISPOSED`, or ownership errors without changing the code that caused them.
 - Asset and texture load errors can be retried after the URL, file, network, or signal is fixed.
 
+## Structured diagnostics
+
+`diagnoseError(error, context?)` converts any thrown value into a machine-readable `NexusDiagnostic` with `id`, `code`, `category`, `severity`, `subsystem`, `summary`, `explanation`, `message`, `api`, `causes`, `solutions`, and optional `path`, `hint`, `backend`, `cause`, and `frame`. Nexus errors keep their `NexusErrorCode`; other thrown values map to `UNKNOWN_ERROR`. `nx.diagnostics.explain(error, context?)` adds the engine's backend and frame without recording the result.
+
+The 19 `NexusErrorCode` values map to namespaced diagnostic ids:
+
+| Code | Diagnostic id | Category | Subsystem | Severity |
+| --- | --- | --- | --- | --- |
+| `INVALID_OPTION` | `NEXUS3D-1001` | `validation` | `engine` | `error` |
+| `CANVAS_NOT_FOUND` | `NEXUS3D-1002` | `configuration` | `engine` | `error` |
+| `INVALID_CANVAS` | `NEXUS3D-1003` | `configuration` | `engine` | `error` |
+| `INIT_FAILED` | `NEXUS3D-1004` | `backend` | `engine` | `error` |
+| `RENDER_FAILED` | `NEXUS3D-1005` | `runtime` | `renderer` | `error` |
+| `DISPOSED` | `NEXUS3D-1006` | `lifecycle` | `engine` | `error` |
+| `SCENE_DISPOSED` | `NEXUS3D-1007` | `lifecycle` | `scene` | `error` |
+| `UNKNOWN_SCENE` | `NEXUS3D-1008` | `ownership` | `scene` | `error` |
+| `UNKNOWN_CAMERA` | `NEXUS3D-1009` | `ownership` | `scene` | `error` |
+| `NO_ACTIVE_CAMERA` | `NEXUS3D-1010` | `configuration` | `scene` | `error` |
+| `RESOURCE_DISPOSE_FAILED` | `NEXUS3D-1011` | `resource` | `engine` | `error` |
+| `TEXTURE_LOAD_FAILED` | `NEXUS3D-1012` | `resource` | `textures` | `error` |
+| `UNKNOWN_TEXTURE` | `NEXUS3D-1013` | `ownership` | `textures` | `error` |
+| `UNKNOWN_MATERIAL` | `NEXUS3D-1014` | `ownership` | `materials` | `error` |
+| `MATERIAL_COMPILE_FAILED` | `NEXUS3D-1015` | `shader` | `materials` | `error` |
+| `ASSET_LOAD_FAILED` | `NEXUS3D-1016` | `asset` | `assets` | `error` |
+| `ASSET_INVALID_FORMAT` | `NEXUS3D-1017` | `asset` | `assets` | `error` |
+| `ASSET_UNSUPPORTED` | `NEXUS3D-1018` | `asset` | `assets` | `error` |
+| `ASSET_ABORTED` | `NEXUS3D-1019` | `asset` | `assets` | `error` |
+
+Additional diagnostic codes that are not `NexusErrorCode` values:
+
+| Code | Diagnostic id | Category | Subsystem | Severity |
+| --- | --- | --- | --- | --- |
+| `BACKEND_FALLBACK` | `NEXUS3D-W001` | `backend` | `renderer` | `warning` |
+| `MATERIAL_UNSUPPORTED` | `NEXUS3D-W002` | `shader` | `materials` | `warning` |
+| `UNKNOWN_ERROR` | `NEXUS3D-9000` | `runtime` | `engine` | `error` |
+
+`nx.diagnostics` keeps the most recent 100 diagnostics, oldest first. It records each `NexusError` reported through the engine error path (runtime `error` event and `onError`, plus disposal failures), errors thrown by `nx.renderFrame()`, failed `nx.materials.compile()` calls, a `BACKEND_FALLBACK` warning when `createNexus({ backend: 'auto' })` starts on WebGL2, and one `MATERIAL_UNSUPPORTED` warning for each fresh `nx.materials.compile()` result with `status: 'unsupported'`. Errors thrown synchronously by other manager methods are not added automatically; pass them to `diagnoseError()` or `nx.diagnostics.explain()` for a structured report. `nx.diagnostics.snapshot()` returns `{ backend, capacity, entries, counts }` with `counts: { error, warning, info, total }`. `nx.diagnostics.clear()` empties the history. `history()`, `snapshot()`, `explain()`, and `clear()` remain readable after disposal. `diagnoseError()` never throws.
+
+Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts).
+
 ## `CANVAS_NOT_FOUND`
 
 - **Cause:** The CSS selector passed as `options.canvas` matches no element in the document.

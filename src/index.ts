@@ -2,6 +2,24 @@ export { createNexus } from './createNexus.js';
 export { Nexus } from './Nexus.js';
 export { isNexusError, NexusError } from './core/errors.js';
 export type { NexusErrorCode, NexusErrorOptions } from './core/errors.js';
+export { diagnoseError } from './core/diagnostics.js';
+export type {
+  DiagnosticCategory,
+  DiagnosticCode,
+  DiagnosticContext,
+  DiagnosticSeverity,
+  DiagnosticSubsystem,
+  DiagnosticsApi,
+  DiagnosticsSnapshot,
+  NexusDiagnostic,
+} from './core/diagnostics.js';
+export type {
+  CapabilitiesApi,
+  CapabilitiesSnapshot,
+  Capability,
+  CapabilityStatus,
+  DeviceLimitsSnapshot,
+} from './core/capabilities.js';
 export type {
   Backend,
   BackendPreference,

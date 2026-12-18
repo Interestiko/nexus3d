@@ -3,9 +3,13 @@ import { AnimationManager } from './animations/AnimationManager.js';
 import type { AnimationManagerApi } from './animations/types.js';
 import { AssetManager } from './assets/AssetManager.js';
 import type { AssetManagerApi } from './assets/types.js';
+import { Capabilities } from './core/capabilities.js';
+import type { CapabilitiesApi } from './core/capabilities.js';
 import { getCanvasSize } from './core/canvas.js';
+import { Diagnostics } from './core/diagnostics.js';
+import type { DiagnosticsApi } from './core/diagnostics.js';
 import { EventEmitter } from './core/events.js';
-import { NexusError, toNexusError } from './core/errors.js';
+import { NexusError, isNexusError, toNexusError } from './core/errors.js';
 import { Stats } from './core/stats.js';
 import { readNumber } from './core/validation.js';
 import { ToneMappingController } from './core/toneMapping.js';
@@ -62,6 +66,10 @@ export class Nexus {
   readonly stats: StatsApi;
   /** Performance controls at `nx.performance`. */
   readonly performance: PerformanceApi;
+  /** Runtime capability discovery at `nx.capabilities`. Does not change engine state. */
+  readonly capabilities: CapabilitiesApi;
+  /** Structured diagnostics at `nx.diagnostics`. Records engine errors, the WebGL2 fallback, and unsupported material compile warnings. */
+  readonly diagnostics: DiagnosticsApi;
 
   private readonly renderer: WebGPURenderer;
   private readonly options: ResolvedNexusOptions;
@@ -76,6 +84,8 @@ export class Nexus {
   private readonly pipelineImpl: Pipeline;
   private readonly performanceManager: PerformanceManager;
   private readonly statsImpl: Stats;
+  private readonly diagnosticsImpl: Diagnostics;
+  private readonly capabilitiesImpl: Capabilities;
   private viewport: { width: number; height: number; pixelRatio: number };
   private resizeObserver: ResizeObserver | null = null;
   private windowResizeHandler: (() => void) | null = null;
@@ -109,6 +119,11 @@ export class Nexus {
     this.statsImpl = new Stats(backend);
     this.statsImpl.setViewport(size.width, size.height, options.pixelRatio);
     this.stats = this.statsImpl;
+    this.diagnosticsImpl = new Diagnostics({ backend, getFrame: () => this.frame });
+    this.diagnostics = this.diagnosticsImpl;
+    if (fallbackReason !== null) {
+      this.diagnosticsImpl.recordBackendFallback(fallbackReason);
+    }
     this.textureManager = new TextureManager(() => this.disposedFlag);
     this.textures = this.textureManager;
     this.materialLibrary = new MaterialLibrary(
@@ -120,6 +135,8 @@ export class Nexus {
       }),
       () => this.disposedFlag,
       (texture) => this.textureManager.owns(texture),
+      (result) => this.diagnosticsImpl.recordUnsupportedMaterial(result),
+      (error) => this.diagnosticsImpl.recordError(error),
     );
     this.materials = this.materialLibrary;
     this.assetManager = new AssetManager({
@@ -167,6 +184,23 @@ export class Nexus {
       },
     });
     this.pipeline = this.pipelineImpl;
+    this.capabilitiesImpl = new Capabilities({
+      backend,
+      renderer,
+      shadowsEnabled: options.shadows,
+      fallbackReason,
+      getPipelineState: () => this.pipelineImpl.snapshot(),
+      getParticleState: () => {
+        const active = this.sceneManager.active;
+        if (active === null) return { active: false, fallbackActive: false };
+        const systems = active.particles.list();
+        return {
+          active: systems.length > 0,
+          fallbackActive: systems.some((system) => system.fallbackActive),
+        };
+      },
+    });
+    this.capabilities = this.capabilitiesImpl;
     this.performanceManager = new PerformanceManager(options.performance, {
       getRendererInfo: () => {
         const info = this.renderer.info;
@@ -282,6 +316,15 @@ export class Nexus {
 
   /** Runs one frame with `deltaSeconds` and returns this engine. */
   renderFrame(deltaSeconds = 0): this {
+    try {
+      return this.renderFrameStep(deltaSeconds);
+    } catch (error) {
+      if (isNexusError(error)) this.diagnosticsImpl.recordError(error);
+      throw error;
+    }
+  }
+
+  private renderFrameStep(deltaSeconds: number): this {
     if (this.disposedFlag) {
       throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
         hint: 'Create a new instance with createNexus().',
@@ -524,6 +567,7 @@ export class Nexus {
   }
 
   private reportError(error: NexusError): void {
+    this.diagnosticsImpl.recordError(error);
     try {
       this.events.emit('error', { error });
     } catch {

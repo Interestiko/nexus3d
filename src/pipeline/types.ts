@@ -195,10 +195,15 @@ export interface PipelineOptions {
 
 /** Fully validated bloom settings. */
 export interface ResolvedBloomOptions {
+  /** True when bloom is enabled. */
   enabled: boolean;
+  /** Brightness multiplier, 0 to 5. Default: 0.45. */
   strength: number;
+  /** Blend between tight and wide bloom, 0 to 1. Default: 0.5. */
   radius: number;
+  /** Luminance threshold, 0 to 10. Default: 0.85. */
   threshold: number;
+  /** True when the cheap glow fallback is requested. */
   fallback: boolean;
 }
 
@@ -211,74 +216,119 @@ export interface ResolvedVignetteOptions {
 
 /** Fully validated ambient occlusion settings. */
 export interface ResolvedAmbientOcclusionOptions {
+  /** True when ambient occlusion is enabled. */
   enabled: boolean;
+  /** World-space occlusion radius, 0.05 to 10. Default: 0.5. */
   radius: number;
+  /** Depth thickness used to reject distant samples, 0.01 to 10. Default: 1. */
   thickness: number;
+  /** Occlusion strength, 0 to 5. Default: 1. */
   intensity: number;
+  /** Sample count, integer from 4 to 32. Default: 12. */
   samples: number;
+  /** Effect resolution scale, 0.25 to 1. Default: 0.5. */
   resolutionScale: number;
+  /** True when the SSAO fallback is requested. */
   fallback: boolean;
 }
 
 /** Fully validated SSR settings. */
 export interface ResolvedScreenSpaceReflectionOptions {
+  /** True when screen-space reflections are enabled. */
   enabled: boolean;
+  /** Reflection brightness multiplier, 0 to 5. Default: 1. */
   intensity: number;
+  /** Maximum reflection ray distance in world units, 0.1 to 100. Default: 8. */
   maxDistance: number;
+  /** Depth thickness for hit rejection, 0.01 to 10. Default: 0.5. */
   thickness: number;
+  /** Ray march quality, 0.05 to 1. Default: 0.5. */
   quality: number;
+  /** Effect resolution scale, 0.25 to 1. Default: 0.5. */
   resolutionScale: number;
+  /** True when the environment-only fallback is requested. */
   fallback: boolean;
 }
 
 /** Fully validated GI settings. */
 export interface ResolvedGlobalIlluminationOptions {
+  /** True when screen-space GI is enabled. */
   enabled: boolean;
+  /** Indirect light multiplier, 0 to 10. Default: 1. */
   intensity: number;
+  /** Sampling radius in world units, 0.1 to 50. Default: 4. */
   radius: number;
+  /** Depth thickness, 0.01 to 10. Default: 1. */
   thickness: number;
+  /** Hemisphere slices, integer from 1 to 4. Default: 2. */
   slices: number;
+  /** Samples per slice side, integer from 1 to 32. Default: 8. */
   steps: number;
+  /** Effect resolution scale, 0.25 to 1. Default: 0.5. */
   resolutionScale: number;
+  /** True when the environment and AO fallback is requested. */
   fallback: boolean;
 }
 
 /** Fully validated volumetric fog settings. */
 export interface ResolvedVolumetricFogOptions {
+  /** True when fog is enabled. */
   enabled: boolean;
+  /** Fog density, 0.001 to 2. Default: 0.08. */
   density: number;
+  /** Ambient fog color. Default: `#9db7d9`. */
   color: ColorInput;
+  /** Light scattering contribution from the active directional light, 0 to 5. Default: 0.8. */
   scattering: number;
+  /** Height below which fog stays at full density, -100 to 100. Default: 1.5. */
   height: number;
+  /** Height falloff above `height`, 0 to 5. Default: 0.35. */
   falloff: number;
+  /** Maximum ray march distance in world units, 0.5 to 200. Default: 35. */
   maxDistance: number;
+  /** True when the single-tap analytic fog fallback is requested. */
   fallback: boolean;
 }
 
 /** Fully validated depth of field settings. */
 export interface ResolvedDepthOfFieldOptions {
+  /** True when depth of field is enabled. */
   enabled: boolean;
+  /** Focus distance along the camera view direction in world units, 0.1 to 100. Default: 4. */
   focusDistance: number;
+  /** Distance from focus where blur reaches full strength, 0.05 to 100. Default: 1.5. */
   focalLength: number;
+  /** Bokeh size multiplier, 0 to 10. Default: 2. */
   bokehScale: number;
+  /** True when the simple depth-blur fallback is requested. */
   fallback: boolean;
 }
 
 /** Fully validated color grading settings. */
 export interface ResolvedColorGradingOptions {
+  /** True when color grading is enabled. */
   enabled: boolean;
+  /** Brightness multiplier, 0.1 to 3. Default: 1. */
   brightness: number;
+  /** Contrast around mid gray, 0 to 3. Default: 1.08. */
   contrast: number;
+  /** Saturation multiplier, 0 to 3. Default: 1.12. */
   saturation: number;
+  /** Warm (positive) or cool (negative) color shift, -1 to 1. Default: 0.08. */
   temperature: number;
+  /** Magenta (positive) or green (negative) shift, -1 to 1. Default: 0. */
   tint: number;
+  /** True when the basic fallback without saturation is requested. */
   fallback: boolean;
 }
 
 /** Fully validated anti-aliasing settings. */
 export interface ResolvedAntiAliasingOptions {
+  /** True when anti-aliasing is enabled. */
   enabled: boolean;
+  /** Primary filter; `smaa` falls back to `fxaa`. */
   mode: AntiAliasingMode;
+  /** True when the FXAA fallback is requested. */
   fallback: boolean;
 }
 

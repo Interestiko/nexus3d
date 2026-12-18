@@ -283,6 +283,25 @@ The tables below list every public export by module area. All names are exported
 | `WarmUpOptions` | interface | Options for `nx.performance.warmUp()`. | [performance.ts](examples/performance.ts) |
 | `WarmUpReport` | interface | Result of `nx.performance.warmUp()`. | [performance.ts](examples/performance.ts) |
 
+### Capabilities and diagnostics
+
+| Export | Kind | Summary | Example |
+| --- | --- | --- | --- |
+| `CapabilitiesApi` | interface | Runtime capability discovery surface at `nx.capabilities`. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `CapabilitiesSnapshot` | interface | Runtime capability report returned by `nx.capabilities.snapshot()`. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `Capability` | interface | One capability with a support status and an explanation. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `CapabilityStatus` | type | Support state of one capability: supported, conditional, or unsupported. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DeviceLimitsSnapshot` | interface | Device limits and WebGPU features reported by the active backend. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticCategory` | type | Broad category of a structured diagnostic. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticCode` | type | Stable code of a structured diagnostic, including warning codes. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticContext` | interface | Optional context added to a diagnostic report. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticSeverity` | type | Severity of a structured diagnostic. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticSubsystem` | type | Engine subsystem that owns a structured diagnostic. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticsApi` | interface | Structured diagnostics surface at `nx.diagnostics`. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `DiagnosticsSnapshot` | interface | Machine-readable snapshot of the diagnostic history. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `NexusDiagnostic` | interface | Machine-readable structured diagnostic for a Nexus3D error or warning. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+| `diagnoseError` | function | Converts any thrown value into a structured NexusDiagnostic report. | [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts) |
+
 ### Physics (`nexus3d/physics`)
 
 | Export | Kind | Summary | Example |
@@ -360,6 +379,8 @@ Example: [minimal.ts](examples/minimal.ts).
 | `toneMapping` | `ToneMappingApi` | Runtime tone mapping. |
 | `stats` | `StatsApi` | Rendering statistics. |
 | `performance` | `PerformanceApi` | Budgets, adaptive quality, dynamic resolution, warm-up, memory trims, and pools. |
+| `capabilities` | `CapabilitiesApi` | Runtime capability report, device limits, and backend restrictions. |
+| `diagnostics` | `DiagnosticsApi` | Structured diagnostics history, snapshot, explain, and clear. |
 | `running`, `disposed` | `boolean` | Loop and lifecycle state. |
 | `start()` | `this` | Starts the animation loop. Emits `backendfallback` once on the first start after a fallback. |
 | `stop()` | `this` | Stops the loop without disposal. |
@@ -631,6 +652,26 @@ All validation and lifecycle errors use `NexusError` (or the shared `isNexusErro
 The 19 stable codes are: `INVALID_OPTION`, `CANVAS_NOT_FOUND`, `INVALID_CANVAS`, `INIT_FAILED`, `RENDER_FAILED`, `DISPOSED`, `SCENE_DISPOSED`, `UNKNOWN_SCENE`, `UNKNOWN_CAMERA`, `NO_ACTIVE_CAMERA`, `RESOURCE_DISPOSE_FAILED`, `TEXTURE_LOAD_FAILED`, `UNKNOWN_TEXTURE`, `UNKNOWN_MATERIAL`, `MATERIAL_COMPILE_FAILED`, `ASSET_LOAD_FAILED`, `ASSET_INVALID_FORMAT`, `ASSET_UNSUPPORTED`, and `ASSET_ABORTED`. Every code has a cause and a fix in [ERRORS.md](ERRORS.md).
 
 Example: [errors.ts](examples/errors.ts).
+
+## Capabilities and diagnostics
+
+`nx.capabilities.snapshot()` returns a fresh `CapabilitiesSnapshot` and does not change engine state. Every capability has `{ status, detail }`, where status is `supported`, `conditional`, or `unsupported`; `conditional` means the feature works only under the conditions in `detail`. Reading the snapshot after disposal is safe.
+
+Fields: `backend`, `fallbackReason`, `backends` (`webgpu`, `webgl2`), `materials` (`models`, `presets`, `features`, `customMaterials`, `compile`), `textures` (`proceduralTypes`, `wrapModes`, `maxProceduralSize`, `procedural`, `loadedImages`, `formats`), `lighting` (`lightTypes`, `environmentPresets`, `shadows`, `shadowCasters`, `shadowMapSize`, `shadowsEnabled`), `shaders` (`nodeMaterials`, `customMaterialTypes`, `compileReports`, `compileCache`), `postProcessing` (`qualityPresets`, `effects`: `{ name, status, detail, enabled, fallbackActive }[]`), `physics`, `deviceLimits`, and `restrictions`. `deviceLimits.source` is `webgpu`, `webgl2`, or `unavailable`; `deviceLimits.limits` maps WebGPU limit names or WebGL2 parameter names such as `MAX_TEXTURE_SIZE` to numbers; `deviceLimits.features` lists WebGPU device features and is empty for WebGL2. `textures.formats` describes procedural RGBA8 output, browser-decoded image formats (PNG, JPEG, WebP, GIF, AVIF when supported), and glTF Draco/KTX2 decoder support through `options.decoderPath`. `postProcessing.effects` reports current runtime state from the pipeline snapshot: `enabled` shows active effects, `fallbackActive` shows whether a fallback path is running, and `status` is `supported` for an enabled effect running its primary path without fallback (and for particles) and `conditional` otherwise because a fallback exists. For `particles`, `enabled` reflects whether the active scene has particle systems and `fallbackActive` reflects whether any active particle system uses the Points fallback. `physics` is conditional because Rapier is optional in `nexus3d/physics`. `restrictions` lists active API limits such as supported custom material types and device-size limits, plus backend notes: WebGL2 reports that WebGPU-only features are unavailable, and a WebGPU device without `rg11b10ufloat-renderable` reports the screen-space GI fallback. On a WebGL2 fallback, `backends.webgpu` reports the fallback reason.
+
+`nx.diagnostics` records recent engine diagnostics (capacity 100 entries, oldest dropped first): `history()` returns a copy oldest first; `snapshot()` returns `{ backend, capacity, entries, counts }` with `counts: { error, warning, info, total }`; `explain(error, context?)` returns a `NexusDiagnostic` without recording it; `clear()` empties history and returns the API. History records every `NexusError` reported through the engine's error path (runtime `error` event and `onError`, plus disposal failures), errors thrown by `nx.renderFrame()`, failed `nx.materials.compile()` calls, a `BACKEND_FALLBACK` warning when `createNexus({ backend: 'auto' })` starts on WebGL2, and a `MATERIAL_UNSUPPORTED` warning for each fresh `nx.materials.compile()` result with `status: 'unsupported'` (cached results do not add a second warning). Errors thrown synchronously by other manager methods are not added automatically; pass them to `diagnoseError()` or `nx.diagnostics.explain()` to get a structured report. `history()`, `snapshot()`, `explain()`, and `clear()` remain readable after disposal.
+
+`diagnoseError(error, context?)` converts any thrown value into a `NexusDiagnostic`. Nexus errors use their `NexusErrorCode` catalog entry; other values use `UNKNOWN_ERROR`. A `NexusDiagnostic` has `id` (for example `NEXUS3D-1001`), `code`, `category`, `severity`, `subsystem`, `summary`, `explanation`, `message`, `api`, `causes`, `solutions`, and optional `path`, `hint`, `backend`, `cause`, and `frame`. Warning codes are `BACKEND_FALLBACK` (`NEXUS3D-W001`) and `MATERIAL_UNSUPPORTED` (`NEXUS3D-W002`); unknown errors use `UNKNOWN_ERROR` (`NEXUS3D-9000`). `DiagnosticContext` can supply `backend`, `path`, and `frame`. The full code table is in [ERRORS.md](ERRORS.md#structured-diagnostics).
+
+```ts
+// excerpt: docs/examples/capabilities-diagnostics.ts
+  const snapshot: CapabilitiesSnapshot = capabilities.snapshot();
+  const webgpuStatus: CapabilityStatus = snapshot.backends.webgpu.status;
+  const firstRestriction: Capability | undefined = snapshot.restrictions[0];
+  const limits: DeviceLimitsSnapshot = snapshot.deviceLimits;
+```
+
+Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts). `nexus3d-api.json` (exported as `nexus3d/api.json`) is the machine-readable API index; it is generated from the TypeScript source with `npm run api:metadata` and checked by a unit test.
 
 ## Checking docs with the repository
 

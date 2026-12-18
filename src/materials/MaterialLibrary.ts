@@ -24,6 +24,7 @@ import type {
   NexusMaterial,
 } from './types.js';
 import {
+  SUPPORTED_CUSTOM_MATERIAL_TYPES,
   serializeMaterialOptions,
   validateMaterialOptions,
 } from './validation.js';
@@ -48,17 +49,6 @@ const MATERIAL_MAP_FIELDS = [
   'thicknessMap',
 ] as const;
 
-const SUPPORTED_CUSTOM_MATERIAL_TYPES = new Set([
-  'MeshBasicMaterial',
-  'MeshLambertMaterial',
-  'MeshPhongMaterial',
-  'MeshStandardMaterial',
-  'MeshPhysicalMaterial',
-  'MeshToonMaterial',
-  'MeshNormalMaterial',
-  'MeshMatcapMaterial',
-]);
-
 /** Owns built-in and custom materials, the material cache, and compile results. */
 export class MaterialLibrary implements MaterialLibraryApi {
   private readonly renderer: WebGPURenderer;
@@ -75,6 +65,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
     Omit<MaterialCompileResult, 'cached'> & { version: number }
   >();
   private readonly isTextureOwned: ((texture: TextureHandle) => boolean) | null;
+  private readonly onCompileWarning: ((result: MaterialCompileResult) => void) | null;
+  private readonly onCompileError: ((error: NexusError) => void) | null;
   private readonly probeGeometry = new SphereGeometry(0.5, 8, 4);
   private readonly probeCamera = new PerspectiveCamera(50, 1, 0.1, 10);
   private cacheHits = 0;
@@ -87,12 +79,16 @@ export class MaterialLibrary implements MaterialLibraryApi {
     getContext: () => MaterialCompileContext,
     isEngineDisposed: () => boolean,
     isTextureOwned: ((texture: TextureHandle) => boolean) | null = null,
+    onCompileWarning: ((result: MaterialCompileResult) => void) | null = null,
+    onCompileError: ((error: NexusError) => void) | null = null,
   ) {
     this.renderer = renderer;
     this.backend = backend;
     this.getContext = getContext;
     this.isEngineDisposed = isEngineDisposed;
     this.isTextureOwned = isTextureOwned;
+    this.onCompileWarning = onCompileWarning;
+    this.onCompileError = onCompileError;
     this.probeCamera.position.set(0, 0, 3);
     this.probeCamera.lookAt(0, 0, 0);
   }
@@ -369,7 +365,11 @@ export class MaterialLibrary implements MaterialLibraryApi {
       };
     }
     this.compileCache.set(cacheKey, { ...result, version });
-    return { ...result, cached: false };
+    const fresh: MaterialCompileResult = { ...result, cached: false };
+    if (fresh.status === 'unsupported') {
+      this.onCompileWarning?.(fresh);
+    }
+    return fresh;
   }
 
   private getCompileVersion(handle: MaterialHandle): number {
@@ -390,7 +390,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
   private getUnsupportedLimit(handle: MaterialHandle): string | null {
     const material = handle.nativeMaterial as Material & { isNodeMaterial?: boolean };
     if (material.isNodeMaterial === true) return null;
-    if (SUPPORTED_CUSTOM_MATERIAL_TYPES.has(material.type)) return null;
+    if (SUPPORTED_CUSTOM_MATERIAL_TYPES.includes(material.type)) return null;
     const type = material.type.length > 0 ? material.type : 'custom';
     return (
       `The ${type} material is not supported on the ${this.backend} backend. ` +
@@ -422,7 +422,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
     try {
       await this.renderer.compileAsync(probeScene, camera, targetScene);
     } catch (cause) {
-      throw new NexusError(
+      const error = new NexusError(
         'MATERIAL_COMPILE_FAILED',
         `Material "${handle.name}" (${handle.id}) failed to compile on the ${this.backend} backend.`,
         {
@@ -431,6 +431,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
           cause,
         },
       );
+      this.onCompileError?.(error);
+      throw error;
     } finally {
       probeScene.remove(probeMesh);
       if (addedProbeLight) {

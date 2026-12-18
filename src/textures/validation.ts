@@ -19,6 +19,9 @@ export const PROCEDURAL_TEXTURE_TYPES: readonly ProceduralTextureType[] = [
 
 export const TEXTURE_WRAPS: readonly TextureWrap[] = ['repeat', 'clamp'];
 
+/** Maximum width or height of a procedural texture in pixels. */
+export const MAX_PROCEDURAL_TEXTURE_SIZE = 1024;
+
 function readVec2(
   value: unknown,
   path: string,
@@ -53,13 +56,13 @@ export function validateProceduralTextureOptions(
   const width = readNumber(record.width, `${path}.width`, {
     fallback: 64,
     min: 1,
-    max: 1024,
+    max: MAX_PROCEDURAL_TEXTURE_SIZE,
     integer: true,
   });
   const height = readNumber(record.height, `${path}.height`, {
     fallback: width,
     min: 1,
-    max: 1024,
+    max: MAX_PROCEDURAL_TEXTURE_SIZE,
     integer: true,
   });
   const cells = readNumber(record.cells, `${path}.cells`, {

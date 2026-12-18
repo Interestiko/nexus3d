@@ -17,11 +17,13 @@
       "import": "./dist/physics.js",
       "default": "./dist/physics.js"
     },
+    "./api.json": "./nexus3d-api.json",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "docs",
+    "nexus3d-api.json",
     "demo/showcase-assets/LICENSES.md",
     "README.md",
     "AI_USAGE.md",
@@ -41,6 +43,8 @@
     "test:browser": "playwright test",
     "test:install": "npm run build:lib && node scripts/verify-install.mjs",
     "github:setup": "node scripts/setup-github.mjs",
+    "api:metadata": "node scripts/generate-api-metadata.mjs",
+    "api:metadata:check": "node scripts/generate-api-metadata.mjs --check",
     "verify": "npm run typecheck && npm run test && npm run build && node scripts/verify-install.mjs && npm run test:browser",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "preview:guide": "vite preview --config vite.docs.config.ts --host 127.0.0.1 --port 4174"

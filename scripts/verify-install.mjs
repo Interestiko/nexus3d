@@ -38,6 +38,7 @@ const REQUIRED_FILES = [
   'docs/LIMITATIONS.md',
   'docs/RELEASE.md',
   'docs/examples/game-shell.ts',
+  'nexus3d-api.json',
   'demo/showcase-assets/LICENSES.md',
 ];
 
@@ -140,6 +141,9 @@ function assertPackedManifest(manifest) {
     if (entry.default !== entry.import) {
       fail(`Packed exports ${key} default condition must match import.`);
     }
+  }
+  if (exports['./api.json'] !== './nexus3d-api.json') {
+    fail('Packed exports must include ./api.json pointing to ./nexus3d-api.json.');
   }
   if (exports['./package.json'] !== './package.json') {
     fail('Packed exports must include ./package.json.');
