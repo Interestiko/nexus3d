@@ -7,20 +7,19 @@ import {
   readOptionalString,
 } from '../core/validation.js';
 import type { ColorInput } from '../core/types.js';
+import {
+  MAX_PROCEDURAL_TEXTURE_SIZE,
+  PROCEDURAL_TEXTURE_TYPES,
+  TEXTURE_WRAPS,
+} from './constants.js';
 import type { ProceduralTextureOptions, ProceduralTextureType, TextureWrap } from './types.js';
 import type { ResolvedProceduralTextureOptions } from './procedural.js';
 
-export const PROCEDURAL_TEXTURE_TYPES: readonly ProceduralTextureType[] = [
-  'checker',
-  'gradient',
-  'noise',
-  'normal',
-];
-
-export const TEXTURE_WRAPS: readonly TextureWrap[] = ['repeat', 'clamp'];
-
-/** Maximum width or height of a procedural texture in pixels. */
-export const MAX_PROCEDURAL_TEXTURE_SIZE = 1024;
+export {
+  MAX_PROCEDURAL_TEXTURE_SIZE,
+  PROCEDURAL_TEXTURE_TYPES,
+  TEXTURE_WRAPS,
+} from './constants.js';
 
 function readVec2(
   value: unknown,

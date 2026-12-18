@@ -12,6 +12,11 @@ import {
 import type { ColorInput } from '../core/types.js';
 import { isTextureHandle } from '../textures/TextureHandle.js';
 import type { TextureHandle } from '../textures/TextureHandle.js';
+import {
+  MATERIAL_PRESETS,
+  MATERIAL_SIDES,
+  MATERIAL_TYPES,
+} from './constants.js';
 import type {
   MaterialOptions,
   MaterialPreset,
@@ -20,36 +25,12 @@ import type {
   SubsurfaceOptions,
 } from './types.js';
 
-export const MATERIAL_TYPES: readonly MaterialType[] = ['standard', 'physical', 'subsurface'];
-export const MATERIAL_SIDES: readonly MaterialSide[] = ['front', 'back', 'double'];
-
-/** Three.js material types accepted by `createCustom()` in addition to TSL NodeMaterial instances. */
-export const SUPPORTED_CUSTOM_MATERIAL_TYPES: readonly string[] = [
-  'MeshBasicMaterial',
-  'MeshLambertMaterial',
-  'MeshPhongMaterial',
-  'MeshStandardMaterial',
-  'MeshPhysicalMaterial',
-  'MeshToonMaterial',
-  'MeshNormalMaterial',
-  'MeshMatcapMaterial',
-];
-export const MATERIAL_PRESETS: readonly MaterialPreset[] = [
-  'standard',
-  'matte',
-  'metal',
-  'plastic',
-  'glass',
-  'emissive',
-  'subsurface',
-  'rusty-metal',
-  'wet-concrete',
-  'weathered-wood',
-  'polished-glass',
-  'rough-stone',
-  'painted-plastic',
-  'brushed-steel',
-];
+export {
+  MATERIAL_PRESETS,
+  MATERIAL_SIDES,
+  MATERIAL_TYPES,
+  SUPPORTED_CUSTOM_MATERIAL_TYPES,
+} from './constants.js';
 
 /** Fully validated built-in material options. */
 export interface ResolvedSubsurfaceOptions {

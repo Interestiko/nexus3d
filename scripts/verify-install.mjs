@@ -28,8 +28,10 @@ const isWindows = process.platform === 'win32';
 const REQUIRED_FILES = [
   'dist/index.js',
   'dist/index.d.ts',
+  'dist/cli.js',
   'dist/physics.js',
   'dist/physics/index.d.ts',
+  'docs/CLI.md',
   'README.md',
   'CHANGELOG.md',
   'AI_USAGE.md',
@@ -148,6 +150,47 @@ function assertPackedManifest(manifest) {
   if (exports['./package.json'] !== './package.json') {
     fail('Packed exports must include ./package.json.');
   }
+  if (manifest.bin?.nexus3d !== './dist/cli.js') {
+    fail(`Packed bin.nexus3d must be ./dist/cli.js, got ${String(manifest.bin?.nexus3d)}.`);
+  }
+}
+
+function runCliJson(appDir, cliPath, args) {
+  const output = run(process.execPath, [cliPath, ...args], { cwd: appDir });
+  let payload;
+  try {
+    payload = JSON.parse(output);
+  } catch (error) {
+    fail(`CLI ${args.join(' ')} did not print valid JSON: ${String(error)}\n${output}`);
+  }
+  if (payload.ok !== true || payload.exitCode !== 0) {
+    fail(`CLI ${args.join(' ')} failed: ${JSON.stringify(payload)}`);
+  }
+  return payload;
+}
+
+function runCliBinJson(appDir, binPath, args) {
+  const result = spawnSync(`${quoteArg(binPath)} ${args.map(quoteArg).join(' ')}`, [], {
+    cwd: appDir,
+    encoding: 'utf8',
+    shell: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    fail(
+      `Installed CLI bin ${binPath} failed (${String(result.status)}):\n${result.stdout ?? ''}\n${result.stderr ?? ''}`,
+    );
+  }
+  let payload;
+  try {
+    payload = JSON.parse(result.stdout ?? '');
+  } catch (error) {
+    fail(`Installed CLI bin ${binPath} did not print valid JSON: ${String(error)}\n${result.stdout ?? ''}`);
+  }
+  if (payload.ok !== true || payload.exitCode !== 0) {
+    fail(`Installed CLI bin ${binPath} failed: ${JSON.stringify(payload)}`);
+  }
+  return payload;
 }
 
 const APP_HTML = `<!doctype html>
@@ -614,6 +657,78 @@ async function main() {
       }
     }
 
+    const installedCli = join(installedDir, 'dist', 'cli.js');
+    const cliSource = readFileSync(installedCli, 'utf8');
+    if (!cliSource.startsWith('#!/usr/bin/env node')) {
+      fail('dist/cli.js must start with a Node.js shebang.');
+    }
+    if (/rapier/i.test(cliSource)) {
+      fail('dist/cli.js references Rapier.');
+    }
+    if (/from\s+["']three["']/.test(cliSource)) {
+      fail('dist/cli.js must not statically import three.');
+    }
+    const staticChunks = [...cliSource.matchAll(/from\s+["'](\.\/[^"']+)["']/g)].map((match) => match[1]);
+    for (const staticChunk of staticChunks) {
+      const chunkPath = join(installedDir, 'dist', staticChunk.replace(/^\.\//, ''));
+      if (!existsSync(chunkPath)) fail(`dist/cli.js imports missing chunk ${staticChunk}.`);
+      const chunkSource = readFileSync(chunkPath, 'utf8');
+      if (/rapier/i.test(chunkSource)) fail(`CLI static chunk ${staticChunk} references Rapier.`);
+      if (/from\s+["']three["']/.test(chunkSource)) {
+        fail(`CLI static chunk ${staticChunk} must not statically import three.`);
+      }
+    }
+
+    for (const app of apps) {
+      const doctor = runCliJson(app.dir, installedCli, ['doctor', '--json']);
+      if (doctor.summary?.errors !== 0) fail(`${app.name} project doctor reported errors.`);
+      const doctorChecks = Array.isArray(doctor.data?.checks) ? doctor.data.checks : [];
+      for (const id of ['engine-package', 'api-metadata', 'peer-required-three', 'source-scan']) {
+        const check = doctorChecks.find((entry) => entry.id === id);
+        if (check?.status !== 'pass') {
+          fail(`${app.name} project doctor check ${id} is ${String(check?.status)}.`);
+        }
+      }
+      const apiEntry = app.physics ? 'nexus3d/physics' : 'nexus3d';
+      const apiSearch = app.physics ? 'createPhysics' : 'createNexus';
+      const api = runCliJson(app.dir, installedCli, [
+        'inspect',
+        'api',
+        '--entry',
+        apiEntry,
+        '--search',
+        apiSearch,
+        '--json',
+      ]);
+      if (!Array.isArray(api.data?.exports) || !api.data.exports.some((entry) => entry.name === apiSearch)) {
+        fail(`${app.name} project inspect api did not return ${apiSearch}.`);
+      }
+      const validated = runCliJson(app.dir, installedCli, ['validate', '--json']);
+      if (validated.data?.valid !== true) fail(`${app.name} project validate returned valid=${String(validated.data?.valid)}.`);
+      const sceneArgs = ['generate', 'scene', 'scene.json', '--name', 'Install Check', '--json', '--force'];
+      const generated = runCliJson(app.dir, installedCli, sceneArgs);
+      if (generated.data?.written !== true || generated.data?.file !== 'scene.json') {
+        fail(`${app.name} project generate scene did not write scene.json.`);
+      }
+      if (!existsSync(join(app.dir, 'scene.json'))) {
+        fail(`${app.name} project generate scene did not create scene.json.`);
+      }
+      const sceneValidated = runCliJson(app.dir, installedCli, ['validate', 'scene', 'scene.json', '--json']);
+      if (sceneValidated.data?.valid !== true) {
+        fail(`${app.name} project validate scene failed for generated scene.json.`);
+      }
+      const sceneInspected = runCliJson(app.dir, installedCli, ['inspect', 'scene', 'scene.json', '--json']);
+      if (sceneInspected.data?.inspection?.name !== 'Install Check') {
+        fail(`${app.name} project inspect scene did not return the generated scene.`);
+      }
+      const binPath = join(app.dir, 'node_modules', '.bin', isWindows ? 'nexus3d.cmd' : 'nexus3d');
+      if (!existsSync(binPath)) fail(`${app.name} project has no installed nexus3d bin shim.`);
+      const binVersion = runCliBinJson(app.dir, binPath, ['version', '--json']);
+      if (binVersion.command !== 'version' || binVersion.data?.version !== pkg.version) {
+        fail(`${app.name} project installed bin returned unexpected version output.`);
+      }
+    }
+
     for (const app of apps) {
       run(process.execPath, ['check-imports.mjs'], { cwd: app.dir });
       run(process.execPath, [tscBin, '-p', 'tsconfig.json'], { cwd: app.dir });
@@ -757,7 +872,7 @@ async function main() {
       )
       .join(', ');
     console.log(
-      `Install gate passed: nexus3d@${pkg.version} installed into clean core and physics projects, checked its dependency metadata, typechecked with NodeNext and Bundler (strict, skipLibCheck false), built both apps, verified the core bundle has no Rapier code, and rendered in Chrome: ${summary}.`,
+      `Install gate passed: nexus3d@${pkg.version} installed into clean core and physics projects, checked its dependency metadata and CLI bin manifest, ran the installed CLI doctor/inspect/validate/generate-scene checks and bin shim in both projects, typechecked with NodeNext and Bundler (strict, skipLibCheck false), built both apps, verified the core bundle has no Rapier code, and rendered in Chrome: ${summary}.`,
     );
   } finally {
     if (browser !== null) await browser.close().catch(() => undefined);

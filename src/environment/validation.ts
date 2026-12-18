@@ -7,14 +7,10 @@ import {
 } from '../core/readers.js';
 import { isTextureHandle } from '../textures/TextureHandle.js';
 import type { TextureHandle } from '../textures/TextureHandle.js';
+import { ENVIRONMENT_PRESET_NAMES } from './constants.js';
 import type { EnvironmentPreset } from './types.js';
 
-export const ENVIRONMENT_PRESET_NAMES: readonly EnvironmentPreset[] = [
-  'studio',
-  'neutral',
-  'sunset',
-  'night',
-];
+export { ENVIRONMENT_PRESET_NAMES } from './constants.js';
 
 /** Fully validated environment settings. */
 export interface ResolvedEnvironmentOptions {

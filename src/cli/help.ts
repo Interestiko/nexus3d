@@ -1,0 +1,155 @@
+const GENERAL_HELP = `Nexus3D command-line tool
+
+Usage:
+  nexus3d <command> [options]
+  nexus3d help [command...]
+
+Commands:
+  doctor                     Check Node.js, the Nexus3D install, peers, configuration, and build command
+  inspect [project]          Show project, engine, configuration, and import usage
+  inspect api                Show public API exports and capability catalogs
+  inspect scene <file>       Show a scene document hierarchy and validation report
+  validate [project]         Validate project configuration, imports, scenes, assets, and peers
+  validate scene <file>      Validate a scene document (JSON), or "-" for stdin
+  build [--dry-run]          Run the configured build command
+  generate scene <file>      Write a scene document template; use "-" or --stdout for stdout
+  version                    Print the Nexus3D version
+
+Global options:
+  --json                     Print one structured JSON result to stdout
+  --project <dir>            Use <dir> as the project root (default: current directory)
+  -h, --help                 Show help for a command
+  -v, --version              Print the Nexus3D version
+
+Exit codes:
+  0  Success
+  1  Validation or command failure; diagnostics contain the errors
+  2  Invalid command-line usage
+
+Run "nexus3d help <command>" for command details. Documentation: docs/CLI.md
+`;
+
+const HELP_TOPICS: Readonly<Record<string, string>> = {
+  '': GENERAL_HELP,
+  help: GENERAL_HELP,
+  version: `Usage: nexus3d version
+
+Prints the Nexus3D package version. Use --json for a structured result.
+`,
+  doctor: `Usage: nexus3d doctor [--json] [--project <dir>]
+
+Checks the development environment and project configuration:
+Node.js version, package.json, the Nexus3D engine install and build files,
+API metadata, peer dependencies, source imports, nexus3d.config.json, and
+the build command. Exits 1 when a check fails with an error diagnostic.
+`,
+  inspect: `Usage: nexus3d inspect [project] [--json] [--project <dir>]
+       nexus3d inspect api [options]
+       nexus3d inspect scene <file|->
+
+Inspects the project, the public API, or a scene document.
+Run "nexus3d help inspect api" or "nexus3d help inspect scene" for details.
+`,
+  'inspect project': `Usage: nexus3d inspect [project] [--json] [--project <dir>]
+
+Shows the project package, Nexus3D engine, configuration, peer dependencies,
+source import usage, and configured scene and asset paths.
+`,
+  'inspect api': `Usage: nexus3d inspect api [options]
+
+Options:
+  --entry <name|subpath>     Limit to an entry point, for example nexus3d or nexus3d/physics
+  --kind <kind>              Limit to one export kind: class, interface, type, function, const, enum
+  --search <text>            Limit to exports whose name or summary contains the text
+  --detailed                 Include members and signatures in human-readable output
+  --json                     Include full matching export entries in JSON output
+
+Reads nexus3d-api.json from the project's installed nexus3d package, or from
+the CLI package when the project has no engine install. Shows compatibility,
+entry points, static capability catalogs, and matching public exports.
+`,
+  'inspect scene': `Usage: nexus3d inspect scene <file|-> [--json] [--project <dir>]
+
+Reads a versioned SceneDocument JSON file (or stdin with "-"), validates it
+with the engine's scene validator, and prints its camera, light, object, LOD,
+particle, instance, resource, and dependency summary. Exits 1 when the
+document has validation errors. Warnings do not fail the command.
+`,
+  validate: `Usage: nexus3d validate [project] [--json] [--project <dir>]
+       nexus3d validate scene <file|-> [--json]
+
+Validates a project or a scene document.
+Run "nexus3d help validate project" or "nexus3d help validate scene" for details.
+`,
+  'validate project': `Usage: nexus3d validate [project] [--json] [--project <dir>]
+
+Validates:
+- package.json and the installed Nexus3D engine and API metadata version
+- nexus3d.config.json structure and relative paths
+- configured entry, source paths, and imports from nexus3d against nexus3d-api.json
+- required and optional peer dependencies
+- configured scene documents with the engine scene validator
+- configured assets: glTF/GLB structure and external buffers/images, and image headers
+
+Exits 1 when any error diagnostic is found. Warnings do not fail validation.
+`,
+  'validate scene': `Usage: nexus3d validate scene <file|-> [--json] [--project <dir>]
+
+Validates a scene document JSON file (or stdin with "-") with the engine's
+own scene validator. Reports every issue with its engine issue code, path,
+message, and hint. Exits 1 when the document is invalid.
+`,
+  build: `Usage: nexus3d build [--dry-run] [--json] [--project <dir>]
+
+Runs the configured build command. The command comes from
+build.command in nexus3d.config.json, or defaults to "npm run build" when
+package.json has a build script. --dry-run prints the resolved command
+without running it. JSON output includes the command, exit code, stdout,
+and stderr. Exits 1 when the build command fails.
+`,
+  generate: `Usage: nexus3d generate scene <file|-> [options]
+
+Generates a scene document template. Run "nexus3d help generate scene".
+`,
+  'generate scene': `Usage: nexus3d generate scene <file|-> [options]
+
+Options:
+  --template <minimal|lit>   Template name. Default: minimal
+  --name <name>              Scene name. Default: Nexus3D Scene
+  --force                    Overwrite an existing file
+  --stdout                   Print the document instead of writing a file;
+                             "-" as <file> does the same
+  --json                     Print a structured result that includes the document
+
+The generated document uses scene schema version 1, supported material
+presets, lights, a camera, and built-in geometry, and is validated with the
+engine scene validator before it is written.
+`,
+};
+
+function normalizeTopic(topic: string): string {
+  return topic.trim().replace(/\s+/g, ' ');
+}
+
+/** Returns general help text. */
+export function generalHelp(): string {
+  return GENERAL_HELP;
+}
+
+/**
+ * Resolves help for command topic tokens. Returns null when the topic is unknown.
+ */
+export function commandHelp(tokens: readonly string[]): { readonly topic: string; readonly text: string } | null {
+  const words = tokens.filter((token) => !token.startsWith('-'));
+  const single = normalizeTopic(words[0] ?? '');
+  if (single.length === 0) return { topic: '', text: GENERAL_HELP };
+  const pair = normalizeTopic(`${words[0] ?? ''} ${words[1] ?? ''}`);
+  if (words.length >= 2 && HELP_TOPICS[pair] !== undefined) {
+    return { topic: pair, text: HELP_TOPICS[pair] ?? GENERAL_HELP };
+  }
+  if (HELP_TOPICS[single] !== undefined) {
+    return { topic: single, text: HELP_TOPICS[single] ?? GENERAL_HELP };
+  }
+  return null;
+}
+

@@ -1,0 +1,411 @@
+# Nexus3D CLI
+
+The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, and runs the project build command. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
+
+The CLI is part of the `nexus3d` package (`dist/cli.js`, exposed as the `nexus3d` bin entry). It does not add public exports to the `nexus3d` or `nexus3d/physics` API and does not change `nexus3d-api.json`.
+
+## Quick start
+
+Inside this repository, build the tool first and run it from source output:
+
+```bash
+npm run build:lib
+node dist/cli.js doctor
+npm run --silent cli -- inspect api --entry nexus3d/physics --search createPhysics --json
+```
+
+`node dist/cli.js ...` and `npm run --silent cli -- ...` print only CLI output. Without `--silent`, npm prints its own `> nexus3d@1.0.0 cli` banner to stdout, which breaks JSON parsing.
+
+After the package is installed in a project, the `nexus3d` binary is available through the package bin entry:
+
+```bash
+npx nexus3d doctor
+npx nexus3d validate
+npx nexus3d inspect
+npx nexus3d generate scene scenes/main.json --template lit --name "Main Scene"
+npx nexus3d build
+```
+
+Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands never prompt for input. Only scene commands use stdin, and only when the scene file argument is `-`.
+
+## Command structure
+
+| Command | Purpose |
+| --- | --- |
+| `nexus3d doctor` | Check Node.js, `package.json`, the Nexus3D engine install, build files, API metadata, `nexus3d.config.json`, peers, source imports, and the build command. |
+| `nexus3d inspect [project]` | Show the project package, engine, configuration, peers, source import usage, and configured scene/asset paths. |
+| `nexus3d inspect api [options]` | Show compatibility metadata, entry points, capability catalogs, and public exports from `nexus3d-api.json`. |
+| `nexus3d inspect scene <file\|->` | Validate a scene JSON document and print its resources, cameras, lights, objects, LOD groups, particles, instances, and dependency edges. |
+| `nexus3d validate [project]` | Validate project configuration, imports, peers, configured scenes, and configured assets. |
+| `nexus3d validate scene <file\|->` | Validate one scene JSON document with the engine scene validator. |
+| `nexus3d generate scene <file\|-> [options]` | Write or print a valid scene template (`minimal` or `lit`). |
+| `nexus3d build [--dry-run]` | Run the configured build command or `npm run build`. |
+| `nexus3d version` | Print the package version. |
+| `nexus3d help [command...]` | Print general or command-specific help. |
+
+`nexus3d inspect` is the same as `nexus3d inspect project`; `nexus3d validate` is the same as `nexus3d validate project`.
+
+`nexus3d benchmark` is not implemented in Phase D. Performance benchmarking belongs to Phase E and will use a separate command contract; there is no placeholder command, option, or JSON schema for it.
+
+## Global options
+
+| Option | Meaning |
+| --- | --- |
+| `--json` | Print one JSON envelope to stdout instead of human text. Works with commands, help, version, and usage errors. |
+| `--project <dir>` | Use `<dir>` as the project root. Default: the current working directory. |
+| `-h`, `--help` | Print help for the current command or help topic. |
+| `-v`, `--version` | Print the Nexus3D version. |
+| `--` | Stop option parsing; remaining tokens are positional arguments. |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Command succeeded. Warnings and skipped checks do not change the exit code. |
+| `1` | Command or validation failure. Diagnostics contain at least one error, the project directory was not found, or a build or file command failed. |
+| `2` | Invalid command-line usage: unknown command or option, missing option value, missing argument, unexpected argument, or invalid filter/template value. |
+
+Usage errors print human diagnostics to stderr in human mode and a JSON envelope to stdout in `--json` mode. Other command failures in human mode print to stdout; in `--json` mode all results, including failures, go to stdout as one JSON envelope and stderr stays empty unless the process itself fails.
+
+## Command reference
+
+### `doctor`
+
+```bash
+nexus3d doctor [--json] [--project <dir>]
+```
+
+Runs these checks and reports `[PASS]`, `[WARN]`, `[FAIL]`, or `[SKIP]` for each one:
+
+- Node.js version against `compatibility.node` from API metadata (or from the CLI package when the project has no engine).
+- `package.json` presence and field types.
+- Nexus3D engine resolution: a package whose `name` is `nexus3d` is the workspace engine; in another project, `node_modules/nexus3d` is the installed engine. A missing install is an error.
+- Engine build files: `dist/index.js`, `dist/index.d.ts`, `dist/physics.js`, and `dist/physics/index.d.ts`. Missing files are a warning (`CLI_ENGINE_BUILD_MISSING`); commands that need only metadata can still run.
+- API metadata: `nexus3d-api.json` shape and version match with the engine package.
+- Optional `nexus3d.config.json` validity.
+- Required and optional peer dependencies: required peers missing or outside the supported range are errors. Optional peers are checked only as needed; a missing or out-of-range optional peer is an error only when the project has a runtime import of `nexus3d/physics` (type-only imports do not need the optional peer).
+- Source imports: a clean scan passes; import errors fail; an empty default `src` directory is skipped.
+- Build command: `build.command` from `nexus3d.config.json`, or `npm run build` when `package.json` has a `build` script. A project with neither gets a warning (`CLI_BUILD_NOT_CONFIGURED`), not an error.
+
+`doctor` exits `1` when any error diagnostic is present.
+
+### `inspect project`
+
+```bash
+nexus3d inspect [project] [--json] [--project <dir>]
+```
+
+Shows:
+
+- the project package fields and dependency section keys;
+- the resolved engine root, source (`workspace`, `node_modules`, or `cli`), version, metadata version, export count, entry points, backends, and build file flags;
+- the configuration file status and effective values;
+- peer checks with installed versions and range results;
+- source files scanned, import records with file/line/column, module counts, symbol counts, and entry points used;
+- configured scene and asset paths.
+
+It exits `1` when project, configuration, engine, API metadata, import, or peer errors are present. Info-only runs exit `0`.
+
+### `inspect api`
+
+```bash
+nexus3d inspect api [--entry <name|subpath>] [--kind <kind>] [--search <text>] [--detailed] [--json]
+```
+
+Reads `nexus3d-api.json` from the project engine, or from the CLI package when the project has no installed engine. It does not require a valid project package or configuration.
+
+| Option | Meaning |
+| --- | --- |
+| `--entry <name\|subpath>` | Limit to one entry point. Accepts `nexus3d` or `.` for the core entry, and `nexus3d/physics` or `./physics` for the physics entry. |
+| `--kind <kind>` | Limit to `class`, `interface`, `type`, `function`, `const`, or `enum`. |
+| `--search <text>` | Case-insensitive match against export names and summaries. |
+| `--detailed` | In human output, include type expressions, extends lists, type parameters, signatures, constructors, and members. JSON output always contains the full matching export entries. |
+
+Output includes package metadata, compatibility ranges, dependencies, entry points, filters, counts (`summary.byKind` and `summary.byEntryPoint`), static capability catalogs derived from the runtime constants, and the matching export list. Capability data covers rendering backends, material types and all 14 material presets (with catalog descriptions and tags), custom material types, lighting presets, environment presets, procedural texture types, wrap modes, the maximum procedural texture size, and quality presets.
+
+Invalid `--entry` or `--kind` values are usage errors (exit `2`). No matching exports is a successful result with an empty list (exit `0`).
+
+### `inspect scene`
+
+```bash
+nexus3d inspect scene <file|-> [--json] [--project <dir>]
+```
+
+Reads scene JSON from a project-relative path, an absolute path, or stdin with `-`. It validates the document with the engine scene validator and prints a read-only view:
+
+- schema version, scene name, background, and active camera id;
+- environment and rendering settings (tone mapping, exposure, quality, enabled effects, active fallbacks);
+- resources: textures, materials (kind, type, preset, texture slots), and assets;
+- cameras, lights, objects (geometry values, material reference, position, rotation, LOD membership), LOD groups, particles, and instances;
+- dependency edges between objects, materials, textures, and assets;
+- validation status, error/warning counts, and every diagnostic.
+
+Validation errors exit `1`; warnings do not. An unparseable document exits `1` with an `invalid-document` diagnostic and `inspection: null`.
+
+### `validate project`
+
+```bash
+nexus3d validate [project] [--json] [--project <dir>]
+```
+
+Runs all project validation steps and returns one diagnostic list:
+
+1. `package.json` parsing and field checks.
+2. Engine resolution, engine build files, API metadata shape, and metadata version match.
+3. `nexus3d.config.json` parsing and field validation.
+4. Source scans for configured entry and source paths.
+5. Required peer checks and optional peer checks for `nexus3d/physics` imports.
+6. Configured scenes, validated with the engine scene validator.
+7. Configured assets, validated structurally (glTF/GLB and image headers).
+
+A configuration error does not stop other checks; diagnostics from all stages are collected. `data.valid` is `true` only when there are no error diagnostics. Warnings do not fail the command.
+
+### `validate scene`
+
+```bash
+nexus3d validate scene <file|-> [--json] [--project <dir>]
+```
+
+Validates one scene JSON document with the engine scene validator. Stdin is read when `<file>` is `-`. Diagnostics reuse the engine scene validation codes (for example `invalid-document`, `invalid-field`, `duplicate-id`, `missing-reference`, `custom-material-external`, `missing-external-material`, `disposed-resource`, `world-not-serialized`, `invalid-change`) with category `scene`, the resolved scene file label, document path, message, and hint. The exit code is `1` when the document is invalid and `0` when it is valid, even if it has warnings.
+
+The scene validator is bundled with the CLI package (`serialization-*.js` and shared chunks next to `dist/cli.js`). `validate scene` and `inspect scene` do not load a validator from the project's `node_modules`; they use the CLI package version. The scene validator chunk imports the `three` peer. Other CLI commands do not load that chunk.
+
+When the bundled scene validator cannot load `three`, scene commands exit `1` with `CLI_SCENE_VALIDATOR_UNAVAILABLE`, a message that includes the module resolution error, and an install hint. `validate project` keeps all diagnostics already collected and continues with assets and other checks; configured scenes that could not be validated report `valid: false` and `validation: null`. `generate scene` does not write a file when the validator is unavailable.
+
+### `generate scene`
+
+```bash
+nexus3d generate scene <file|-> [--template minimal|lit] [--name <name>] [--force] [--stdout] [--json]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--template <minimal\|lit>` | Template to generate. Default: `minimal`. `minimal` uses lit materials, a directional key light, a hemisphere fill light, a floor plane, and a cube. `lit` uses the `rough-stone`, `rusty-metal`, and `polished-glass` presets and three objects. |
+| `--name <name>` | Scene name. Default: `Nexus3D Scene`. Must not be empty or whitespace. |
+| `--force` | Overwrite an existing output file. Without it, an existing file is an error (`CLI_FILE_EXISTS`, exit `1`). |
+| `--stdout` | Print the scene document to stdout and do not write a file. `-` as the file argument does the same. |
+| `--json` | Print a JSON envelope. `data.document` contains the scene object. |
+
+Generated documents use scene schema version `1`, supported material presets or fields, built-in geometry, and pipeline defaults from `resolvePipelineOptions()`. The CLI validates each generated document with the scene validator before it writes anything. Missing parent directories are created. If both `--stdout`/`-` and `--json` are used, stdout is the JSON envelope with `data.document`; without `--json`, stdout is the scene JSON text itself.
+
+Unknown templates and empty names are usage errors (exit `2`).
+
+### `build`
+
+```bash
+nexus3d build [--dry-run] [--json] [--project <dir>]
+```
+
+Runs the project build command in the project root:
+
+1. `build.command` from `nexus3d.config.json` when present.
+2. Otherwise `npm run build` when `package.json` has a `scripts.build` string.
+3. Otherwise fails with `CLI_BUILD_NOT_CONFIGURED`.
+
+With `--dry-run`, the command is resolved and printed but not executed. In JSON mode, `data` contains `command`, `source` (`config` or `package-script`), `cwd`, `dryRun`, `executed`, `exitCode`, `stdout`, and `stderr`. The child process runs through the platform shell with stdout and stderr captured (32 MiB limit). A non-zero child exit code maps to CLI exit code `1` and diagnostic `CLI_BUILD_FAILED`; the child exit code is kept in `data.exitCode`. Invalid package or configuration files fail before the command runs.
+
+### `version` and `help`
+
+```bash
+nexus3d version [--json]
+nexus3d help [command...]
+nexus3d <command> --help
+```
+
+`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
+
+## Project configuration
+
+`nexus3d.config.json` is optional. Without it, the CLI uses defaults: no entry, source path `src`, no scenes, no assets, and no configured build command.
+
+```json
+{
+  "schemaVersion": "1.0",
+  "entry": "src/main.ts",
+  "source": ["src"],
+  "scenes": ["scenes/main.json"],
+  "assets": ["assets"],
+  "build": {
+    "command": "npm run build"
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schemaVersion` | `"1.0"` | Required. Only schema version `1.0` is accepted. |
+| `entry` | string | Optional entry source file. Must exist and be a supported source file. |
+| `source` | string[] | Optional source files or directories. Default: `src`. Replaces the default when present. |
+| `scenes` | string[] | Optional scene JSON files, relative to the project root. |
+| `assets` | string[] | Optional asset files or directories, relative to the project root. |
+| `build.command` | string | Optional shell command for `nexus3d build`. |
+
+Validation rules:
+
+- Unknown top-level fields and unknown `build` fields are errors.
+- Duplicate paths inside one list are errors.
+- Every path must be relative, non-empty, and stay inside the project root. Absolute paths, `..` escapes, and drive-qualified paths are errors.
+- Invalid fields report `CLI_CONFIG_FIELD` with the field path and a hint; invalid JSON reports `CLI_CONFIG_INVALID`.
+- Invalid fields do not hide other findings: unaffected fields remain in effect, a non-array `source` value falls back to the default `src`, and path lists keep only valid entries so later checks can still run.
+
+## JSON output
+
+`--json` prints one JSON object to stdout and nothing else:
+
+```json
+{
+  "schemaVersion": "1.0",
+  "tool": "nexus3d",
+  "toolVersion": "1.0.0",
+  "command": "validate project",
+  "ok": false,
+  "exitCode": 1,
+  "projectRoot": "/absolute/project/path",
+  "summary": { "errors": 1, "warnings": 0, "info": 0, "total": 1 },
+  "diagnostics": [
+    {
+      "code": "CLI_API_UNKNOWN_EXPORT",
+      "severity": "error",
+      "category": "api",
+      "message": "Export \"createNexsus\" is not exported by \"nexus3d\".",
+      "hint": "Did you mean \"createNexus\"? Run \"nexus3d inspect api --entry nexus3d\" to list exports.",
+      "file": "src/main.ts",
+      "line": 2,
+      "column": 10
+    }
+  ],
+  "data": {}
+}
+```
+
+Envelope fields:
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | Envelope schema version, `"1.0"`. |
+| `tool` | Always `"nexus3d"`. |
+| `toolVersion` | Version of the CLI package (`package.json`). |
+| `command` | Normalized command name: `doctor`, `inspect project`, `inspect api`, `inspect scene`, `validate project`, `validate scene`, `generate scene`, `build`, `version`, `help`, or `help <topic>`. Unknown commands use the raw command token. |
+| `ok` | `true` only when `exitCode` is `0` and there are no error diagnostics. |
+| `exitCode` | The process exit code (`0`, `1`, or `2`). |
+| `projectRoot` | Absolute project root for project-aware commands, or `null` for help/version and pre-dispatch usage errors. |
+| `summary` | Diagnostic counts by severity and total. |
+| `diagnostics` | Array of diagnostics. Empty when there are no findings. |
+| `data` | Command-specific result object, or `null` when the command could not produce a result. |
+
+Every diagnostic has `code`, `severity` (`error`, `warning`, or `info`), `category`, and `message`. Optional fields are `path` (JSON/config/document field path), `hint` (suggested fix), `file`, `line`, and `column`. CLI diagnostics use uppercase `CLI_*` codes; scene validator diagnostics keep their engine codes (kebab-case) and category `scene`.
+
+### Command data shapes
+
+| Command | `data` fields |
+| --- | --- |
+| `doctor` | `environment` (`node`, `platform`, `arch`), `tool` (`name`, `version`, `root`), `project` (`root`, `package`), `engine`, `configuration`, `checks[]` (`id`, `title`, `status`, `detail`, optional `code`), `summary` (`checks`, `diagnostics`). |
+| `inspect project` | `project` (`root`, `package`, `engine`, `configuration`), `source` (`configuredPaths`, `files`, `fileCount`, `importCount`, `imports`, `modules`, `symbols`, `entryPointsUsed`), `peers`, `resources` (`scenes`, `assets`). |
+| `inspect api` | `engine`, `package`, `compatibility`, `dependencies`, `entryPoints`, `filters`, `summary` (`totalExports`, `matchedExports`, `byKind`, `byEntryPoint`), `capabilities`, `exports`. With no metadata: `capabilities: null`, `exports: []`, and error diagnostics. |
+| `inspect scene` | `file`, `valid`, `inspection` (or `null`), `validation` (report or `null`). |
+| `validate project` | `valid`, `project`, `engine`, `configuration`, `api`, `peers`, `scenes[]` (each with `path`, `file`, `exists`, `valid`, `errors`, `warnings`, `validation`), `assets` (`configured`, `files`, `summary`), `summary` (`diagnostics`, `scenes` counts, `assets` counts). |
+| `validate scene` | `file`, `valid`, `validation` (report or `null`). |
+| `generate scene` | `template`, `name`, `file` (relative path or `null` for stdout), `written`, `document`. |
+| `build` | `command`, `source`, `cwd`, `dryRun`, `executed`, `exitCode`, `stdout`, `stderr`. |
+| `version` | `name`, `version`. |
+| `help` | `topic`, `text`. |
+
+JSON output is stable for automation. Human output is for people and is not a stable machine format; use `--json` for parsing.
+
+## Automated diagnostics
+
+### CLI diagnostic codes
+
+| Code | Default severity | Category | Meaning |
+| --- | --- | --- | --- |
+| `CLI_INVALID_ARGUMENT` | error | usage | A value or extra argument is invalid. |
+| `CLI_UNKNOWN_COMMAND` | error | usage | The command, inspect/validate/generate target, or help topic is unknown. |
+| `CLI_UNKNOWN_OPTION` | error | usage | An option is not accepted by the command. |
+| `CLI_MISSING_OPTION_VALUE` | error | usage | An option that takes a value has no value. |
+| `CLI_MISSING_ARGUMENT` | error | usage | A required positional argument or command is missing. |
+| `CLI_PROJECT_NOT_FOUND` | error | project | `--project` does not point at an existing directory. |
+| `CLI_PACKAGE_NOT_FOUND` | error | project | The project has no `package.json`. |
+| `CLI_PACKAGE_INVALID` | error | project | `package.json` is not valid JSON or has invalid field types. |
+| `CLI_CONFIG_INVALID` | error | configuration | `nexus3d.config.json` cannot be read or parsed. |
+| `CLI_CONFIG_FIELD` | error | configuration | A configuration field is unknown, duplicated, wrong type, or an invalid path. |
+| `CLI_ENGINE_NOT_FOUND` | error | project | The project does not depend on or install `nexus3d`. |
+| `CLI_ENGINE_INVALID` | error | project | The engine package is missing required package fields. |
+| `CLI_ENGINE_BUILD_MISSING` | warning | environment | One or more engine build files are missing. |
+| `CLI_API_METADATA_MISSING` | error | api | `nexus3d-api.json` is missing. |
+| `CLI_API_METADATA_INVALID` | error | api | `nexus3d-api.json` is not valid JSON or does not match schema 1.0. |
+| `CLI_API_METADATA_VERSION` | error | api | API metadata version differs from the engine package version. |
+| `CLI_API_UNKNOWN_EXPORT` | error | api | An imported or re-exported name is not in the entry point exports. Includes a suggestion when close. |
+| `CLI_API_UNKNOWN_SUBPATH` | error | api | A `nexus3d` module specifier is not an exported subpath. |
+| `CLI_API_DEFAULT_IMPORT` | error | api | A static default import is used; Nexus3D exposes named exports only. |
+| `CLI_API_DEPRECATED` | warning | api | A deprecated export is used. |
+| `CLI_API_EXPERIMENTAL` | warning | api | An experimental export is used. |
+| `CLI_PEER_MISSING` | error | environment | A required peer dependency is not installed. |
+| `CLI_PEER_OPTIONAL_MISSING` | error | environment | An optional peer is missing while `nexus3d/physics` is imported. |
+| `CLI_PEER_RANGE` | error | environment | An installed peer version is outside the supported range. |
+| `CLI_NODE_VERSION` | error | environment | The running Node.js version is outside the supported range. |
+| `CLI_SCENE_VALIDATOR_UNAVAILABLE` | error | environment | The bundled scene validator could not load its `three` peer; install a compatible `three` peer and retry. |
+| `CLI_ENTRY_MISSING` | error | project | The configured entry file is missing, is not a file, or is not a supported source file. |
+| `CLI_SOURCE_MISSING` | error | project | A configured source path does not exist. |
+| `CLI_SOURCE_UNREADABLE` | error | project | A source directory or file cannot be read, or is not a supported source file. |
+| `CLI_SCENE_NOT_FOUND` | error | scene | A scene file does not exist. |
+| `CLI_SCENE_UNREADABLE` | error | scene | A scene path is not a readable file, or stdin cannot be read. |
+| `CLI_ASSET_MISSING` | error | asset | A configured asset path does not exist. |
+| `CLI_ASSET_UNSUPPORTED` | error | asset | A file type, glTF version, GLB version, or required glTF extension is not supported. |
+| `CLI_ASSET_INVALID` | error | asset | A glTF/GLB or image file is malformed, mismatched, or truncated. |
+| `CLI_ASSET_MISSING_RESOURCE` | error | asset | A local buffer or image referenced by a glTF file is missing. |
+| `CLI_BUILD_NOT_CONFIGURED` | error | configuration | No build command or `scripts.build` exists. `doctor` reports this code as a warning; `build` reports it as an error. |
+| `CLI_BUILD_FAILED` | error | build | The build command could not start or exited with a non-zero code. |
+| `CLI_FILE_EXISTS` | error | project | `generate scene` refused to overwrite an existing file without `--force`. |
+| `CLI_IO_ERROR` | error | project | A generated scene file could not be created or written. |
+| `CLI_UNEXPECTED_ERROR` | error | internal | An unexpected CLI or generator failure. |
+
+Scene validation diagnostics use the engine scene issue codes from the scene validator and are listed with `category: "scene"`.
+
+### Source import scanning
+
+`inspect project`, `validate project`, and `doctor` scan source files under the configured source paths (default `src`) plus the configured entry file. Supported extensions are `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, and `.cjs`. Directory scans skip `node_modules`, `dist`, `dist-demo`, `dist-guide-app`, `.git`, `coverage`, `build`, `.next`, `.vite`, `test-results`, and `playwright-report`.
+
+The scanner recognizes static imports, re-exports, side-effect imports, string-literal `import()` calls, and string-literal `require()` calls whose specifier is `nexus3d`, `nexus3d/*`, or another supported subpath. Compact syntax without spaces (`import{createNexus}from'nexus3d'`) is recognized. Comments, strings, template literals, and regex literals are masked before matching, so import-like text in them is ignored. For each `nexus3d` import record, the scanner keeps the file, line, column, module specifier, entry point, imported names, type-only flag, per-module counts, per-symbol counts, and entry points used.
+
+Checks against API metadata:
+
+- Subpath must exist in the engine export map (`CLI_API_UNKNOWN_SUBPATH`).
+- Named imports and re-exports from a known entry must exist in that entry's exports (`CLI_API_UNKNOWN_EXPORT`). Unknown names get a Levenshtein-based suggestion when a close name exists.
+- Static default imports are rejected (`CLI_API_DEFAULT_IMPORT`) because the package has named exports only.
+- Deprecated and experimental exports produce warnings (`CLI_API_DEPRECATED`, `CLI_API_EXPERIMENTAL`).
+- A runtime import of `nexus3d/physics` (static, side-effect, dynamic, or `require`) turns on optional peer checks. Top-level `import type`, `export type`, and inline-only `type` bindings are recorded as type-only and do not require the optional peer.
+
+The scanner is static: it does not typecheck, execute project code, follow imports into project files, resolve aliases or variables, or evaluate dynamic expressions. It validates the specifier text and names written in the source.
+
+### Scene validation
+
+`validate scene` and `inspect scene` parse the JSON text and pass it to `validateSceneDocument` from the bundled engine scene validator. Invalid JSON or a non-object value produces `invalid-document`; a parsed object with missing or wrong fields produces the engine's `invalid-field` diagnostics with paths and hints. `validate project` runs the same validator on every scene listed in `nexus3d.config.json`. See [docs/API.md](API.md) and [docs/LIMITATIONS.md](LIMITATIONS.md#scene-intelligence) for the scene document schema and validation rules.
+
+### Asset validation
+
+`validate project` checks every path in `assets`:
+
+- **Directory scan:** recursively collects `.gltf`, `.glb`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, and `.avif` files. It skips `node_modules`, `.git`, `dist`, `dist-demo`, `dist-guide-app`, `coverage`, `test-results`, and `playwright-report`. Other files in a directory are ignored.
+- **Explicit file:** an explicitly configured file with an unsupported extension is an error (`CLI_ASSET_UNSUPPORTED`).
+- **glTF/GLB structure:** the file must be a JSON object with `asset.version` 2.x (glTF) or a valid GLB container (`glTF` magic, version 2, declared length equal to file length, valid chunk bounds, JSON chunk present). Missing `asset`, bad version numbers, non-array `buffers`/`images`/`meshes`/`nodes`/`animations`/`scenes`, or malformed URIs are errors.
+- **Required extensions:** each entry in `extensionsRequired` must be in the engine's supported glTF extension list; unknown required extensions are errors (`CLI_ASSET_UNSUPPORTED`).
+- **External resources:** local `buffers[].uri` and `images[].uri` references are resolved relative to the glTF file with URI decoding; missing files are `CLI_ASSET_MISSING_RESOURCE`. A local buffer file smaller than its declared `byteLength` is `CLI_ASSET_INVALID`. Embedded GLB buffers must fit inside the BIN chunk. `data:`, `http:`, `https:`, `blob:`, `file:`, and scheme-qualified URIs are treated as remote and are not fetched.
+- **Images:** file bytes must start with a PNG, JPEG, WebP, GIF, or AVIF signature; the extension must match the detected format; PNG files of at least 24 bytes report width and height. Empty files and unknown headers are errors.
+- **Statistics:** each asset result records path, kind (`model`, `texture`, or `unsupported`), format, byte size, validity, and available stats (version, buffer/image/mesh/node/animation counts, BIN bytes, external resource count, or image dimensions).
+
+Asset validation is structural. It does not perform a complete glTF schema validation, decode compressed geometry or textures, verify that remote URLs respond, decode full images, or judge visual correctness.
+
+## Deferred work and limits
+
+Phase D delivers the CLI commands above, project and API inspection, validation, JSON output, and automated diagnostics. These items are deferred or limited:
+
+- **`nexus3d benchmark` is deferred to Phase E.** There is no placeholder command. Performance measurement stays in the existing API (`nx.pipeline.measureCost()`, `nx.performance`, `nx.stats`) and the browser tests.
+- **No public engine API changes.** The CLI is an internal tool and adds no `nexus3d` or `nexus3d/physics` exports. `nexus3d-api.json` remains the generated metadata for the engine API.
+- **Installed package only.** The `nexus3d` bin and `docs/CLI.md` are included in the package `files`; the package is not published to the npm registry yet. In this repository use `node dist/cli.js` or `npm run --silent cli -- <args>`.
+- **Static checks only.** Project validation does not typecheck the project, bundle it, render it, or check browser/GPU availability. Scene commands need the `three` peer available to the CLI's bundled scene validator; without it they report `CLI_SCENE_VALIDATOR_UNAVAILABLE`.
+- **No network access.** Asset and scene validation never fetch URLs.
+- **No scene schema migration.** Scene schema version `1` only; `generate scene` writes valid schema 1 documents.
+- **Fixed templates.** `generate scene` offers `minimal` and `lit` only.
+- **Project configuration only.** `nexus3d.config.json` schema `1.0` has fixed fields and no environment variable or per-command overrides.
+
+More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts`; the install gate runs the installed CLI against clean core and physics projects.

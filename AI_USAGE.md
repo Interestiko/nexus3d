@@ -8,6 +8,7 @@ Version 1.0.0. This guide is for AI coding agents and developers who build apps 
 | --- | --- |
 | [API reference](docs/API.md) | Every public export, signature, option, default, and behavior. |
 | [Game integration guide](docs/GAME_INTEGRATION.md) | How an independent game project uses Nexus3D as its rendering foundation, with a compiled game shell. |
+| [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, and `build` commands, project configuration, JSON output, and diagnostics. |
 | [Known limitations](docs/LIMITATIONS.md) | Supported scope, environment limits, dependency notes, and limits outside the library. |
 | [Recipes](docs/RECIPES.md) | Short task-focused patterns extracted from compiled examples. |
 | [Error catalog](docs/ERRORS.md) | Every `NexusErrorCode` with cause, path, and fix. |
@@ -321,7 +322,7 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 2. **Start from a compiled example.** Copy the matching file from [`docs/examples/`](docs/examples/) and change names, values, and counts. Do not invent properties that are not in the API reference or the TypeScript types.
 3. **Wire lifecycle correctly.** Create the engine, create an active scene, add a camera before rendering, start or manually call `renderFrame(dt)`, and `await nx.dispose()` on teardown.
 4. **Handle errors where work is async or user-driven.** Wrap `createNexus`, texture and asset loads, material compile, and physics startup. Use `isNexusError` and handle `ASSET_ABORTED` separately from failures.
-5. **Check types and the real build.** Run `npm run typecheck` (includes `docs/examples`), then `npm run build:guide` or the app's build. Run browser checks when rendering matters.
+5. **Check types and the real build.** Run `npm run typecheck` (includes `docs/examples`), then `npm run build:guide` or the app's build. In a project with an installed `nexus3d` package, run `nexus3d doctor` and `nexus3d validate` (see [docs/CLI.md](docs/CLI.md)) to check imports, peers, scenes, assets, and configuration before browser checks. Use `--json` for machine-readable results.
 6. **Check the gate questions.** Does every error branch use documented codes? Does every create call have a dispose path? Does the app avoid private imports?
 
 ## Task shortcuts

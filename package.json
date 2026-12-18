@@ -6,6 +6,9 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "nexus3d": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -33,11 +36,12 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run build:lib && npm run build:demo && npm run build:guide",
-    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.build.json",
+    "build:lib": "vite build --config vite.lib.config.ts && vite build --config vite.cli.config.ts && tsc -p tsconfig.build.json",
     "build:demo": "vite build",
     "build:guide": "vite build --config vite.docs.config.ts",
     "prepare": "npm run build:lib",
     "typecheck": "tsc --noEmit",
+    "cli": "node dist/cli.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",

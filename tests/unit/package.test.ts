@@ -12,6 +12,7 @@ interface PackageManifest {
   readonly module: string;
   readonly types: string;
   readonly exports: Record<string, string | Record<string, string>>;
+  readonly bin?: Record<string, string>;
   readonly files: readonly string[];
   readonly dependencies?: Record<string, string>;
   readonly peerDependencies?: Record<string, string>;
@@ -86,6 +87,15 @@ describe('package release metadata', () => {
     expect(pkg.scripts?.prepare).toBe('npm run build:lib');
   });
 
+  it('ships the developer CLI bin entry and build configuration', () => {
+    expect(pkg.bin?.nexus3d).toBe('./dist/cli.js');
+    expect(pkg.scripts?.cli).toBe('node dist/cli.js');
+    expect(pkg.scripts?.['build:lib']).toContain('vite build --config vite.cli.config.ts');
+    expect(existsSync(resolve(ROOT, 'vite.cli.config.ts'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'src/cli/main.ts'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'docs/CLI.md'))).toBe(true);
+  });
+
   it('ships and exposes the generated API metadata', () => {
     expect(pkg.scripts?.['api:metadata']).toBe('node scripts/generate-api-metadata.mjs');
     expect(pkg.scripts?.['api:metadata:check']).toBe(
@@ -109,6 +119,7 @@ describe('package release metadata', () => {
       expect(pkg.files).toContain(entry);
     }
     for (const doc of [
+      'docs/CLI.md',
       'docs/GAME_INTEGRATION.md',
       'docs/LIMITATIONS.md',
       'docs/RELEASE.md',

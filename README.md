@@ -47,6 +47,7 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 | --- | --- |
 | [AI_USAGE.md](AI_USAGE.md) | Complete guide for AI agents, a full working app built from the documentation, rules, pitfalls, and a delivery checklist. |
 | [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) | Reusable guide for adding Nexus3D to a game project: boundaries, architecture, loop, physics, cleanup, testing, and the compiled game shell. |
+| [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, and `build` commands, configuration, JSON output, and diagnostics. |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Consolidated known limits: package, backends, scenes, effects, assets, worlds, physics, performance, showcase, and scope. |
 | [docs/RELEASE.md](docs/RELEASE.md) | Version 1.0.0 release criteria, 10-phase gate verification, audit fixes, install gate evidence, and license note. |
 | [docs/API.md](docs/API.md) | Full API reference: every public export with a description, example link, signatures, options, defaults, and behavior. |
@@ -137,6 +138,18 @@ The repository includes demo pages in `demo/`:
 
 Run `npm run dev` and open `http://127.0.0.1:5173/`.
 
+## Developer CLI
+
+The package includes the `nexus3d` developer CLI (`dist/cli.js`, `nexus3d` bin entry). It works without a browser and has no interactive prompts:
+
+- `nexus3d doctor` checks Node.js, the engine install, API metadata, peers, configuration, imports, and the build command.
+- `nexus3d inspect`, `nexus3d inspect api`, and `nexus3d inspect scene` show project, public API, and scene details.
+- `nexus3d validate` validates configuration, imports, peers, configured scenes, and configured assets. `nexus3d validate scene <file>` validates one scene document.
+- `nexus3d generate scene <file>` writes a valid `minimal` or `lit` scene template.
+- `nexus3d build` runs the configured build command or `npm run build`.
+
+Every command supports `--json` for structured output and `--project <dir>` for a different project root. Commands exit `0` on success, `1` on validation or command failure, and `2` on usage errors. In this repository, run `npm run --silent cli -- doctor` after `npm run build:lib` (`--silent` keeps npm's banner out of stdout so `--json` output stays parseable; `node dist/cli.js doctor` also works). The full command reference, configuration schema, JSON envelope, and diagnostic catalog are in [docs/CLI.md](docs/CLI.md).
+
 ## Development
 
 ```bash
@@ -144,6 +157,7 @@ npm run dev          # Vite dev server for demo pages (127.0.0.1:5173)
 npm run typecheck    # strict TypeScript check for src, demo, tests, docs/examples
 npm test             # Vitest unit tests, including docs coverage
 npm run build        # library, demo, and guide app builds
+npm run --silent cli -- doctor # developer CLI from dist/cli.js (run npm run build:lib first)
 npm run test:browser # Playwright browser tests (Chrome WebGPU and WebGL2)
 npm run test:install # clean-project package install gate (offline local tarballs, build, Chrome render)
 npm run verify       # typecheck, unit tests, builds, install gate, and browser tests
