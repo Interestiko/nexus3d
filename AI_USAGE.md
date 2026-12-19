@@ -8,7 +8,8 @@ Version 1.0.0. This guide is for AI coding agents and developers who build apps 
 | --- | --- |
 | [API reference](docs/API.md) | Every public export, signature, option, default, and behavior. |
 | [Game integration guide](docs/GAME_INTEGRATION.md) | How an independent game project uses Nexus3D as its rendering foundation, with a compiled game shell. |
-| [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, and `build` commands, project configuration, JSON output, and diagnostics. |
+| [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, and `qa` commands, project configuration, JSON output, and diagnostics. |
+| [Quality assurance](docs/QA.md) | `nexus3d qa`: rendering, backend, shader, and visual regression tests, reference frames, thresholds, automated reports, and structured test reporters. |
 | [Known limitations](docs/LIMITATIONS.md) | Supported scope, environment limits, dependency notes, and limits outside the library. |
 | [Recipes](docs/RECIPES.md) | Short task-focused patterns extracted from compiled examples. |
 | [Error catalog](docs/ERRORS.md) | Every `NexusErrorCode` with cause, path, and fix. |
@@ -322,7 +323,7 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 2. **Start from a compiled example.** Copy the matching file from [`docs/examples/`](docs/examples/) and change names, values, and counts. Do not invent properties that are not in the API reference or the TypeScript types.
 3. **Wire lifecycle correctly.** Create the engine, create an active scene, add a camera before rendering, start or manually call `renderFrame(dt)`, and `await nx.dispose()` on teardown.
 4. **Handle errors where work is async or user-driven.** Wrap `createNexus`, texture and asset loads, material compile, and physics startup. Use `isNexusError` and handle `ASSET_ABORTED` separately from failures.
-5. **Check types and the real build.** Run `npm run typecheck` (includes `docs/examples`), then `npm run build:guide` or the app's build. In a project with an installed `nexus3d` package, run `nexus3d doctor` and `nexus3d validate` (see [docs/CLI.md](docs/CLI.md)) to check imports, peers, scenes, assets, and configuration before browser checks. Use `--json` for machine-readable results.
+5. **Check types and the real build.** Run `npm run typecheck` (includes `docs/examples`), then `npm run build:guide` or the app's build. In a project with an installed `nexus3d` package, run `nexus3d doctor` and `nexus3d validate` (see [docs/CLI.md](docs/CLI.md)) to check imports, peers, scenes, assets, and configuration before browser checks. Use `--json` for machine-readable results. For engine changes, run `node dist/cli.js qa` after `npm run build:lib` to run rendering, backend, shader, and visual regression tests and write `qa-report.json` (see [docs/QA.md](docs/QA.md)).
 6. **Check the gate questions.** Does every error branch use documented codes? Does every create call have a dispose path? Does the app avoid private imports?
 
 ## Task shortcuts
@@ -613,7 +614,7 @@ Call `world.update(dt)` or render with `nx.renderFrame(dt)`. `world.measure()` i
   const bottleneck: PerformanceBottleneck | undefined = analysis.bottlenecks[0];
 ```
 
-See [performance.ts](docs/examples/performance.ts) for pools, scene LOD, batch LOD, monitoring, analysis, and the full snapshot. Measurements on named hardware are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md). For browser benchmarks, run `node dist/cli.js benchmark --list` or `node dist/cli.js benchmark --json` after `npm run build:lib`; see [docs/CLI.md](docs/CLI.md#benchmark).
+See [performance.ts](docs/examples/performance.ts) for pools, scene LOD, batch LOD, monitoring, analysis, and the full snapshot. Measurements on named hardware are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md). For browser benchmarks, run `node dist/cli.js benchmark --list` or `node dist/cli.js benchmark --json` after `npm run build:lib`; see [docs/CLI.md](docs/CLI.md#benchmark). For automated rendering, backend, shader, and visual regression checks, run `node dist/cli.js qa --list` or `node dist/cli.js qa --json`; see [docs/QA.md](docs/QA.md).
 
 ### Add physics
 
@@ -729,3 +730,5 @@ npm run build       # library, demo, and guide app builds
 npm run test:browser # browser checks including the built guide app
 npm run verify      # all of the above in order
 ```
+
+Vitest and Playwright write structured reports for each run to `test-results/unit-report.json` and `test-results/browser-report.json`. `node dist/cli.js qa` writes `qa-report.json` (or the `--report` path) for every QA run. See [docs/QA.md](docs/QA.md).

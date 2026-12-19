@@ -1,6 +1,6 @@
 # Nexus3D CLI
 
-The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, runs the project build command, and runs browser performance benchmarks. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
+The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, runs the project build command, runs browser performance benchmarks, and runs automated rendering, backend, shader, and visual regression QA tests. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
 
 The CLI is part of the `nexus3d` package (`dist/cli.js`, exposed as the `nexus3d` bin entry). It does not add public exports to the `nexus3d` or `nexus3d/physics` API and does not change `nexus3d-api.json`.
 
@@ -14,6 +14,8 @@ node dist/cli.js doctor
 npm run --silent cli -- inspect api --entry nexus3d/physics --search createPhysics --json
 node dist/cli.js benchmark --list
 node dist/cli.js benchmark --scenario baseline --frames 30 --warmup 5 --json
+node dist/cli.js qa --list
+node dist/cli.js qa --backend webgl2 --json
 ```
 
 `node dist/cli.js ...` and `npm run --silent cli -- ...` print only CLI output. Without `--silent`, npm prints its own `> nexus3d@1.0.0 cli` banner to stdout, which breaks JSON parsing.
@@ -26,6 +28,7 @@ npx nexus3d validate
 npx nexus3d inspect
 npx nexus3d generate scene scenes/main.json --template lit --name "Main Scene"
 npx nexus3d build
+npx nexus3d qa
 ```
 
 Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands never prompt for input. Only scene commands use stdin, and only when the scene file argument is `-`.
@@ -43,12 +46,15 @@ Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands 
 | `nexus3d generate scene <file\|-> [options]` | Write or print a valid scene template (`minimal` or `lit`). |
 | `nexus3d build [--dry-run]` | Run the configured build command or `npm run build`. |
 | `nexus3d benchmark [options]` | Run browser performance scenarios and report metrics, bottlenecks, and suggestions. |
+| `nexus3d qa [options]` | Run rendering, backend, shader, and visual regression tests and write an automated report. |
 | `nexus3d version` | Print the package version. |
 | `nexus3d help [command...]` | Print general or command-specific help. |
 
 `nexus3d inspect` is the same as `nexus3d inspect project`; `nexus3d validate` is the same as `nexus3d validate project`.
 
 `nexus3d benchmark` runs built-in browser performance scenarios through the public engine performance API. `--list` prints the scenario catalog without loading an engine or launching a browser; a full run requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. See [`benchmark`](#benchmark).
+
+`nexus3d qa` runs automated rendering, backend, shader, and visual regression tests in a browser and writes a structured JSON report on every run, including failures and unavailable-toolchain runs. `--list` prints suites, tests, visual cases, defaults, and limits without a browser; a full run requires a built engine with `dist/qa-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. See [`qa`](#qa) and [docs/QA.md](QA.md).
 
 ## Global options
 
@@ -245,6 +251,54 @@ In JSON mode, successful `data` contains: `backend`, `requestedBackend`, `gpuTim
 
 `--list` JSON `data` contains `scenarios` (`name`, `title`, `description`), `defaults`, and `limits` (`frames`, `warmup`, `backends`). Benchmark results depend on browser, GPU, driver, viewport, and headless frame pacing; compare runs on the same target hardware. Memory values marked `estimated` are estimates; GPU timing is `unavailable` with a reason when timestamp queries are not supported.
 
+### `qa`
+
+```bash
+nexus3d qa [--suite <rendering|backend|shader|visual|all>]
+           [--backend <auto|webgpu|webgl2>]
+           [--references <dir>] [--update-references]
+           [--report <file>] [--list] [--json] [--project <dir>]
+```
+
+Runs deterministic browser tests through the public engine API and writes a structured report. The command starts a temporary local HTTP server on `127.0.0.1`, serves the built engine, the QA harness (`dist/qa-harness.js`), the `three` files, and the reference directory, opens the harness in headless Chrome (falling back to Playwright Chromium), and closes the browser and server after the run.
+
+| Option | Meaning |
+| --- | --- |
+| `--suite <name\|all>` | Suite to run: `rendering`, `backend`, `shader`, `visual`, or `all`. Default: `all`. |
+| `--backend <auto\|webgpu\|webgl2>` | Requested backend. `auto` tries WebGPU and falls back to WebGL2. Default: `auto`. |
+| `--references <dir>` | Reference image directory. Default: `qa/references` inside the resolved engine package. Relative paths resolve against the project root. |
+| `--update-references` | Capture and write new reference images for the selected backend instead of comparing. |
+| `--report <file>` | Report file path relative to the project root. Default: `qa-report.json`. Missing parent directories are created. |
+| `--list` | Print suites, tests, visual cases, defaults, and limits without loading an engine or launching a browser. |
+
+Suites and test counts:
+
+| Suite | Tests | Covers |
+| --- | --- | --- |
+| `rendering` | 12 | Renderer, scene, camera, geometry, materials, textures, shaders, lighting, shadows, transparency, emissive materials, and resource disposal. |
+| `backend` | 5 | Backend initialization, capability and device-limit detection, unsupported features, WebGL2 fallback, and context or device loss recovery by engine recreation. |
+| `shader` | 4 | Built-in material preset compilation, custom TSL `NodeMaterial`, unsupported GLSL `ShaderMaterial`, and the shader compile cache. |
+| `visual` | 6 | 480 x 360 reference comparisons for lighting, shadows, materials, colors, geometry, and pipeline effects. |
+
+Visual regression:
+
+- Reference frames are stored per backend in `<references>/<backend>/<case>.png` with a `manifest.json` that records the backend, viewport, format, thresholds, and cases. The package ships baselines for `webgl2` and `webgpu` in `qa/references`.
+- Comparison thresholds are `pixelDifference: 12` (per-channel difference before a pixel counts as changed), `maxChangedRatio: 0.03` (3% of pixels), and `maxMeanDifference: 3` (mean absolute channel difference, 0 to 255). A visual test fails when any threshold is exceeded.
+- A missing reference image skips only that test, records warning `reference-missing`, and adds CLI warning `CLI_QA_REFERENCE_MISSING`; exit code stays `0` when nothing failed.
+- `--update-references` writes the selected backend's PNG files and manifest, marks those tests `passed` with `visual.updated: true`, and reports the written files in `references.updatedFiles`. If a reference image cannot be written, the affected tests fail with `visual.updated: false` and `visual.reference: null`, and the CLI adds `CLI_IO_ERROR` and `CLI_QA_FAILED`.
+- WebGPU and WebGL2 frames differ slightly, so each backend uses its own reference folder. Regenerate and inspect references on new GPU hardware or browser versions before committing them.
+
+Every run writes the automated report to `--report` even when the harness is unavailable, a test fails, or only warnings exist. With `--json`, the envelope `data` field equals the report file content. The report contains the schema version, tool and version, timestamp and duration, requested options, backend selection and capabilities, browser and environment information, reference information and thresholds, per-test results (`status`, `durationMs`, `message`, `hint`, `details`, `errorCodes`, `warnings`, `visual`), summary counts, aggregated test and browser warnings, sorted unique engine error codes, and CLI diagnostics. Browser console errors and page errors are report warnings, not CLI diagnostics. See [docs/QA.md](QA.md) for the full report schema, warning codes, thresholds, and reference workflow.
+
+Failure handling:
+
+- Invalid `--suite` or `--backend`, an empty `--report`, unknown options, and extra arguments are usage errors (exit `2`).
+- Missing engine build files (`dist/index.js` or `dist/qa-harness.js`), a missing `three` package, missing Playwright, a browser that cannot start, or a local server failure produce `CLI_QA_UNAVAILABLE` (exit `1`) and still write an unavailable report with no tests.
+- A failed test produces `CLI_QA_FAILED` (exit `1`). A skipped visual test with a missing reference produces `CLI_QA_REFERENCE_MISSING` (warning); any other skipped test produces `CLI_QA_SKIPPED` (warning). A report write failure produces `CLI_IO_ERROR` (exit `1`) and the JSON `data` still contains the tests; a reference write failure produces `CLI_IO_ERROR`, fails the affected visual tests, and also produces `CLI_QA_FAILED`.
+- `--backend webgpu` runs on the selected backend when the engine falls back to WebGL2; the report records `backend.selected`, and the fallback is called out in the `CLI_QA_FAILED` hint when a test fails.
+
+`--list` JSON `data` contains `suites` (name, title, description, tests with `id` and `name`), `visualCases` (`caseName`, `file`, `description`), `defaults`, and `limits` (`backends`, `suites`, and `visual` with `width`, `height`, and `thresholds`). A full run's `data` is the report object described in [docs/QA.md](QA.md#automated-reports).
+
 ### `version` and `help`
 
 ```bash
@@ -253,7 +307,7 @@ nexus3d help [command...]
 nexus3d <command> --help
 ```
 
-`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `benchmark`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
+`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `benchmark`, `qa`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
 
 ## Project configuration
 
@@ -348,6 +402,7 @@ Every diagnostic has `code`, `severity` (`error`, `warning`, or `info`), `catego
 | `validate scene` | `file`, `valid`, `validation` (report or `null`). |
 | `generate scene` | `template`, `name`, `file` (relative path or `null` for stdout), `written`, `document`. |
 | `build` | `command`, `source`, `cwd`, `dryRun`, `executed`, `exitCode`, `stdout`, `stderr`. |
+| `qa` | With `--list`: `suites`, `visualCases`, `defaults`, `limits`. Full run: the automated report (`schemaVersion`, `tool`, `toolVersion`, `generatedAt`, `durationMs`, `requestedBackend`, `requestedSuites`, `backend`, `browser`, `environment`, `references`, `reportFile`, `tests[]`, `summary`, `warnings[]`, `errorCodes`, `diagnostics`, `visual`). |
 | `version` | `name`, `version`. |
 | `help` | `topic`, `text`. |
 
@@ -398,6 +453,10 @@ JSON output is stable for automation. Human output is for people and is not a st
 | `CLI_BUILD_FAILED` | error | build | The build command could not start or exited with a non-zero code. |
 | `CLI_BENCHMARK_UNAVAILABLE` | error | environment | The benchmark needs a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright, and a launchable browser. |
 | `CLI_BENCHMARK_FAILED` | error | benchmark | The benchmark harness, browser page, or a scenario failed, or a requested WebGPU backend was not selected. |
+| `CLI_QA_UNAVAILABLE` | error | environment | The QA harness needs a built engine with `dist/qa-harness.js`, the `three` peer, Playwright, and a launchable browser. |
+| `CLI_QA_FAILED` | error | qa | One or more QA tests failed. |
+| `CLI_QA_REFERENCE_MISSING` | warning | qa | A visual test was skipped because its reference image is missing. |
+| `CLI_QA_SKIPPED` | warning | qa | A QA test that is not a missing-reference skip was skipped. |
 | `CLI_FILE_EXISTS` | error | project | `generate scene` refused to overwrite an existing file without `--force`. |
 | `CLI_IO_ERROR` | error | project | A generated scene file could not be created or written. |
 | `CLI_UNEXPECTED_ERROR` | error | internal | An unexpected CLI or generator failure. |
@@ -443,6 +502,7 @@ Asset validation is structural. It does not perform a complete glTF schema valid
 The CLI delivers the commands above, project and API inspection, validation, JSON output, automated diagnostics, and browser performance benchmarks. These items are limited:
 
 - **`nexus3d benchmark` needs a browser toolchain.** It requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright (`@playwright/test` or `playwright`), and Chrome or Playwright Chromium. It runs four fixed built-in browser scenarios, not arbitrary project scenes, and uses a temporary local server on `127.0.0.1`. Results depend on hardware, browser, and headless frame pacing. A clean project without Playwright exits `1` with `CLI_BENCHMARK_UNAVAILABLE`; `--list` works without these requirements.
+- **`nexus3d qa` needs a browser toolchain and fixed scenes.** It requires a built engine with `dist/qa-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. It runs 27 built-in tests over fixed scenes, not project scenes. Visual references are 480 x 360 PNG frames stored per backend in `qa/references`; comparison thresholds tolerate small device and backend differences, but frames depend on browser, GPU, driver, and color management. Regenerate and inspect references on new hardware with `--update-references`. Device-loss recovery is tested by disposing and recreating the engine; there is no in-place recovery. A clean project without Playwright exits `1` with `CLI_QA_UNAVAILABLE` after writing an unavailable report; `--list` works without these requirements.
 - **No public CLI exports.** The CLI is an internal tool and adds no `nexus3d` or `nexus3d/physics` exports. `nexus3d-api.json` is the generated metadata for the engine API, including the Phase E performance types and methods.
 - **Installed package only.** The `nexus3d` bin and `docs/CLI.md` are included in the package `files`; the package is not published to the npm registry yet. In this repository use `node dist/cli.js` or `npm run --silent cli -- <args>`.
 - **Static checks only.** Project validation does not typecheck the project, bundle it, render it, or check browser/GPU availability. Scene commands need the `three` peer available to the CLI's bundled scene validator; without it they report `CLI_SCENE_VALIDATOR_UNAVAILABLE`.
@@ -451,4 +511,4 @@ The CLI delivers the commands above, project and API inspection, validation, JSO
 - **Fixed templates.** `generate scene` offers `minimal` and `lit` only.
 - **Project configuration only.** `nexus3d.config.json` schema `1.0` has fixed fields and no environment variable or per-command overrides.
 
-More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts` and `tests/unit/cli-benchmark.test.ts`; browser coverage for `benchmark` is in `tests/browser/phase-e.spec.ts`. The install gate runs the installed CLI against clean core and physics projects, including `benchmark --list --json` and the missing-Playwright `CLI_BENCHMARK_UNAVAILABLE` path.
+More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts`, `tests/unit/cli-benchmark.test.ts`, `tests/unit/cli-qa.test.ts`, `tests/unit/qa-compare.test.ts`, and `tests/unit/qa-report.test.ts`; browser coverage for `benchmark` and `qa` is in `tests/browser/phase-e.spec.ts` and `tests/browser/phase-f.spec.ts`. The install gate runs the installed CLI against clean core and physics projects, including `benchmark --list --json`, the missing-Playwright `CLI_BENCHMARK_UNAVAILABLE` path, `qa --list --json`, and the missing-Playwright `CLI_QA_UNAVAILABLE` path with its written report file. Full QA documentation is in [docs/QA.md](QA.md).

@@ -1,9 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { createRequire } from 'node:module';
-import { dirname, extname, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { BENCHMARK_BACKENDS, BENCHMARK_SCENARIOS } from './benchmark-types.js';
 import type {
   BenchmarkBackend,
@@ -14,10 +10,18 @@ import type {
   BenchmarkScenarioResult,
   BenchmarkSummary,
 } from './benchmark-types.js';
+import {
+  BROWSER_VIEWPORT,
+  launchChromium,
+  loadChromium,
+  missingThreeFile,
+  resolveThreeRoot,
+  startHarnessServer,
+} from './browser-host.js';
+import type { Browser, BrowserContext, HarnessServer } from './browser-host.js';
 import { CliUsageError, diagnostic, formatDiagnostics } from './diagnostics.js';
 import type { CliDiagnostic } from './diagnostics.js';
 import { loadOwnEngine, resolveProjectEngine, loadPackageFile } from './project.js';
-import type { EngineInfo } from './project.js';
 import type { CommandContext, CommandOutcome } from './commands.js';
 import type { PerformanceMonitorSnapshot } from '../performance/types.js';
 
@@ -37,56 +41,10 @@ export interface BenchmarkCommandOptions {
   readonly list: boolean;
 }
 
-interface PlaywrightPage {
-  goto(url: string, options?: { waitUntil?: 'load' | 'domcontentloaded' }): Promise<unknown>;
-  waitForFunction(
-    pageFunction: () => boolean,
-    arg?: unknown,
-    options?: { timeout?: number },
-  ): Promise<unknown>;
-  evaluate<T, A>(pageFunction: (arg: A) => T | Promise<T>, arg?: A): Promise<T>;
-  on(event: 'pageerror', handler: (error: Error) => void): unknown;
-  on(event: 'console', handler: (message: { type(): string; text(): string }) => void): unknown;
-  close(): Promise<void>;
-}
-
-interface PlaywrightContext {
-  newPage(): Promise<PlaywrightPage>;
-  close(): Promise<void>;
-}
-
-interface PlaywrightBrowser {
-  version(): string;
-  newContext(options: { viewport: { width: number; height: number }; deviceScaleFactor: number }): Promise<PlaywrightContext>;
-  close(): Promise<void>;
-}
-
-interface PlaywrightChromium {
-  launch(options: { headless: boolean; channel?: string; args: string[] }): Promise<PlaywrightBrowser>;
-}
-
-interface BenchmarkServer {
-  readonly url: string;
-  close(): Promise<void>;
-}
-
 const DEFAULT_FRAMES = 60;
 const DEFAULT_WARMUP = 10;
 const MAX_FRAMES = 600;
 const MAX_WARMUP = 120;
-const VIEWPORT = { width: 960, height: 600 };
-const THREE_RELATIVE_FILES = [
-  'build/three.module.js',
-  'build/three.core.js',
-  'build/three.webgpu.js',
-  'build/three.tsl.js',
-];
-const BROWSER_ARGS = [
-  '--enable-unsafe-webgpu',
-  '--enable-features=Vulkan',
-  '--use-angle=d3d11',
-  '--ignore-gpu-blocklist',
-];
 
 function flagString(flags: Readonly<Record<string, string | boolean>>, name: string): string | null {
   const value = flags[name];
@@ -196,184 +154,14 @@ function listOutcome(): CommandOutcome {
   return { data, diagnostics: [], human: `${lines.join('\n')}\n` };
 }
 
-function safeJoin(root: string, relativePath: string): string | null {
-  const target = resolve(root, relativePath);
-  const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
-  if (target !== root && !target.startsWith(prefix)) return null;
-  return target;
-}
-
-const MIME_TYPES: Readonly<Record<string, string>> = {
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.map': 'application/json; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-};
-
-function importMapHtml(): string {
-  const importMap = {
-    imports: {
-      nexus3d: '/engine/dist/index.js',
-      three: '/three/build/three.module.js',
-      'three/webgpu': '/three/build/three.webgpu.js',
-      'three/tsl': '/three/build/three.tsl.js',
-      'three/addons/': '/three/examples/jsm/',
-    },
-  };
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexus3D benchmark harness</title>
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1220}canvas{display:block;width:100vw;height:100vh}</style>
-<script type="importmap">${JSON.stringify(importMap)}</script>
-</head>
-<body>
-<canvas id="scene" width="${String(VIEWPORT.width)}" height="${String(VIEWPORT.height)}"></canvas>
-<script type="module" src="/harness.js"></script>
-</body>
-</html>`;
-}
-
-async function sendFile(
-  request: IncomingMessage,
-  response: ServerResponse,
-  filePath: string | null,
-  cache: 'no-store' | 'default' = 'no-store',
-): Promise<void> {
-  if (filePath === null) {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('Not found');
-    return;
-  }
-  try {
-    const data = await readFile(filePath);
-    const type = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
-    response.writeHead(200, {
-      'Content-Type': type,
-      'Content-Length': String(data.byteLength),
-      'Cache-Control': cache,
-    });
-    if (request.method === 'HEAD') response.end();
-    else response.end(data);
-  } catch {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('Not found');
-  }
-}
-
-async function startServer(engineRoot: string, threeRoot: string): Promise<BenchmarkServer> {
-  const distRoot = resolve(engineRoot, 'dist');
-  const harnessPath = resolve(distRoot, 'benchmark-harness.js');
-  const html = importMapHtml();
-  const server: Server = createServer((request, response) => {
-    void (async () => {
-      try {
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
-          response.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
-          response.end('Method not allowed');
-          return;
-        }
-        let pathname: string;
-        try {
-          pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
-        } catch {
-          response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-          response.end('Bad request');
-          return;
-        }
-        if (pathname === '/' || pathname === '/index.html') {
-          const data = Buffer.from(html, 'utf8');
-          response.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Content-Length': String(data.byteLength),
-            'Cache-Control': 'no-store',
-          });
-          if (request.method === 'HEAD') response.end();
-          else response.end(data);
-          return;
-        }
-        if (pathname === '/harness.js') {
-          await sendFile(request, response, harnessPath);
-          return;
-        }
-        if (pathname.startsWith('/engine/dist/')) {
-          const relativePath = pathname.slice('/engine/dist/'.length);
-          await sendFile(request, response, safeJoin(distRoot, relativePath));
-          return;
-        }
-        if (pathname.startsWith('/three/')) {
-          const relativePath = pathname.slice('/three/'.length);
-          await sendFile(request, response, safeJoin(threeRoot, relativePath), 'default');
-          return;
-        }
-        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end('Not found');
-      } catch {
-        if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end('Internal error');
-      }
-    })();
+function startServer(engineRoot: string, threeRoot: string): Promise<HarnessServer> {
+  return startHarnessServer({
+    engineRoot,
+    threeRoot,
+    harnessFile: 'benchmark-harness.js',
+    title: 'Nexus3D benchmark harness',
+    body: `<canvas id="scene" width="${String(BROWSER_VIEWPORT.width)}" height="${String(BROWSER_VIEWPORT.height)}"></canvas>`,
   });
-  await new Promise<void>((resolvePromise, rejectPromise) => {
-    server.once('error', rejectPromise);
-    server.listen(0, '127.0.0.1', () => resolvePromise());
-  });
-  const address = server.address();
-  if (address === null || typeof address === 'string') {
-    await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
-    throw new Error('Benchmark server did not get a TCP port.');
-  }
-  return {
-    url: `http://127.0.0.1:${String(address.port)}/`,
-    close: () =>
-      new Promise<void>((resolvePromise) => {
-        server.close(() => resolvePromise());
-      }),
-  };
-}
-
-function resolveThreeRoot(ctx: CommandContext, engine: EngineInfo): string | null {
-  const candidates = [
-    resolve(ctx.projectRoot, 'node_modules', 'three'),
-    resolve(engine.root, 'node_modules', 'three'),
-    resolve(ctx.ownRoot, 'node_modules', 'three'),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(resolve(candidate, 'package.json'))) return candidate;
-  }
-  for (const anchor of [ctx.projectRoot, engine.root, ctx.ownRoot]) {
-    try {
-      const requireFromAnchor = createRequire(resolve(anchor, 'package.json'));
-      const resolved = requireFromAnchor.resolve('three');
-      const buildDir = dirname(resolved);
-      const candidate = buildDir.endsWith(`${sep}build`) ? dirname(buildDir) : buildDir;
-      if (existsSync(resolve(candidate, 'package.json'))) return candidate;
-    } catch {
-      // Try the next anchor.
-    }
-  }
-  return null;
-}
-
-async function loadChromium(): Promise<PlaywrightChromium | null> {
-  for (const moduleName of ['@playwright/test', 'playwright']) {
-    try {
-      const loaded = (await import(/* @vite-ignore */ moduleName)) as {
-        chromium?: PlaywrightChromium;
-        default?: { chromium?: PlaywrightChromium };
-      };
-      const chromium = loaded.chromium ?? loaded.default?.chromium;
-      if (chromium !== undefined && typeof chromium.launch === 'function') return chromium;
-    } catch {
-      // Try the next module name.
-    }
-  }
-  return null;
 }
 
 function errorOutcome(
@@ -527,8 +315,8 @@ export async function runBenchmark(
       engineDiagnostics,
     );
   }
-  const missingThree = THREE_RELATIVE_FILES.find((file) => !existsSync(resolve(threeRoot, file)));
-  if (missingThree !== undefined) {
+  const missingThree = missingThreeFile(threeRoot);
+  if (missingThree !== null) {
     return unavailableOutcome(
       base,
       `The installed three package is missing ${missingThree}.`,
@@ -547,7 +335,7 @@ export async function runBenchmark(
     );
   }
 
-  let server: BenchmarkServer;
+  let server: HarnessServer;
   try {
     server = await startServer(engine.root, threeRoot);
   } catch (error) {
@@ -560,28 +348,24 @@ export async function runBenchmark(
     );
   }
 
-  let browser: PlaywrightBrowser | null = null;
+  let browser: Browser | null = null;
   try {
     try {
-      browser = await chromium.launch({ channel: 'chrome', headless: true, args: BROWSER_ARGS });
-    } catch {
-      try {
-        browser = await chromium.launch({ headless: true, args: BROWSER_ARGS });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return unavailableOutcome(
-          base,
-          `Could not launch Chrome or Playwright Chromium: ${message}`,
-          'Install Google Chrome or run "npx playwright install chromium". Check that WebGL2 or WebGPU is available.',
-          engineDiagnostics,
-        );
-      }
+      browser = await launchChromium(chromium);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return unavailableOutcome(
+        base,
+        `Could not launch Chrome or Playwright Chromium: ${message}`,
+        'Install Google Chrome or run "npx playwright install chromium". Check that WebGL2 or WebGPU is available.',
+        engineDiagnostics,
+      );
     }
 
-    let context: PlaywrightContext | null = null;
+    let context: BrowserContext | null = null;
     try {
       context = await browser.newContext({
-        viewport: { ...VIEWPORT },
+        viewport: { ...BROWSER_VIEWPORT },
         deviceScaleFactor: 1,
       });
       const page = await context.newPage();

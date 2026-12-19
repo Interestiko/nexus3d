@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { COMMAND_OPTION_SPECS, commandLabelFromTokens, parseCommandOptions, splitGlobalOptions } from './args.js';
 import { parseBenchmarkOptions, runBenchmark } from './benchmark.js';
 import type { BenchmarkCommandOptions } from './benchmark.js';
+import { parseQaOptions, runQa } from './qa.js';
+import type { QaCommandOptions } from './qa.js';
 import {
   runBuild,
   runDoctor,
@@ -57,6 +59,7 @@ type Invocation =
   | { readonly kind: 'validateScene'; readonly file: string }
   | { readonly kind: 'build'; readonly dryRun: boolean }
   | { readonly kind: 'benchmark'; readonly options: BenchmarkCommandOptions }
+  | { readonly kind: 'qa'; readonly options: QaCommandOptions }
   | { readonly kind: 'generateScene'; readonly options: GenerateSceneOptions };
 
 interface ResolvedInvocation {
@@ -186,6 +189,11 @@ function resolveInvocation(tokens: readonly string[]): ResolvedInvocation {
       const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.benchmark, 'benchmark');
       requireNoPositionals(parsed, 'benchmark');
       return { command: 'benchmark', invocation: { kind: 'benchmark', options: parseBenchmarkOptions(parsed.flags) } };
+    }
+    case 'qa': {
+      const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.qa, 'qa');
+      requireNoPositionals(parsed, 'qa');
+      return { command: 'qa', invocation: { kind: 'qa', options: parseQaOptions(parsed.flags) } };
     }
     case 'generate': {
       const target = tokens[1];
@@ -432,6 +440,9 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         break;
       case 'benchmark':
         outcome = await runBenchmark(ctx, invocation.options);
+        break;
+      case 'qa':
+        outcome = await runQa(ctx, invocation.options);
         break;
       case 'generateScene':
         outcome = await runGenerateScene(ctx, invocation.options);

@@ -91,9 +91,45 @@ describe('package release metadata', () => {
     expect(pkg.bin?.nexus3d).toBe('./dist/cli.js');
     expect(pkg.scripts?.cli).toBe('node dist/cli.js');
     expect(pkg.scripts?.['build:lib']).toContain('vite build --config vite.cli.config.ts');
+    expect(pkg.scripts?.['build:lib']).toContain('vite build --config vite.qa.config.ts');
     expect(existsSync(resolve(ROOT, 'vite.cli.config.ts'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'vite.qa.config.ts'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'src/cli/qa-harness.ts'))).toBe(true);
     expect(existsSync(resolve(ROOT, 'src/cli/main.ts'))).toBe(true);
     expect(existsSync(resolve(ROOT, 'docs/CLI.md'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'docs/QA.md'))).toBe(true);
+  });
+
+  it('ships visual regression reference frames and manifests for both backends', () => {
+    expect(pkg.files).toContain('qa/references');
+    const cases = ['lighting', 'shadows', 'materials', 'colors', 'geometry', 'pipeline'];
+    for (const backend of ['webgl2', 'webgpu']) {
+      const manifestPath = resolve(ROOT, 'qa', 'references', backend, 'manifest.json');
+      expect(existsSync(manifestPath), manifestPath).toBe(true);
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+        schemaVersion?: unknown;
+        backend?: unknown;
+        viewport?: { width?: unknown; height?: unknown };
+        thresholds?: unknown;
+        cases?: { caseName?: unknown; file?: unknown; width?: unknown; height?: unknown }[];
+      };
+      expect(manifest.schemaVersion).toBe('1.0');
+      expect(manifest.backend).toBe(backend);
+      expect(manifest.viewport).toEqual({ width: 480, height: 360 });
+      expect(manifest.thresholds).toEqual({ pixelDifference: 12, maxChangedRatio: 0.03, maxMeanDifference: 3 });
+      expect(manifest.cases?.map((visualCase) => visualCase.caseName)).toEqual(cases);
+      for (const visualCase of manifest.cases ?? []) {
+        expect(visualCase.file).toBe(`${String(visualCase.caseName)}.png`);
+        expect(visualCase.width).toBe(480);
+        expect(visualCase.height).toBe(360);
+        const framePath = resolve(ROOT, 'qa', 'references', backend, String(visualCase.file));
+        expect(existsSync(framePath), framePath).toBe(true);
+        const bytes = readFileSync(framePath);
+        expect(bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
+        expect(bytes.readUInt32BE(16)).toBe(480);
+        expect(bytes.readUInt32BE(20)).toBe(360);
+      }
+    }
   });
 
   it('ships and exposes the generated API metadata', () => {
@@ -115,11 +151,12 @@ describe('package release metadata', () => {
   });
 
   it('packs the engine, documentation, and license manifest', () => {
-    for (const entry of ['dist', 'docs', 'demo/showcase-assets/LICENSES.md', 'README.md', 'AI_USAGE.md', 'CHANGELOG.md']) {
+    for (const entry of ['dist', 'qa/references', 'docs', 'demo/showcase-assets/LICENSES.md', 'README.md', 'AI_USAGE.md', 'CHANGELOG.md']) {
       expect(pkg.files).toContain(entry);
     }
     for (const doc of [
       'docs/CLI.md',
+      'docs/QA.md',
       'docs/GAME_INTEGRATION.md',
       'docs/LIMITATIONS.md',
       'docs/RELEASE.md',

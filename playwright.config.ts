@@ -2,13 +2,14 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/browser',
+  outputDir: './test-results/playwright',
   timeout: 60_000,
   expect: {
     timeout: 10_000,
   },
   fullyParallel: false,
   workers: 1,
-  reporter: [['list']],
+  reporter: [['list'], ['./tests/reporters/playwright-reporter.ts']],
   use: {
     baseURL: 'http://127.0.0.1:5173',
     viewport: { width: 960, height: 600 },

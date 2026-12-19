@@ -30,9 +30,13 @@ const REQUIRED_FILES = [
   'dist/index.d.ts',
   'dist/cli.js',
   'dist/benchmark-harness.js',
+  'dist/qa-harness.js',
   'dist/physics.js',
   'dist/physics/index.d.ts',
   'docs/CLI.md',
+  'docs/QA.md',
+  'qa/references/webgl2/manifest.json',
+  'qa/references/webgpu/manifest.json',
   'README.md',
   'CHANGELOG.md',
   'AI_USAGE.md',
@@ -649,6 +653,22 @@ async function main() {
         fail(`Installed package is missing ${rel}.`);
       }
     }
+    for (const backend of ['webgl2', 'webgpu']) {
+      const manifestPath = join(installedDir, 'qa', 'references', backend, 'manifest.json');
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      if (manifest.backend !== backend || !Array.isArray(manifest.cases)) {
+        fail(`Installed visual reference manifest for ${backend} is invalid.`);
+      }
+      if (manifest.cases.length !== 6) {
+        fail(`Installed visual reference manifest for ${backend} has ${String(manifest.cases.length)} cases instead of 6.`);
+      }
+      for (const visualCase of manifest.cases) {
+        const referenceFile = join(installedDir, 'qa', 'references', backend, String(visualCase.file));
+        if (!existsSync(referenceFile)) {
+          fail(`Installed package is missing visual reference ${backend}/${String(visualCase.file)}.`);
+        }
+      }
+    }
     for (const app of apps) {
       const appPkg = JSON.parse(
         readFileSync(join(app.dir, 'node_modules', 'nexus3d', 'package.json'), 'utf8'),
@@ -755,6 +775,52 @@ async function main() {
         !benchmarkPayload.diagnostics.some((entry) => entry.code === 'CLI_BENCHMARK_UNAVAILABLE')
       ) {
         fail(`${app.name} project benchmark without Playwright did not report CLI_BENCHMARK_UNAVAILABLE.`);
+      }
+      const qaList = runCliJson(app.dir, installedCli, ['qa', '--list', '--json']);
+      if (!Array.isArray(qaList.data?.suites) || qaList.data.suites.length !== 4) {
+        fail(`${app.name} project qa --list did not return four suites.`);
+      }
+      if (!Array.isArray(qaList.data?.visualCases) || qaList.data.visualCases.length !== 6) {
+        fail(`${app.name} project qa --list did not return six visual cases.`);
+      }
+      const qaUnavailable = spawnSync(
+        process.execPath,
+        [installedCli, 'qa', '--suite', 'visual', '--backend', 'webgl2', '--json'],
+        { cwd: app.dir, encoding: 'utf8' },
+      );
+      if (qaUnavailable.error) throw qaUnavailable.error;
+      if (qaUnavailable.status !== 1) {
+        fail(
+          `${app.name} project qa without Playwright exited ${String(qaUnavailable.status)} instead of 1.\n${qaUnavailable.stdout ?? ''}\n${qaUnavailable.stderr ?? ''}`,
+        );
+      }
+      let qaPayload;
+      try {
+        qaPayload = JSON.parse(qaUnavailable.stdout ?? '');
+      } catch (error) {
+        fail(`${app.name} project qa failure did not print valid JSON: ${String(error)}`);
+      }
+      if (
+        qaPayload.ok !== false ||
+        !Array.isArray(qaPayload.diagnostics) ||
+        !qaPayload.diagnostics.some((entry) => entry.code === 'CLI_QA_UNAVAILABLE')
+      ) {
+        fail(`${app.name} project qa without Playwright did not report CLI_QA_UNAVAILABLE.`);
+      }
+      const qaReportFile = join(app.dir, 'qa-report.json');
+      if (!existsSync(qaReportFile)) {
+        fail(`${app.name} project qa failure did not write qa-report.json.`);
+      }
+      const qaReport = JSON.parse(readFileSync(qaReportFile, 'utf8'));
+      if (
+        qaReport.tool !== 'nexus3d' ||
+        qaReport.requestedBackend !== 'webgl2' ||
+        !Array.isArray(qaReport.tests) ||
+        qaReport.tests.length !== 0 ||
+        !Array.isArray(qaReport.diagnostics) ||
+        !qaReport.diagnostics.some((entry) => entry.code === 'CLI_QA_UNAVAILABLE')
+      ) {
+        fail(`${app.name} project qa report file is invalid.`);
       }
     }
 

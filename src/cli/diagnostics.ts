@@ -14,6 +14,7 @@ export type CliDiagnosticCategory =
   | 'asset'
   | 'build'
   | 'benchmark'
+  | 'qa'
   | 'internal';
 
 /** One automated diagnostic produced by the Nexus3D CLI. */
@@ -83,6 +84,10 @@ const DIAGNOSTIC_DEFINITIONS = {
   CLI_BUILD_FAILED: { severity: 'error', category: 'build' },
   CLI_BENCHMARK_UNAVAILABLE: { severity: 'error', category: 'environment' },
   CLI_BENCHMARK_FAILED: { severity: 'error', category: 'benchmark' },
+  CLI_QA_UNAVAILABLE: { severity: 'error', category: 'environment' },
+  CLI_QA_FAILED: { severity: 'error', category: 'qa' },
+  CLI_QA_REFERENCE_MISSING: { severity: 'warning', category: 'qa' },
+  CLI_QA_SKIPPED: { severity: 'warning', category: 'qa' },
   CLI_FILE_EXISTS: { severity: 'error', category: 'project' },
   CLI_IO_ERROR: { severity: 'error', category: 'project' },
   CLI_UNEXPECTED_ERROR: { severity: 'error', category: 'internal' },

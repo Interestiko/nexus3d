@@ -12,3 +12,4 @@ coverage/
 .vite/
 *.tsbuildinfo
 .DS_Store
+qa-report.json

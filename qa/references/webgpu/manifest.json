@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "backend": "webgpu",
+  "viewport": {
+    "width": 480,
+    "height": 360
+  },
+  "imageFormat": "png",
+  "thresholds": {
+    "pixelDifference": 12,
+    "maxChangedRatio": 0.03,
+    "maxMeanDifference": 3
+  },
+  "cases": [
+    {
+      "caseName": "lighting",
+      "file": "lighting.png",
+      "width": 480,
+      "height": 360,
+      "description": "Directional key light and hemisphere fill on a sphere above a ground plane."
+    },
+    {
+      "caseName": "shadows",
+      "file": "shadows.png",
+      "width": 480,
+      "height": 360,
+      "description": "Shadow-casting directional light over a box and a ground plane."
+    },
+    {
+      "caseName": "materials",
+      "file": "materials.png",
+      "width": 480,
+      "height": 360,
+      "description": "Metal, matte, and glossy materials under studio environment lighting."
+    },
+    {
+      "caseName": "colors",
+      "file": "colors.png",
+      "width": 480,
+      "height": 360,
+      "description": "Red, green, blue, and white material swatches in one frame."
+    },
+    {
+      "caseName": "geometry",
+      "file": "geometry.png",
+      "width": 480,
+      "height": 360,
+      "description": "Box, rotated box, sphere, and plane geometry in one frame."
+    },
+    {
+      "caseName": "pipeline",
+      "file": "pipeline.png",
+      "width": 480,
+      "height": 360,
+      "description": "Bloom, vignette, color grading, and anti-aliasing pipeline output."
+    }
+  ]
+}

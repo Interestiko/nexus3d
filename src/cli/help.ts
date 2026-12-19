@@ -13,6 +13,7 @@ Commands:
   validate scene <file>      Validate a scene document (JSON), or "-" for stdin
   build [--dry-run]          Run the configured build command
   benchmark [options]        Run browser performance scenarios and report bottlenecks and suggestions
+  qa [options]               Run rendering, backend, shader, and visual regression tests and write a report
   generate scene <file>      Write a scene document template; use "-" or --stdout for stdout
   version                    Print the Nexus3D version
 
@@ -125,6 +126,25 @@ The command needs a built Nexus3D engine with dist/benchmark-harness.js,
 the three peer, Playwright (@playwright/test or playwright), and Chrome or
 Playwright Chromium. Without them it exits 1 with CLI_BENCHMARK_UNAVAILABLE.
 A scenario or page failure exits 1 with CLI_BENCHMARK_FAILED.
+`,
+  qa: `Usage: nexus3d qa [options] [--json] [--project <dir>]
+
+Runs automated rendering, backend, shader, and visual regression tests in
+Chrome or Playwright Chromium and writes a structured JSON report.
+
+Options:
+  --suite <rendering|backend|shader|visual|all>  Suite to run. Default: all
+  --backend <auto|webgpu|webgl2>  Requested backend. Default: auto
+  --references <dir>         Reference image directory. Default: engine qa/references
+  --update-references        Write new reference images instead of comparing
+  --report <file>            Report file path. Default: qa-report.json
+  --list                     List suites, tests, and visual cases without a browser
+
+The command needs a built Nexus3D engine with dist/qa-harness.js, the three
+peer, Playwright (@playwright/test or playwright), and Chrome or Playwright
+Chromium. Without them it exits 1 with CLI_QA_UNAVAILABLE. A failed test exits
+1 with CLI_QA_FAILED. A missing reference image skips the test with a
+CLI_QA_REFERENCE_MISSING warning. Every run writes the structured report.
 `,
   generate: `Usage: nexus3d generate scene <file|-> [options]
 
