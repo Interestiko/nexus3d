@@ -66,7 +66,7 @@ These are logical responsibilities. The source keeps the existing module layout 
 6. Call `await nx.performance.warmUp()` after creating the scene, materials, and pipeline to compile shaders before the first visible frame.
 7. Release resources in a safe order: stop the loop, remove DOM listeners, dispose physics, dispose asset instances and assets, animations, worlds, custom materials, and textures, dispose scenes you no longer need, then `await nx.dispose()`. See [GAME_INTEGRATION.md](../GAME_INTEGRATION.md) for the full order.
 
-For an end-to-end example that discovers capabilities, converts an error to a diagnostic, builds a scene, validates a document, applies a change, checks the registry, warms up, and analyzes performance with public APIs, see [`ai-workflow.ts`](../examples/ai-workflow.ts).
+For an end-to-end example that discovers capabilities, converts an error to a diagnostic, builds a scene, validates a document, applies a change, checks the registry, warms up, and analyzes performance with public APIs, see [`ai-workflow.ts`](../examples/ai-workflow.ts). The browser test [`tests/browser/ai-workflow.spec.ts`](../../tests/browser/ai-workflow.spec.ts) runs it end to end on WebGPU when available and on WebGL2 through [`demo/ai-workflow-fixture.html`](../../demo/ai-workflow-fixture.html).
 
 ## Backends and capabilities
 
@@ -112,4 +112,4 @@ npm run api:metadata:check
 npm run verify
 ```
 
-`npm run verify` runs typecheck, unit tests, the library, demo, and guide builds, the clean-project install gate, and the browser test suite. Documentation tests check JSDoc coverage, the API export index, error catalog coverage, Markdown links and heading anchors, marked example blocks, the AI documentation set, and package metadata.
+`npm run verify` runs typecheck, unit tests, the library, demo, and guide builds, the clean-project install gate, and the browser test suite, including the built guide app and the `ai-workflow.ts` runtime test. Documentation tests check JSDoc coverage, the API export index, error catalog coverage, Markdown links and heading anchors, marked example blocks, the AI documentation set, and package metadata.

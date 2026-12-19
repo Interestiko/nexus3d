@@ -908,4 +908,4 @@ The developer CLI, QA harness, and MCP server are internal tools built from `src
 - `npm run build:guide` builds the guide app from the documented example.
 - `npm run api:metadata:check` checks that `nexus3d-api.json` matches the TypeScript source.
 - `npm test` runs documentation coverage tests: every public export has an index row and a compiled example that mentions it; every error code has a catalog entry with cause and fix; every documented code block matches a compiled file where marked; every local Markdown link and heading anchor resolves across README, AI_USAGE, AGENTS.md, CHANGELOG, and `docs/` (including `docs/ai/`); the AI documentation set is complete and lists every engine and CLI diagnostic code; and package metadata, `AGENTS.md`, and `docs/ai/` are shipped.
-- `npm run verify` runs typecheck, unit tests, all builds, the install gate, and browser tests, including the built guide app.
+- `npm run verify` runs typecheck, unit tests, all builds, the install gate, and browser tests, including the built guide app and the runtime browser test for `ai-workflow.ts` (`tests/browser/ai-workflow.spec.ts` through `demo/ai-workflow-fixture.html`).

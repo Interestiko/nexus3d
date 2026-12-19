@@ -25,6 +25,7 @@ export interface AiWorkflowResult {
   readonly warmUp: WarmUpReport;
   readonly monitor: PerformanceMonitorSnapshot;
   readonly analysis: PerformanceAnalysisReport;
+  readonly disposed: boolean;
 }
 
 export async function runAiWorkflow(canvas: HTMLCanvasElement | string): Promise<AiWorkflowResult> {
@@ -43,7 +44,8 @@ export async function runAiWorkflow(canvas: HTMLCanvasElement | string): Promise
     capabilities.restrictions.length,
   );
 
-  // 2. Turn a real engine error into a structured diagnostic.
+  // 2. Create a scene, then turn a real engine error into a structured diagnostic.
+  const scene: NexusScene = nx.scenes.create({ name: 'AI workflow', background: '#0b1220' });
   let diagnosticCode: string | null = null;
   try {
     nx.renderFrame(0);
@@ -53,8 +55,7 @@ export async function runAiWorkflow(canvas: HTMLCanvasElement | string): Promise
     console.log(diagnostic.id, diagnostic.code, diagnostic.solutions[0]);
   }
 
-  // 3. Build a small scene from presets and validated materials.
-  const scene: NexusScene = nx.scenes.create({ name: 'AI workflow', background: '#0b1220' });
+  // 3. Build the scene from presets and validated materials.
   scene.cameras.add({ name: 'Main', fov: 45, position: [4, 3, 6], lookAt: [0, 1, 0] });
   const lighting = getLightingPreset('studio');
   scene.setEnvironment(lighting.environment);
@@ -139,5 +140,6 @@ export async function runAiWorkflow(canvas: HTMLCanvasElement | string): Promise
     warmUp,
     monitor,
     analysis,
+    disposed: nx.disposed,
   };
 }

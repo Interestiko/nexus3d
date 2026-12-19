@@ -446,5 +446,6 @@ See [`ai-workflow.ts`](../examples/ai-workflow.ts) for the full workflow and [`m
 
 - Copy a file from `docs/examples/` into your project and change names, values, and counts. Keep the imports from `nexus3d` and `nexus3d/physics`.
 - Run `npm run typecheck` in this repository after changing an example. It compiles `docs/examples/` with the strict project settings.
+- The browser test [`tests/browser/ai-workflow.spec.ts`](../../tests/browser/ai-workflow.spec.ts) executes `ai-workflow.ts` in Chrome through [`demo/ai-workflow-fixture.html`](../../demo/ai-workflow-fixture.html) on WebGPU when available and on WebGL2 with WebGPU unavailable. It checks the `NO_ACTIVE_CAMERA` diagnostic, document validation, applied scene changes, inspection, registry report, warm-up, monitor, analysis, and disposal.
 - If you quote an example in documentation, add a marker such as `// docs/examples/minimal.ts excerpt lines 18-30` and run `npm test`; the docs test fails when a marked block no longer matches the compiled file.
 - For defaults and complete option tables, always use [API.md](../API.md) or [`nexus3d-api.json`](../../nexus3d-api.json).
