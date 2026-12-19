@@ -44,6 +44,21 @@ export type BenchmarkBackend = 'auto' | 'webgpu' | 'webgl2';
 /** Backend names accepted by `nexus3d benchmark --backend`. */
 export const BENCHMARK_BACKENDS: readonly BenchmarkBackend[] = ['auto', 'webgpu', 'webgl2'];
 
+/** Default benchmark options shared by the CLI and the MCP tool. */
+export const BENCHMARK_DEFAULTS = {
+  scenario: 'all',
+  frames: 60,
+  warmup: 10,
+  backend: 'auto',
+  gpuTiming: false,
+} as const;
+
+/** Inclusive limits for benchmark counts shared by the CLI and the MCP tool. */
+export const BENCHMARK_LIMITS = {
+  frames: { min: 1, max: 600 },
+  warmup: { min: 0, max: 120 },
+} as const;
+
 /** Options sent from the CLI to the browser harness. */
 export interface BenchmarkRunOptions {
   /** Scenario names to run in order. */

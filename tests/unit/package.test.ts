@@ -98,6 +98,8 @@ describe('package release metadata', () => {
     expect(existsSync(resolve(ROOT, 'src/cli/main.ts'))).toBe(true);
     expect(existsSync(resolve(ROOT, 'docs/CLI.md'))).toBe(true);
     expect(existsSync(resolve(ROOT, 'docs/QA.md'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'docs/MCP.md'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'docs/SHADERS.md'))).toBe(true);
   });
 
   it('ships visual regression reference frames and manifests for both backends', () => {
@@ -157,6 +159,9 @@ describe('package release metadata', () => {
     for (const doc of [
       'docs/CLI.md',
       'docs/QA.md',
+      'docs/MCP.md',
+      'docs/SHADERS.md',
+      'docs/examples/mcp-client.ts',
       'docs/GAME_INTEGRATION.md',
       'docs/LIMITATIONS.md',
       'docs/RELEASE.md',

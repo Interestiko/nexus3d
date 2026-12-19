@@ -19,6 +19,8 @@ import type { CommandContext, CommandOutcome, GenerateSceneOptions, InspectApiOp
 import { CliUsageError, diagnostic, formatDiagnostics, hasDiagnosticErrors, summarizeDiagnostics } from './diagnostics.js';
 import type { CliDiagnostic } from './diagnostics.js';
 import { commandHelp, generalHelp } from './help.js';
+import { mcpServerContextFromCommand, parseMcpOptions, runMcpList, serveMcp } from './mcp.js';
+import type { McpCommandOptions } from './mcp.js';
 import { findOwnPackageRoot, readOwnPackage } from './project.js';
 
 /** Injectable input/output used by `runCli` and tests. */
@@ -28,6 +30,10 @@ export interface CliIo {
   readonly stderr?: (text: string) => void;
   readonly stdinText?: string | (() => string);
   readonly env?: NodeJS.ProcessEnv;
+  /** Input stream for `nexus3d mcp` serve mode. Default: `process.stdin`. */
+  readonly mcpInput?: NodeJS.ReadableStream;
+  /** Output stream for `nexus3d mcp` serve mode. Default: `process.stdout`. */
+  readonly mcpOutput?: NodeJS.WritableStream;
 }
 
 /** Structured JSON envelope printed by `--json`. */
@@ -60,6 +66,7 @@ type Invocation =
   | { readonly kind: 'build'; readonly dryRun: boolean }
   | { readonly kind: 'benchmark'; readonly options: BenchmarkCommandOptions }
   | { readonly kind: 'qa'; readonly options: QaCommandOptions }
+  | { readonly kind: 'mcp'; readonly options: McpCommandOptions }
   | { readonly kind: 'generateScene'; readonly options: GenerateSceneOptions };
 
 interface ResolvedInvocation {
@@ -194,6 +201,11 @@ function resolveInvocation(tokens: readonly string[]): ResolvedInvocation {
       const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.qa, 'qa');
       requireNoPositionals(parsed, 'qa');
       return { command: 'qa', invocation: { kind: 'qa', options: parseQaOptions(parsed.flags) } };
+    }
+    case 'mcp': {
+      const parsed = parseCommandOptions(tokens.slice(1), COMMAND_OPTION_SPECS.mcp, 'mcp');
+      requireNoPositionals(parsed, 'mcp');
+      return { command: 'mcp', invocation: { kind: 'mcp', options: parseMcpOptions(parsed.flags) } };
     }
     case 'generate': {
       const target = tokens[1];
@@ -444,6 +456,24 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
       case 'qa':
         outcome = await runQa(ctx, invocation.options);
         break;
+      case 'mcp': {
+        if (invocation.options.list) {
+          outcome = runMcpList(ctx);
+          break;
+        }
+        try {
+          await serveMcp(
+            mcpServerContextFromCommand(ctx),
+            io.mcpInput ?? process.stdin,
+            io.mcpOutput ?? process.stdout,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          writeErr(`nexus3d mcp: ${message}\n`);
+          return 1;
+        }
+        return 0;
+      }
       case 'generateScene':
         outcome = await runGenerateScene(ctx, invocation.options);
         break;

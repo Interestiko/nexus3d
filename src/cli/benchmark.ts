@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BENCHMARK_BACKENDS, BENCHMARK_SCENARIOS } from './benchmark-types.js';
+import { BENCHMARK_BACKENDS, BENCHMARK_DEFAULTS, BENCHMARK_LIMITS, BENCHMARK_SCENARIOS } from './benchmark-types.js';
 import type {
   BenchmarkBackend,
   BenchmarkData,
@@ -41,10 +41,6 @@ export interface BenchmarkCommandOptions {
   readonly list: boolean;
 }
 
-const DEFAULT_FRAMES = 60;
-const DEFAULT_WARMUP = 10;
-const MAX_FRAMES = 600;
-const MAX_WARMUP = 120;
 
 function flagString(flags: Readonly<Record<string, string | boolean>>, name: string): string | null {
   const value = flags[name];
@@ -81,7 +77,7 @@ function parseIntegerOption(
 export function parseBenchmarkOptions(
   flags: Readonly<Record<string, string | boolean>>,
 ): BenchmarkCommandOptions {
-  const scenario = flagString(flags, 'scenario') ?? 'all';
+  const scenario = flagString(flags, 'scenario') ?? BENCHMARK_DEFAULTS.scenario;
   const scenarioNames = BENCHMARK_SCENARIOS.map((entry) => entry.name);
   if (scenario !== 'all' && !(scenarioNames as readonly string[]).includes(scenario)) {
     throw new CliUsageError(
@@ -90,9 +86,21 @@ export function parseBenchmarkOptions(
       `Use one of: all, ${scenarioNames.join(', ')}.`,
     );
   }
-  const frames = parseIntegerOption(flagString(flags, 'frames'), 'frames', DEFAULT_FRAMES, 1, MAX_FRAMES);
-  const warmup = parseIntegerOption(flagString(flags, 'warmup'), 'warmup', DEFAULT_WARMUP, 0, MAX_WARMUP);
-  const backendRaw = flagString(flags, 'backend') ?? 'auto';
+  const frames = parseIntegerOption(
+    flagString(flags, 'frames'),
+    'frames',
+    BENCHMARK_DEFAULTS.frames,
+    BENCHMARK_LIMITS.frames.min,
+    BENCHMARK_LIMITS.frames.max,
+  );
+  const warmup = parseIntegerOption(
+    flagString(flags, 'warmup'),
+    'warmup',
+    BENCHMARK_DEFAULTS.warmup,
+    BENCHMARK_LIMITS.warmup.min,
+    BENCHMARK_LIMITS.warmup.max,
+  );
+  const backendRaw = flagString(flags, 'backend') ?? BENCHMARK_DEFAULTS.backend;
   if (!(BENCHMARK_BACKENDS as readonly string[]).includes(backendRaw)) {
     throw new CliUsageError(
       'CLI_INVALID_ARGUMENT',
@@ -133,23 +141,17 @@ function summarizeScenarios(scenarios: readonly BenchmarkScenarioResult[]): Benc
 function listOutcome(): CommandOutcome {
   const data = {
     scenarios: BENCHMARK_SCENARIOS.map((scenario) => ({ ...scenario })),
-    defaults: {
-      scenario: 'all',
-      frames: DEFAULT_FRAMES,
-      warmup: DEFAULT_WARMUP,
-      backend: 'auto',
-      gpuTiming: false,
-    },
+    defaults: { ...BENCHMARK_DEFAULTS },
     limits: {
-      frames: { min: 1, max: MAX_FRAMES },
-      warmup: { min: 0, max: MAX_WARMUP },
+      frames: { ...BENCHMARK_LIMITS.frames },
+      warmup: { ...BENCHMARK_LIMITS.warmup },
       backends: [...BENCHMARK_BACKENDS],
     },
   };
   const lines = [
     'Nexus3D benchmark scenarios:',
     ...BENCHMARK_SCENARIOS.map((scenario) => `  ${scenario.name}: ${scenario.title} - ${scenario.description}`),
-    `Defaults: scenario=all, frames=${String(DEFAULT_FRAMES)}, warmup=${String(DEFAULT_WARMUP)}, backend=auto, gpuTiming=false`,
+    `Defaults: scenario=${BENCHMARK_DEFAULTS.scenario}, frames=${String(BENCHMARK_DEFAULTS.frames)}, warmup=${String(BENCHMARK_DEFAULTS.warmup)}, backend=${BENCHMARK_DEFAULTS.backend}, gpuTiming=false`,
   ];
   return { data, diagnostics: [], human: `${lines.join('\n')}\n` };
 }

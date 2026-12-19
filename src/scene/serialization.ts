@@ -431,6 +431,38 @@ function parseNameAndId(
   return { id, name };
 }
 
+/** @internal Machine-readable summary of the scene document schema for the MCP resources. */
+export function sceneSchemaReference(): {
+  readonly requiredKeys: readonly string[];
+  readonly materialTextureSlots: readonly string[];
+  readonly lightTypeFields: Readonly<Record<LightType, readonly string[]>>;
+  readonly issueCodes: readonly SceneValidationIssueCode[];
+} {
+  const lightTypeFields = {
+    ambient: [...LIGHT_DOCUMENT_BASE_FIELDS, ...LIGHT_DOCUMENT_TYPE_FIELDS.ambient],
+    hemisphere: [...LIGHT_DOCUMENT_BASE_FIELDS, ...LIGHT_DOCUMENT_TYPE_FIELDS.hemisphere],
+    directional: [...LIGHT_DOCUMENT_BASE_FIELDS, ...LIGHT_DOCUMENT_TYPE_FIELDS.directional],
+    point: [...LIGHT_DOCUMENT_BASE_FIELDS, ...LIGHT_DOCUMENT_TYPE_FIELDS.point],
+    spot: [...LIGHT_DOCUMENT_BASE_FIELDS, ...LIGHT_DOCUMENT_TYPE_FIELDS.spot],
+  } as const satisfies Record<LightType, readonly string[]>;
+  return {
+    requiredKeys: [...REQUIRED_DOCUMENT_KEYS],
+    materialTextureSlots: [...MATERIAL_TEXTURE_SLOTS],
+    lightTypeFields,
+    issueCodes: [
+      'invalid-document',
+      'invalid-field',
+      'duplicate-id',
+      'missing-reference',
+      'custom-material-external',
+      'missing-external-material',
+      'disposed-resource',
+      'world-not-serialized',
+      'invalid-change',
+    ],
+  };
+}
+
 /** Validates a scene document and returns all errors and warnings without throwing for document content. */
 export function validateSceneDocument(
   document: unknown,

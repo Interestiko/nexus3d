@@ -35,6 +35,9 @@ const REQUIRED_FILES = [
   'dist/physics/index.d.ts',
   'docs/CLI.md',
   'docs/QA.md',
+  'docs/MCP.md',
+  'docs/SHADERS.md',
+  'docs/examples/mcp-client.ts',
   'qa/references/webgl2/manifest.json',
   'qa/references/webgpu/manifest.json',
   'README.md',
@@ -822,6 +825,144 @@ async function main() {
       ) {
         fail(`${app.name} project qa report file is invalid.`);
       }
+      const mcpList = runCliJson(app.dir, installedCli, ['mcp', '--list', '--json']);
+      if (
+        mcpList.command !== 'mcp' ||
+        mcpList.data?.server?.name !== 'nexus3d' ||
+        mcpList.data?.server?.version !== pkg.version ||
+        mcpList.data?.server?.transport !== 'stdio' ||
+        !Array.isArray(mcpList.data?.tools) ||
+        mcpList.data.tools.length !== 9 ||
+        !mcpList.data.tools.some((tool) => tool.name === 'nexus3d_apply_scene_changes') ||
+        !Array.isArray(mcpList.data?.resources) ||
+        mcpList.data.resources.length !== 13 ||
+        !mcpList.data.resources.some((resource) => resource.uri === 'nexus3d://docs/scene-schema')
+      ) {
+        fail(`${app.name} project mcp --list returned unexpected data.`);
+      }
+      const mcpRequests = [
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'install-gate', version: '1.0.0' } },
+        },
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        { jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'nexus3d://docs/scene-schema' } },
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'nexus3d_validate_scene', arguments: { file: 'scene.json' } } },
+        { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nexus3d_get_performance', arguments: { mode: 'catalog' } } },
+        {
+          jsonrpc: '2.0',
+          id: 6,
+          method: 'tools/call',
+          params: { name: 'nexus3d_get_performance', arguments: { scenario: 'baseline', frames: 1, warmup: 0 } },
+        },
+        {
+          jsonrpc: '2.0',
+          id: 7,
+          method: 'tools/call',
+          params: {
+            name: 'nexus3d_apply_scene_changes',
+            arguments: { file: 'scene.json', changes: { name: 'MCP Updated' }, write: true },
+          },
+        },
+      ];
+      const mcpRun = spawnSync(process.execPath, [installedCli, 'mcp'], {
+        cwd: app.dir,
+        encoding: 'utf8',
+        input: `${mcpRequests.map((request) => JSON.stringify(request)).join('\n')}\n`,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      if (mcpRun.error) throw mcpRun.error;
+      if (mcpRun.status !== 0) {
+        fail(
+          `${app.name} project mcp exited ${String(mcpRun.status)} instead of 0.\n${mcpRun.stdout ?? ''}\n${mcpRun.stderr ?? ''}`,
+        );
+      }
+      if ((mcpRun.stderr ?? '').trim().length > 0) {
+        fail(`${app.name} project mcp wrote to stderr: ${mcpRun.stderr ?? ''}`);
+      }
+      const mcpLines = (mcpRun.stdout ?? '').split(/\r?\n/u).filter((line) => line.trim().length > 0);
+      if (mcpLines.length !== 7) {
+        fail(`${app.name} project mcp returned ${String(mcpLines.length)} responses instead of 7.\n${mcpRun.stdout ?? ''}`);
+      }
+      const mcpResponses = new Map();
+      for (const line of mcpLines) {
+        let message;
+        try {
+          message = JSON.parse(line);
+        } catch (error) {
+          fail(`${app.name} project mcp printed non-JSON output: ${String(error)}\n${line}`);
+        }
+        if (message.jsonrpc !== '2.0' || typeof message.id !== 'number') {
+          fail(`${app.name} project mcp printed an unexpected response: ${line}`);
+        }
+        mcpResponses.set(message.id, message);
+      }
+      const mcpInitialize = mcpResponses.get(1);
+      if (
+        mcpInitialize?.error !== undefined ||
+        mcpInitialize?.result?.protocolVersion !== '2025-06-18' ||
+        mcpInitialize?.result?.serverInfo?.name !== 'nexus3d' ||
+        mcpInitialize?.result?.serverInfo?.version !== pkg.version
+      ) {
+        fail(`${app.name} project mcp initialize failed: ${JSON.stringify(mcpInitialize ?? null)}`);
+      }
+      const mcpTools = mcpResponses.get(2);
+      if (!Array.isArray(mcpTools?.result?.tools) || mcpTools.result.tools.length !== 9) {
+        fail(`${app.name} project mcp tools/list did not return nine tools.`);
+      }
+      const mcpSchemaResponse = mcpResponses.get(3);
+      let mcpSchema;
+      try {
+        mcpSchema = JSON.parse(mcpSchemaResponse?.result?.contents?.[0]?.text ?? '');
+      } catch (error) {
+        fail(`${app.name} project mcp scene-schema resource is not valid JSON: ${String(error)}`);
+      }
+      if (
+        mcpSchema?.changeOperations === undefined ||
+        !Array.isArray(mcpSchema.geometryTypes) ||
+        mcpSchema.templates?.minimal === undefined ||
+        !Array.isArray(mcpSchema.materialTextureSlots) ||
+        mcpSchema.materialTextureSlots.length !== 10
+      ) {
+        fail(`${app.name} project mcp scene-schema resource is incomplete.`);
+      }
+      const mcpValidate = mcpResponses.get(4);
+      if (mcpValidate?.result?.isError === true || mcpValidate?.result?.structuredContent?.valid !== true) {
+        fail(`${app.name} project mcp validate_scene failed: ${JSON.stringify(mcpValidate ?? null)}`);
+      }
+      const mcpPerformanceCatalog = mcpResponses.get(5);
+      if (
+        mcpPerformanceCatalog?.result?.isError === true ||
+        mcpPerformanceCatalog?.result?.structuredContent?.ok !== true ||
+        mcpPerformanceCatalog?.result?.structuredContent?.scenarios?.length !== 4
+      ) {
+        fail(`${app.name} project mcp performance catalog failed: ${JSON.stringify(mcpPerformanceCatalog ?? null)}`);
+      }
+      const mcpPerformanceUnavailable = mcpResponses.get(6);
+      if (
+        mcpPerformanceUnavailable?.result?.isError !== true ||
+        mcpPerformanceUnavailable?.result?.structuredContent?.ok !== false ||
+        mcpPerformanceUnavailable?.result?.structuredContent?.error?.code !== 'CLI_BENCHMARK_UNAVAILABLE'
+      ) {
+        fail(
+          `${app.name} project mcp benchmark without Playwright did not report CLI_BENCHMARK_UNAVAILABLE: ${JSON.stringify(mcpPerformanceUnavailable ?? null)}`,
+        );
+      }
+      const mcpApply = mcpResponses.get(7);
+      if (
+        mcpApply?.result?.isError === true ||
+        mcpApply?.result?.structuredContent?.written !== true ||
+        mcpApply?.result?.structuredContent?.report?.nameChanged !== true
+      ) {
+        fail(`${app.name} project mcp apply_scene_changes failed: ${JSON.stringify(mcpApply ?? null)}`);
+      }
+      const sceneAfterMcp = JSON.parse(readFileSync(join(app.dir, 'scene.json'), 'utf8'));
+      if (sceneAfterMcp.name !== 'MCP Updated') {
+        fail(`${app.name} project mcp apply_scene_changes did not update scene.json.`);
+      }
     }
 
     for (const app of apps) {
@@ -967,7 +1108,7 @@ async function main() {
       )
       .join(', ');
     console.log(
-      `Install gate passed: nexus3d@${pkg.version} installed into clean core and physics projects, checked its dependency metadata and CLI bin manifest, ran the installed CLI doctor/inspect/validate/generate-scene checks and bin shim in both projects, typechecked with NodeNext and Bundler (strict, skipLibCheck false), built both apps, verified the core bundle has no Rapier code, and rendered in Chrome: ${summary}.`,
+      `Install gate passed: nexus3d@${pkg.version} installed into clean core and physics projects, checked its dependency metadata and CLI bin manifest, ran the installed CLI doctor/inspect/validate/generate-scene/benchmark/qa/mcp checks, MCP stdio handshake, and bin shim in both projects, typechecked with NodeNext and Bundler (strict, skipLibCheck false), built both apps, verified the core bundle has no Rapier code, and rendered in Chrome: ${summary}.`,
     );
   } finally {
     if (browser !== null) await browser.close().catch(() => undefined);

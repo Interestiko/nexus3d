@@ -47,7 +47,9 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 | --- | --- |
 | [AI_USAGE.md](AI_USAGE.md) | Complete guide for AI agents, a full working app built from the documentation, rules, pitfalls, and a delivery checklist. |
 | [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) | Reusable guide for adding Nexus3D to a game project: boundaries, architecture, loop, physics, cleanup, testing, and the compiled game shell. |
-| [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, and `qa` commands, configuration, JSON output, and diagnostics. |
+| [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, `qa`, and `mcp` commands, configuration, JSON output, and diagnostics. |
+| [docs/MCP.md](docs/MCP.md) | MCP server: client configuration, stdio JSON-RPC protocol, 9 tools, 13 resources, safe scene modification, the compiled client example, and limits. |
+| [docs/SHADERS.md](docs/SHADERS.md) | Shader model: built-in materials, TSL `NodeMaterial` custom materials, supported Three.js material classes, compilation and cache, GLSL limits, and warm-up. |
 | [docs/QA.md](docs/QA.md) | Quality assurance: rendering, backend, shader, and visual regression tests, reference frames, thresholds, automated reports, and structured test reporters. |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Consolidated known limits: package, backends, scenes, effects, assets, worlds, physics, performance, showcase, and scope. |
 | [docs/RELEASE.md](docs/RELEASE.md) | Version 1.0.0 release criteria, 10-phase gate verification, audit fixes, install gate evidence, and license note. |
@@ -150,6 +152,7 @@ The package includes the `nexus3d` developer CLI (`dist/cli.js`, `nexus3d` bin e
 - `nexus3d build` runs the configured build command or `npm run build`.
 - `nexus3d benchmark` runs browser performance scenarios through the engine performance API and reports metrics, bottlenecks, and suggestions. `--list` prints the scenarios without launching a browser.
 - `nexus3d qa` runs rendering, backend, shader, and visual regression tests in a browser and writes a report for every run (`qa-report.json` by default). `--list` prints suites, tests, and visual cases without a browser. See [docs/QA.md](docs/QA.md).
+- `nexus3d mcp` runs a Model Context Protocol server over stdio for AI clients, exposing Nexus3D API knowledge, scene validation and inspection, diagnostics, performance benchmarks, asset catalogs, scene templates, and safe scene document changes. `--list` prints server details, tools, and resources without reading stdin. See [docs/MCP.md](docs/MCP.md) and the compiled client in [`docs/examples/mcp-client.ts`](docs/examples/mcp-client.ts).
 
 Every command supports `--json` for structured output and `--project <dir>` for a different project root. Commands exit `0` on success, `1` on validation or command failure, and `2` on usage errors. In this repository, run `npm run --silent cli -- doctor` after `npm run build:lib` (`--silent` keeps npm's banner out of stdout so `--json` output stays parseable; `node dist/cli.js doctor` also works). The full command reference, configuration schema, JSON envelope, and diagnostic catalog are in [docs/CLI.md](docs/CLI.md).
 

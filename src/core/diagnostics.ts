@@ -426,6 +426,50 @@ const DIAGNOSTICS: Record<DiagnosticCode, DiagnosticDefinition> = {
   },
 };
 
+/** @internal Catalog entry returned by diagnosticCatalog(). */
+export interface DiagnosticCatalogEntry {
+  /** Unique namespaced diagnostic id, for example `NEXUS3D-1001`. */
+  readonly id: string;
+  /** Stable diagnostic code. */
+  readonly code: DiagnosticCode;
+  /** Broad diagnostic category. */
+  readonly category: DiagnosticCategory;
+  /** Entry severity. */
+  readonly severity: DiagnosticSeverity;
+  /** Engine subsystem that owns the diagnostic. */
+  readonly subsystem: DiagnosticSubsystem;
+  /** One-line summary of the problem. */
+  readonly summary: string;
+  /** Detailed explanation of why the problem happens. */
+  readonly explanation: string;
+  /** Public APIs or API areas related to the diagnostic. */
+  readonly api: readonly string[];
+  /** Possible causes, most likely first. */
+  readonly causes: readonly string[];
+  /** Suggested solutions, safest first. */
+  readonly solutions: readonly string[];
+}
+
+/** @internal Returns every built-in structured diagnostic definition in stable code order. */
+export function diagnosticCatalog(): readonly DiagnosticCatalogEntry[] {
+  const codes = Object.keys(DIAGNOSTICS) as DiagnosticCode[];
+  return codes.map((code) => {
+    const definition = DIAGNOSTICS[code];
+    return {
+      id: definition.id,
+      code,
+      category: definition.category,
+      severity: definition.severity,
+      subsystem: definition.subsystem,
+      summary: definition.summary,
+      explanation: definition.explanation,
+      api: definition.api.slice(),
+      causes: definition.causes.slice(),
+      solutions: definition.solutions.slice(),
+    };
+  });
+}
+
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);

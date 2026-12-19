@@ -8,7 +8,9 @@ Version 1.0.0. This guide is for AI coding agents and developers who build apps 
 | --- | --- |
 | [API reference](docs/API.md) | Every public export, signature, option, default, and behavior. |
 | [Game integration guide](docs/GAME_INTEGRATION.md) | How an independent game project uses Nexus3D as its rendering foundation, with a compiled game shell. |
-| [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, and `qa` commands, project configuration, JSON output, and diagnostics. |
+| [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, `qa`, and `mcp` commands, project configuration, JSON output, and diagnostics. |
+| [MCP server](docs/MCP.md) | `nexus3d mcp`: stdio MCP server for AI clients with 9 tools, 13 resources, safe scene modification, client configuration, and the compiled client example. |
+| [Shader documentation](docs/SHADERS.md) | Built-in materials, TSL `NodeMaterial` custom materials, supported Three.js material classes, compile reports and cache, unsupported GLSL behavior, and warm-up. |
 | [Quality assurance](docs/QA.md) | `nexus3d qa`: rendering, backend, shader, and visual regression tests, reference frames, thresholds, automated reports, and structured test reporters. |
 | [Known limitations](docs/LIMITATIONS.md) | Supported scope, environment limits, dependency notes, and limits outside the library. |
 | [Recipes](docs/RECIPES.md) | Short task-focused patterns extracted from compiled examples. |
@@ -319,12 +321,30 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 
 ## Workflow for AI agents
 
-1. **Pick the subsystem.** Use the architecture map or the [API export index](docs/API.md#export-index). Read the exact options and defaults in [API.md](docs/API.md).
+1. **Pick the subsystem.** Use the architecture map or the [API export index](docs/API.md#export-index). Read the exact options and defaults in [API.md](docs/API.md). If you are connected through MCP, call `nexus3d_get_capabilities` and `nexus3d_get_api`, and read `nexus3d://docs/scene-schema` (see [MCP tools](#mcp-tools)).
 2. **Start from a compiled example.** Copy the matching file from [`docs/examples/`](docs/examples/) and change names, values, and counts. Do not invent properties that are not in the API reference or the TypeScript types.
 3. **Wire lifecycle correctly.** Create the engine, create an active scene, add a camera before rendering, start or manually call `renderFrame(dt)`, and `await nx.dispose()` on teardown.
 4. **Handle errors where work is async or user-driven.** Wrap `createNexus`, texture and asset loads, material compile, and physics startup. Use `isNexusError` and handle `ASSET_ABORTED` separately from failures.
 5. **Check types and the real build.** Run `npm run typecheck` (includes `docs/examples`), then `npm run build:guide` or the app's build. In a project with an installed `nexus3d` package, run `nexus3d doctor` and `nexus3d validate` (see [docs/CLI.md](docs/CLI.md)) to check imports, peers, scenes, assets, and configuration before browser checks. Use `--json` for machine-readable results. For engine changes, run `node dist/cli.js qa` after `npm run build:lib` to run rendering, backend, shader, and visual regression tests and write `qa-report.json` (see [docs/QA.md](docs/QA.md)).
 6. **Check the gate questions.** Does every error branch use documented codes? Does every create call have a dispose path? Does the app avoid private imports?
+
+## MCP tools
+
+When Nexus3D is available as an MCP server (`nexus3d mcp`, see [docs/MCP.md](docs/MCP.md)), use its tools instead of guessing API names or editing scene JSON by hand:
+
+| Tool | Use it for |
+| --- | --- |
+| `nexus3d_get_api` | Exact export names, option types, defaults, and signatures from `nexus3d-api.json` (optional `entry`, `kind`, `search` filters). |
+| `nexus3d_get_capabilities` | Static backends, material presets, lighting and environment presets, quality presets, shader rules, and known restrictions. Runtime values need `nx.capabilities.snapshot()` in a browser. |
+| `nexus3d_inspect_scene` | Validate a scene document (file or inline `document`) and read its cameras, lights, objects, LODs, particles, instances, resources, and dependencies. |
+| `nexus3d_validate_scene` | Validate a scene document (file or inline `document`) and get every engine issue with code, path, message, and hint. |
+| `nexus3d_get_diagnostics` | Engine error catalog (`scope: "catalog"`, default), project doctor plus project validation (`scope: "project"`), or scene issues (`scope: "scene"`). Filter with `code` or `search`. |
+| `nexus3d_get_performance` | Browser benchmark scenarios or `mode: "catalog"`. Without Playwright the benchmark returns `ok: false` with `CLI_BENCHMARK_UNAVAILABLE`. |
+| `nexus3d_get_asset_registry` | Material, lighting, environment, texture, quality, geometry, and asset-format catalogs, plus validation of configured project assets. |
+| `nexus3d_generate_scene_template` | Create a validated `minimal` or `lit` scene document; write it only with `write: true` (and `file`). |
+| `nexus3d_apply_scene_changes` | Preview or write validated scene changes (name, background, environment, rendering, cameras, lights, objects). Preview is the default; pass `write: true` to save. |
+
+Resources: `nexus3d://docs/api`, `nexus3d://docs/guide`, `nexus3d://catalog/materials`, `nexus3d://docs/shaders`, `nexus3d://docs/scene-schema`, `nexus3d://docs/errors`, `nexus3d://docs/mcp`, `nexus3d://docs/cli`, `nexus3d://docs/qa`, `nexus3d://docs/limitations`, `nexus3d://docs/performance`, `nexus3d://docs/recipes`, and `nexus3d://docs/game-integration`. File paths in tools are project-relative. The server never runs project code, and it never writes a scene that fails the engine scene validator: validate first, preview changes, then write. Writes are limited to `.json` scene files inside the project root; protected package, config, lock, TypeScript, dependency, and git paths are rejected, existing files are overwritten only when they are the source scene or a valid scene document, and links that resolve outside the project root are rejected. Limits are listed in [docs/MCP.md](docs/MCP.md#limits).
 
 ## Task shortcuts
 

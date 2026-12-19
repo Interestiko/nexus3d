@@ -1,6 +1,6 @@
 # Nexus3D CLI
 
-The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, runs the project build command, runs browser performance benchmarks, and runs automated rendering, backend, shader, and visual regression QA tests. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code.
+The `nexus3d` command-line tool checks a Nexus3D project, inspects the public API and scene documents, validates imports/scenes/assets, generates scene templates, runs the project build command, runs browser performance benchmarks, runs automated rendering, backend, shader, and visual regression QA tests, and serves the Model Context Protocol (MCP) over stdio for AI clients. It is a non-interactive developer tool: every option is passed as an argument, every result goes to stdout or stderr, and every failure has a stable exit code and diagnostic code. The MCP server has its own guide in [docs/MCP.md](MCP.md).
 
 The CLI is part of the `nexus3d` package (`dist/cli.js`, exposed as the `nexus3d` bin entry). It does not add public exports to the `nexus3d` or `nexus3d/physics` API and does not change `nexus3d-api.json`.
 
@@ -16,6 +16,8 @@ node dist/cli.js benchmark --list
 node dist/cli.js benchmark --scenario baseline --frames 30 --warmup 5 --json
 node dist/cli.js qa --list
 node dist/cli.js qa --backend webgl2 --json
+node dist/cli.js mcp --list
+node dist/cli.js mcp --list --json
 ```
 
 `node dist/cli.js ...` and `npm run --silent cli -- ...` print only CLI output. Without `--silent`, npm prints its own `> nexus3d@1.0.0 cli` banner to stdout, which breaks JSON parsing.
@@ -47,6 +49,7 @@ Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands 
 | `nexus3d build [--dry-run]` | Run the configured build command or `npm run build`. |
 | `nexus3d benchmark [options]` | Run browser performance scenarios and report metrics, bottlenecks, and suggestions. |
 | `nexus3d qa [options]` | Run rendering, backend, shader, and visual regression tests and write an automated report. |
+| `nexus3d mcp [--list]` | Run the Model Context Protocol server over stdio, or list its tools and resources. |
 | `nexus3d version` | Print the package version. |
 | `nexus3d help [command...]` | Print general or command-specific help. |
 
@@ -55,6 +58,8 @@ Use `nexus3d help` or `nexus3d <command> --help` for short usage text. Commands 
 `nexus3d benchmark` runs built-in browser performance scenarios through the public engine performance API. `--list` prints the scenario catalog without loading an engine or launching a browser; a full run requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. See [`benchmark`](#benchmark).
 
 `nexus3d qa` runs automated rendering, backend, shader, and visual regression tests in a browser and writes a structured JSON report on every run, including failures and unavailable-toolchain runs. `--list` prints suites, tests, visual cases, defaults, and limits without a browser; a full run requires a built engine with `dist/qa-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. See [`qa`](#qa) and [docs/QA.md](QA.md).
+
+`nexus3d mcp` serves the Model Context Protocol over stdio for AI clients. `--list` prints server details, 9 tools, and 13 resources as a normal CLI result; without `--list` the process reads newline-delimited JSON-RPC 2.0 from stdin and writes one response per line to stdout, then exits `0` when stdin closes. No new dependency is needed. See [`mcp`](#mcp) and [docs/MCP.md](MCP.md).
 
 ## Global options
 
@@ -299,6 +304,31 @@ Failure handling:
 
 `--list` JSON `data` contains `suites` (name, title, description, tests with `id` and `name`), `visualCases` (`caseName`, `file`, `description`), `defaults`, and `limits` (`backends`, `suites`, and `visual` with `width`, `height`, and `thresholds`). A full run's `data` is the report object described in [docs/QA.md](QA.md#automated-reports).
 
+### `mcp`
+
+```bash
+nexus3d mcp [--list] [--json] [--project <dir>]
+```
+
+Runs the Model Context Protocol server over stdio so AI clients can use Nexus3D tools and resources. The server is built on Node.js streams and `readline` and adds no dependency. In serve mode stdout carries protocol messages only; the CLI's JSON envelope and human output are not used, and `--json` applies only to `--list`.
+
+| Option | Meaning |
+| --- | --- |
+| `--list` | Print server info, tool definitions, and resource definitions as a normal CLI result and exit. With `--json`, the envelope `data` has `server`, `tools`, and `resources`. |
+| `--project <dir>` | Project root that bounds file paths in tools. Default: current directory. |
+
+Serve mode:
+
+- Reads newline-delimited JSON-RPC 2.0 messages from stdin, one per line, and writes one JSON response line per request to stdout. Empty lines are ignored. Notifications (messages without `id`, and methods starting with `notifications/`) get no response. Batch arrays return error `-32600`. When stdin closes, the server exits `0`; a fatal stream error writes to stderr and exits `1`.
+- Supports MCP protocol versions `2025-06-18` (latest), `2025-03-26`, and `2024-11-05`. `initialize` echoes a supported requested version and otherwise selects the latest. `serverInfo.name` is `nexus3d` and `serverInfo.version` is the CLI package version.
+- Methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, and `resources/read`. Unknown methods return `-32601`. JSON-RPC errors use the standard codes: `-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params or unknown tool, `-32002` resource not found, and `-32603` internal error.
+- Tools return `content` with one JSON text block, `structuredContent` with the same payload object, and `isError: true` when the payload has `ok: false` or the tool raised an error. Tool errors have `ok: false` and `error: { code, message, path?, hint? }`.
+- Tools (9): `nexus3d_get_api`, `nexus3d_get_capabilities`, `nexus3d_inspect_scene`, `nexus3d_validate_scene`, `nexus3d_get_diagnostics`, `nexus3d_get_performance`, `nexus3d_get_asset_registry`, `nexus3d_generate_scene_template`, and `nexus3d_apply_scene_changes`. The last two write scene JSON only when `write: true` and only inside the project root; `nexus3d_apply_scene_changes` is a preview by default and validates the source and the result with the engine scene validator.
+- Resources (13): `nexus3d://docs/api`, `nexus3d://docs/guide`, `nexus3d://catalog/materials`, `nexus3d://docs/shaders`, `nexus3d://docs/scene-schema`, `nexus3d://docs/errors`, `nexus3d://docs/mcp`, `nexus3d://docs/cli`, `nexus3d://docs/qa`, `nexus3d://docs/limitations`, `nexus3d://docs/performance`, `nexus3d://docs/recipes`, and `nexus3d://docs/game-integration`. Documentation files are read from the resolved engine install; generated resources use the engine API metadata and constants.
+- Scene tools load the bundled scene validator on demand; if its `three` peer cannot be loaded, they return a tool error with `error.code: "scene-validator-unavailable"`. `nexus3d_get_performance` runs the benchmark in a browser only in `benchmark` mode; `mode: "catalog"` lists scenarios without a browser, and a missing benchmark toolchain returns `ok: false` with `CLI_BENCHMARK_UNAVAILABLE` or `CLI_BENCHMARK_FAILED`.
+
+`mcp` adds no CLI diagnostic codes of its own; protocol-level failures use JSON-RPC errors and tool argument failures use tool error payloads. `nexus3d mcp --list` uses the normal envelope and exit codes. Client configuration, the full tool and resource reference, the safe scene change schema, and limits are in [docs/MCP.md](MCP.md).
+
 ### `version` and `help`
 
 ```bash
@@ -307,7 +337,7 @@ nexus3d help [command...]
 nexus3d <command> --help
 ```
 
-`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `benchmark`, `qa`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
+`version` prints `nexus3d <version>`. `help` accepts topics such as `doctor`, `inspect`, `inspect project`, `inspect api`, `inspect scene`, `validate`, `validate project`, `validate scene`, `build`, `benchmark`, `qa`, `mcp`, `generate`, and `generate scene`. An unknown help topic is a usage error (exit `2`).
 
 ## Project configuration
 
@@ -380,7 +410,7 @@ Envelope fields:
 | `schemaVersion` | Envelope schema version, `"1.0"`. |
 | `tool` | Always `"nexus3d"`. |
 | `toolVersion` | Version of the CLI package (`package.json`). |
-| `command` | Normalized command name: `doctor`, `inspect project`, `inspect api`, `inspect scene`, `validate project`, `validate scene`, `generate scene`, `build`, `version`, `help`, or `help <topic>`. Unknown commands use the raw command token. |
+| `command` | Normalized command name: `doctor`, `inspect project`, `inspect api`, `inspect scene`, `validate project`, `validate scene`, `generate scene`, `build`, `benchmark`, `qa`, `mcp`, `version`, `help`, or `help <topic>`. Unknown commands use the raw command token. |
 | `ok` | `true` only when `exitCode` is `0` and there are no error diagnostics. |
 | `exitCode` | The process exit code (`0`, `1`, or `2`). |
 | `projectRoot` | Absolute project root for project-aware commands, or `null` for help/version and pre-dispatch usage errors. |
@@ -403,6 +433,7 @@ Every diagnostic has `code`, `severity` (`error`, `warning`, or `info`), `catego
 | `generate scene` | `template`, `name`, `file` (relative path or `null` for stdout), `written`, `document`. |
 | `build` | `command`, `source`, `cwd`, `dryRun`, `executed`, `exitCode`, `stdout`, `stderr`. |
 | `qa` | With `--list`: `suites`, `visualCases`, `defaults`, `limits`. Full run: the automated report (`schemaVersion`, `tool`, `toolVersion`, `generatedAt`, `durationMs`, `requestedBackend`, `requestedSuites`, `backend`, `browser`, `environment`, `references`, `reportFile`, `tests[]`, `summary`, `warnings[]`, `errorCodes`, `diagnostics`, `visual`). |
+| `mcp` | With `--list`: `server` (`name`, `version`, `transport`, `framing`, `protocolVersions`, `latestProtocolVersion`, `projectRoot`, `instructions`), `tools[]` (`name`, `title`, `description`, `inputSchema`, `annotations`), `resources[]` (`uri`, `name`, `title`, `description`, `mimeType`). Serve mode prints no envelope. |
 | `version` | `name`, `version`. |
 | `help` | `topic`, `text`. |
 
@@ -503,6 +534,7 @@ The CLI delivers the commands above, project and API inspection, validation, JSO
 
 - **`nexus3d benchmark` needs a browser toolchain.** It requires a built engine with `dist/benchmark-harness.js`, the `three` peer, Playwright (`@playwright/test` or `playwright`), and Chrome or Playwright Chromium. It runs four fixed built-in browser scenarios, not arbitrary project scenes, and uses a temporary local server on `127.0.0.1`. Results depend on hardware, browser, and headless frame pacing. A clean project without Playwright exits `1` with `CLI_BENCHMARK_UNAVAILABLE`; `--list` works without these requirements.
 - **`nexus3d qa` needs a browser toolchain and fixed scenes.** It requires a built engine with `dist/qa-harness.js`, the `three` peer, Playwright, and Chrome or Playwright Chromium. It runs 27 built-in tests over fixed scenes, not project scenes. Visual references are 480 x 360 PNG frames stored per backend in `qa/references`; comparison thresholds tolerate small device and backend differences, but frames depend on browser, GPU, driver, and color management. Regenerate and inspect references on new hardware with `--update-references`. Device-loss recovery is tested by disposing and recreating the engine; there is no in-place recovery. A clean project without Playwright exits `1` with `CLI_QA_UNAVAILABLE` after writing an unavailable report; `--list` works without these requirements.
+- **`nexus3d mcp` is stdio-only and scene-JSON scoped.** It serves one client over newline-delimited JSON-RPC 2.0 with no HTTP/SSE transport, prompts, sampling, subscriptions, progress, logging, or batch requests. It exposes static catalogs and file data only: runtime capability snapshots, live registry entries, asset loading, and shader compilation need a browser engine. Its only writes are `.json` scene files created or changed with `write: true` inside the project root after engine validation; non-JSON, protected package/lock/config/TypeScript, `node_modules`, and `.git` paths are rejected, existing files are only overwritten when they are the source scene or a valid scene document, and links that resolve outside the project root are rejected. Source files, configuration, and assets are never edited. The change set covers name, background, environment, rendering, cameras, lights, and objects only; particles, LOD groups, instances, and resource tables have no change operations. Scene tools need the bundled validator's `three` peer and otherwise return `scene-validator-unavailable`. `nexus3d_get_performance` needs the browser benchmark toolchain and otherwise returns `ok: false` with `CLI_BENCHMARK_UNAVAILABLE`. See [docs/MCP.md](MCP.md).
 - **No public CLI exports.** The CLI is an internal tool and adds no `nexus3d` or `nexus3d/physics` exports. `nexus3d-api.json` is the generated metadata for the engine API, including the Phase E performance types and methods.
 - **Installed package only.** The `nexus3d` bin and `docs/CLI.md` are included in the package `files`; the package is not published to the npm registry yet. In this repository use `node dist/cli.js` or `npm run --silent cli -- <args>`.
 - **Static checks only.** Project validation does not typecheck the project, bundle it, render it, or check browser/GPU availability. Scene commands need the `three` peer available to the CLI's bundled scene validator; without it they report `CLI_SCENE_VALIDATOR_UNAVAILABLE`.
@@ -511,4 +543,4 @@ The CLI delivers the commands above, project and API inspection, validation, JSO
 - **Fixed templates.** `generate scene` offers `minimal` and `lit` only.
 - **Project configuration only.** `nexus3d.config.json` schema `1.0` has fixed fields and no environment variable or per-command overrides.
 
-More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts`, `tests/unit/cli-benchmark.test.ts`, `tests/unit/cli-qa.test.ts`, `tests/unit/qa-compare.test.ts`, and `tests/unit/qa-report.test.ts`; browser coverage for `benchmark` and `qa` is in `tests/browser/phase-e.spec.ts` and `tests/browser/phase-f.spec.ts`. The install gate runs the installed CLI against clean core and physics projects, including `benchmark --list --json`, the missing-Playwright `CLI_BENCHMARK_UNAVAILABLE` path, `qa --list --json`, and the missing-Playwright `CLI_QA_UNAVAILABLE` path with its written report file. Full QA documentation is in [docs/QA.md](QA.md).
+More general engine limits are in [docs/LIMITATIONS.md](LIMITATIONS.md#developer-tooling). Test coverage for the CLI is in `tests/unit/cli.test.ts`, `tests/unit/cli-benchmark.test.ts`, `tests/unit/cli-qa.test.ts`, `tests/unit/qa-compare.test.ts`, and `tests/unit/qa-report.test.ts`; MCP coverage is in `tests/unit/mcp-scene.test.ts`, `tests/unit/cli-mcp.test.ts`, and `tests/browser/phase-g.spec.ts`; browser coverage for `benchmark` and `qa` is in `tests/browser/phase-e.spec.ts` and `tests/browser/phase-f.spec.ts`. The install gate runs the installed CLI against clean core and physics projects, including `benchmark --list --json`, the missing-Playwright `CLI_BENCHMARK_UNAVAILABLE` path, `qa --list --json`, the missing-Playwright `CLI_QA_UNAVAILABLE` path with its written report file, `mcp --list --json`, and a real MCP stdio handshake with scene validation, performance catalog and unavailable paths, and a validated scene write. Full QA documentation is in [docs/QA.md](QA.md) and MCP documentation is in [docs/MCP.md](MCP.md).

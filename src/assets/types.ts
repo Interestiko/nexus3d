@@ -7,6 +7,9 @@ import type { NexusScene } from '../scene/types.js';
 /** Container formats recognized by the asset pipeline. */
 export type AssetFormat = 'gltf' | 'glb';
 
+/** @internal Container formats recognized by the asset pipeline, in display order. */
+export const ASSET_FORMATS: readonly AssetFormat[] = ['glb', 'gltf'];
+
 /** Directory layout or explicit files for local decoders. */
 export interface AssetDecoderPaths {
   /** Directory that holds the Draco decoder files. */

@@ -38,6 +38,9 @@ export const COMMAND_OPTION_SPECS = {
     report: { takesValue: true },
     list: { takesValue: false },
   },
+  mcp: {
+    list: { takesValue: false },
+  },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, CommandOptionSpec>>>>;
 
 function valueOptionNames(spec: Readonly<Record<string, CommandOptionSpec>>): string[] {

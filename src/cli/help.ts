@@ -14,6 +14,7 @@ Commands:
   build [--dry-run]          Run the configured build command
   benchmark [options]        Run browser performance scenarios and report bottlenecks and suggestions
   qa [options]               Run rendering, backend, shader, and visual regression tests and write a report
+  mcp [--list]               Run the Model Context Protocol server over stdio for AI clients, or list its tools and resources
   generate scene <file>      Write a scene document template; use "-" or --stdout for stdout
   version                    Print the Nexus3D version
 
@@ -145,6 +146,37 @@ peer, Playwright (@playwright/test or playwright), and Chrome or Playwright
 Chromium. Without them it exits 1 with CLI_QA_UNAVAILABLE. A failed test exits
 1 with CLI_QA_FAILED. A missing reference image skips the test with a
 CLI_QA_REFERENCE_MISSING warning. Every run writes the structured report.
+`,
+  mcp: `Usage: nexus3d mcp [--list] [--json] [--project <dir>]
+
+Runs a Model Context Protocol (MCP) server over stdio so AI clients can use
+Nexus3D tools and resources. Without --list the process reads newline-delimited
+JSON-RPC 2.0 messages from stdin and writes one JSON response per line to
+stdout, then exits 0 when stdin closes. stdout carries protocol messages only;
+never print other output there.
+
+Supported MCP protocol versions: 2025-06-18 (latest), 2025-03-26, 2024-11-05.
+Methods: initialize, ping, tools/list, tools/call, resources/list,
+resources/read. Notifications such as notifications/initialized are accepted
+with no response.
+
+Options:
+  --list                     Print server info, tools, and resources as a normal
+                             CLI result (human text, or JSON with --json)
+  --project <dir>            Project root that bounds file paths in tools
+
+Tools: nexus3d_get_api, nexus3d_get_capabilities, nexus3d_inspect_scene,
+nexus3d_validate_scene, nexus3d_get_diagnostics, nexus3d_get_performance,
+nexus3d_get_asset_registry, nexus3d_generate_scene_template, and
+nexus3d_apply_scene_changes (preview by default; writes only with write: true).
+
+Resources: nexus3d://docs/api, docs/guide, catalog/materials, docs/shaders,
+docs/scene-schema, docs/errors, docs/mcp, docs/cli, docs/qa, docs/limitations,
+docs/performance, docs/recipes, and docs/game-integration.
+
+The server uses the project's installed Nexus3D engine or API metadata, or the
+CLI package when the project has no engine install. It needs no extra
+dependencies. See docs/MCP.md for client configuration and examples.
 `,
   generate: `Usage: nexus3d generate scene <file|-> [options]
 
