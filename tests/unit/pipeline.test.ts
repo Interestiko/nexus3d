@@ -530,6 +530,34 @@ describe('Pipeline cost measurement', () => {
     expect(pipeline.snapshot().effects).toEqual([]);
   });
 
+  it('rejects with DISPOSED when disposed during measurement and restores state', async () => {
+    const scene = {} as never;
+    const camera = {} as never;
+    let paused = 0;
+    let resumed = 0;
+    const adapter: PipelineMeasurementAdapter = {
+      getActiveScene: () => scene,
+      getActiveCamera: () => camera,
+      getActiveParticles: () => [],
+      pauseLoop: () => {
+        paused += 1;
+      },
+      resumeLoop: () => {
+        resumed += 1;
+      },
+    };
+    const { pipeline, renderer } = makePipeline(() => false, adapter);
+    const pending = pipeline.measureCost({ frames: 1, warmup: 0, effects: ['particles'] });
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    pipeline.dispose();
+
+    await expect(pending).rejects.toMatchObject({ code: 'DISPOSED' });
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    expect(paused).toBe(1);
+    expect(resumed).toBe(1);
+    expectNexusError(() => pipeline.configure({ bloom: true }), 'DISPOSED');
+  });
+
   it('reports absent particles and rejects invalid measurement requests', async () => {
     const scene = {} as never;
     const camera = {} as never;

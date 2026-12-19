@@ -309,6 +309,7 @@ export class Pipeline implements PipelineApi {
       config: ResolvedPipelineOptions,
       applyParticles: () => void,
     ): Promise<number> => {
+      this.assertAlive();
       this.config = cloneConfig(config);
       this.autoFallback = false;
       this.disposeChain();
@@ -317,17 +318,21 @@ export class Pipeline implements PipelineApi {
         // Prime the chain so construction and first-use setup never land in a timed frame.
         this.render(scene, camera);
         await nextFrame();
+        this.assertAlive();
         for (let index = 0; index < warmup; index += 1) {
           this.render(scene, camera);
           await nextFrame();
+          this.assertAlive();
         }
         let total = 0;
         for (let index = 0; index < frames; index += 1) {
           const start = now();
           this.render(scene, camera);
           await this.flushGpu();
+          this.assertAlive();
           total += now() - start;
           await nextFrame();
+          this.assertAlive();
         }
         return total / frames;
       } finally {

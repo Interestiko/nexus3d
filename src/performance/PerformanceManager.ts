@@ -51,6 +51,7 @@ export type PerformanceRendererInfo = PerformanceRendererSnapshot;
 export interface PerformanceWarmUpTarget {
   scene: ThreeScene;
   camera: PerspectiveCamera;
+  sceneHandle: NexusScene;
 }
 
 /** Engine services used by the performance manager. */
@@ -277,15 +278,15 @@ export class PerformanceManager implements PerformanceApi {
     if (resolved.materials) {
       materials = await this.adapter.compileMaterials();
     }
-    if (this.disposedFlag || this.adapter.isEngineDisposed()) {
-      throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
-        hint: 'Create a new instance with createNexus().',
-      });
-    }
+    this.assertAlive();
+    // Re-resolve after the await so a scene or camera disposed during compilation is rejected.
+    const currentTarget = resolved.materials
+      ? this.adapter.resolveWarmUpTarget(target.sceneHandle)
+      : target;
     let frames = 0;
     if (resolved.pipeline) {
       for (let index = 0; index < resolved.frames; index += 1) {
-        this.adapter.renderWarmUpFrame(target);
+        this.adapter.renderWarmUpFrame(currentTarget);
         frames += 1;
       }
     }

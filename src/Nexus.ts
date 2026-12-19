@@ -348,7 +348,7 @@ export class Nexus {
               hint: 'Add a camera with scene.cameras.add().',
             });
           }
-          return { scene: resolved.nativeScene, camera };
+          return { scene: resolved.nativeScene, camera, sceneHandle: scene };
         }
         const active = this.sceneManager.active;
         if (active === null) {
@@ -363,7 +363,7 @@ export class Nexus {
             hint: 'Add a camera with scene.cameras.add().',
           });
         }
-        return { scene: resolved.nativeScene, camera };
+        return { scene: resolved.nativeScene, camera, sceneHandle: active };
       },
       renderWarmUpFrame: (target) => {
         this.pipelineImpl.render(target.scene, target.camera);

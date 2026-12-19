@@ -278,8 +278,12 @@ Reviewed on 2026-12-17. These results were recorded for the 0.10.0 release and r
   backend plus navigation) covering scenes, tiers, presets, orbit and zoom, all effect toggles,
   quality, landscape weather/time, scene switching, capture mode, PNG download, exit and orbit
   restore, URL parameters and fallbacks, repeatability, and links from the other demos.
-  `npm run verify` passed typecheck, 218 unit tests, the library/demo/guide builds, the install
-  gate, and the full browser suite (111 passed). See `CHANGELOG.md` for the release summary.
+  `npm run verify` passed typecheck, the library/demo/guide builds, the install gate, and the
+  full browser suite (111 passed at the 1.0.0 release; the final production audit on 2026-12-19
+  passed 381 unit tests and 120 browser tests in 4.8 minutes; details are in
+  [RELEASE.md](RELEASE.md#final-production-audit-2026-12-19)).
+  See [RELEASE.md](RELEASE.md#final-production-audit-2026-12-19) for the final audit record and
+  `CHANGELOG.md` for the release summary.
 - **Install gate:** `npm run test:install` passed; clean core and physics projects installed
   offline from local tarballs, typechecked with `NodeNext` and `Bundler`, built, and rendered in
   Chrome on WebGPU and WebGL2.

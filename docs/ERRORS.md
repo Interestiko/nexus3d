@@ -117,7 +117,7 @@ Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts).
 
 ## `TEXTURE_LOAD_FAILED`
 
-- **Cause:** `nx.textures.load(url)` could not download or decode the image.
+- **Cause:** `nx.textures.load(url)` could not download or decode the image. If the engine is disposed while a load is pending, the load rejects with `DISPOSED` instead and does not record a failed texture entry.
 - **Path:** `texture.url`
 - **Fix:** Check that the URL is reachable, has CORS headers when cross-origin, and points to a supported image format. Retry with a corrected URL or catch the rejection and show fallback content.
 - **Example:** [errors.ts](examples/errors.ts) and [materials.ts](examples/materials.ts).
@@ -166,7 +166,7 @@ Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts).
 
 ## `ASSET_ABORTED`
 
-- **Cause:** The `AbortSignal` passed in `AssetLoadOptions.signal` was aborted, or the engine was disposed while a load was pending.
+- **Cause:** The `AbortSignal` passed in `AssetLoadOptions.signal` was aborted. If the engine is disposed while a load is pending, the load rejects with `DISPOSED` instead and does not record a missing asset.
 - **Path:** `asset.url`
 - **Fix:** Do not abort loads that are still needed. Handle the rejection when cancellation is expected. To retry, call `nx.assets.load()` again with a fresh `AbortController.signal` and a live engine. If other callers share the download, they continue; only the aborted caller rejects.
 - **Example:** [errors.ts](examples/errors.ts) and [assets.ts](examples/assets.ts).

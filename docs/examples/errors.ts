@@ -75,7 +75,7 @@ const catalog: Record<NexusErrorCode, { cause: string; fix: string }> = {
     fix: 'Export a glTF 2.0 file with supported extensions, or convert the unsupported feature.',
   },
   ASSET_ABORTED: {
-    cause: 'The load AbortSignal was aborted or the engine was disposed.',
+    cause: 'The load AbortSignal was aborted. Engine disposal during a load rejects with DISPOSED instead.',
     fix: 'Do not abort a load you need; retry with a new AbortController if cancellation was intended.',
   },
 };

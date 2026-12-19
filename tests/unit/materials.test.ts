@@ -606,6 +606,59 @@ describe('MaterialLibrary custom materials and compile cache', () => {
     });
   });
 
+  it('rejects with DISPOSED when the library or a custom handle is disposed during compile', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { library } = makeLibrary({
+      compileImpl: async () => {
+        await gate;
+      },
+    });
+    const builtIn = library.create({ name: 'Pending built-in', preset: 'metal' });
+    const pendingBuiltIn = library.compile(builtIn);
+    library.disposeAll();
+    release();
+    await expectRejects(pendingBuiltIn, 'DISPOSED');
+    expect(library.snapshot().shaderCache.entries).toBe(0);
+
+    let releaseCustom: () => void = () => undefined;
+    const customGate = new Promise<void>((resolve) => {
+      releaseCustom = resolve;
+    });
+    const second = makeLibrary({
+      compileImpl: async () => {
+        await customGate;
+      },
+    });
+    const custom = second.library.createCustom(new MeshStandardMaterial(), { name: 'Pending custom' });
+    const pendingCustom = second.library.compile(custom);
+    second.library.disposeCustom(custom);
+    releaseCustom();
+    await expectRejects(pendingCustom, 'DISPOSED', 'material');
+    expect(second.library.snapshot().shaderCache.entries).toBe(0);
+
+    let releaseEngine: () => void = () => undefined;
+    const engineGate = new Promise<void>((resolve) => {
+      releaseEngine = resolve;
+    });
+    let engineDisposed = false;
+    const third = makeLibrary({
+      disposed: () => engineDisposed,
+      compileImpl: async () => {
+        await engineGate;
+        throw new Error('compile interrupted by disposal');
+      },
+    });
+    const engineHandle = third.library.create({ name: 'Pending engine disposal', preset: 'metal' });
+    const pendingEngine = third.library.compile(engineHandle);
+    engineDisposed = true;
+    releaseEngine();
+    await expectRejects(pendingEngine, 'DISPOSED');
+    expect(third.library.snapshot().shaderCache.entries).toBe(0);
+  });
+
   it('compiles with a probe scene when no active scene exists', async () => {
     const { library, compileAsync } = makeLibrary({ backend: 'webgpu' });
     const handle = library.create({ name: 'Offline material', preset: 'metal' });

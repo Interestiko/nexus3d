@@ -1,4 +1,5 @@
 import { PerspectiveCamera } from 'three';
+import { NexusError } from '../core/errors.js';
 import { createId } from '../core/ids.js';
 import { invalid, readNumber } from '../core/validation.js';
 import type { NexusCamera } from './types.js';
@@ -40,6 +41,7 @@ export class CameraHandle implements NexusCamera {
   }
 
   setPosition(x: number, y: number, z: number): this {
+    this.assertAlive();
     this.camera.position.set(
       readNumber(x, 'camera.position.x'),
       readNumber(y, 'camera.position.y'),
@@ -49,6 +51,7 @@ export class CameraHandle implements NexusCamera {
   }
 
   lookAt(x: number, y: number, z: number): this {
+    this.assertAlive();
     this.camera.lookAt(
       readNumber(x, 'camera.lookAt.x'),
       readNumber(y, 'camera.lookAt.y'),
@@ -58,12 +61,14 @@ export class CameraHandle implements NexusCamera {
   }
 
   setFov(fov: number): this {
+    this.assertAlive();
     this.camera.fov = readNumber(fov, 'camera.fov', { min: 1, max: 179 });
     this.camera.updateProjectionMatrix();
     return this;
   }
 
   setNear(near: number): this {
+    this.assertAlive();
     const value = readNumber(near, 'camera.near', { min: 0.001 });
     if (value >= this.camera.far) {
       throw invalid('camera.near', 'camera.near must be less than camera.far.', 'Decrease near or increase far.');
@@ -74,6 +79,7 @@ export class CameraHandle implements NexusCamera {
   }
 
   setFar(far: number): this {
+    this.assertAlive();
     const value = readNumber(far, 'camera.far', { min: 0.002 });
     if (value <= this.camera.near) {
       throw invalid('camera.far', 'camera.far must be greater than camera.near.', 'Increase far or decrease near.');
@@ -84,6 +90,7 @@ export class CameraHandle implements NexusCamera {
   }
 
   setAspect(aspect: number): void {
+    this.assertAlive();
     this.camera.aspect = readNumber(aspect, 'camera.aspect', { min: 0.0001 });
     this.camera.updateProjectionMatrix();
   }
@@ -92,5 +99,13 @@ export class CameraHandle implements NexusCamera {
     if (this.disposedFlag) return;
     this.disposedFlag = true;
     this.onDispose(this);
+  }
+
+  private assertAlive(): void {
+    if (this.disposedFlag) {
+      throw new NexusError('DISPOSED', 'This camera is disposed.', {
+        hint: 'Add a new camera with scene.cameras.add().',
+      });
+    }
   }
 }

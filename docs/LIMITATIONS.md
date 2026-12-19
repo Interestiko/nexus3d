@@ -62,7 +62,7 @@ Version 1.0.0. This page collects the supported scope and known limits of Nexus3
 ## Assets and animations
 
 - **Formats:** glTF 2.0 (`.gltf`) and binary glTF (`.glb`) only. FBX, OBJ, USD, and other formats are not supported.
-- **Compressed assets:** Draco, KTX2, and Meshopt decoding require the deocder files in the game's public folder and a correct `decoderPath`. The package does not bundle decoder binaries or download them at runtime.
+- **Compressed assets:** Draco, KTX2, and Meshopt decoding require the decoder files in the game's public folder and a correct `decoderPath`. The package does not bundle decoder binaries or download them at runtime.
 - **Load options:** cache keys, headers, progress, and `AbortSignal` are supported. Streaming LOD, texture transcoding policy, and GPU texture compression selection are not exposed.
 - **Procedural animation tracks** cover position, rotation, scale, and visibility. Morph weights, material animation, and direct skeletal bone control are not exposed. Asset skeletal clips play through the asset instance mixer. Do not mix asset instance clip playback and an asset animation player on one instance.
 - **Asset mutation:** loaded asset templates share materials and geometries between instances. Per-instance material replacement is not part of the public API; clone in game code with advanced access to `instance.object` if needed.

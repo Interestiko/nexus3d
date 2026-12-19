@@ -739,6 +739,24 @@ describe('Nexus performance integration', () => {
     await nx.dispose();
   });
 
+  it('rejects warm-up when the target scene is disposed during material compile', async () => {
+    const { nx, render, compileAsync } = makeNexus();
+    const scene = nx.scenes.create({ name: 'Warm target' });
+    scene.cameras.add();
+    const material = nx.materials.create({ color: '#ffffff' });
+    scene.objects.add({ geometry: { type: 'box' }, material });
+    compileAsync.mockImplementationOnce(async () => {
+      scene.dispose();
+    });
+
+    await expect(nx.performance.warmUp({ scene, frames: 2 })).rejects.toMatchObject({
+      code: 'SCENE_DISPOSED',
+    });
+    expect(render).not.toHaveBeenCalled();
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+    await nx.dispose();
+  });
+
   it('rejects warm-up without an active camera and rejects calls after disposal', async () => {
     const { nx } = makeNexus();
     await expect(nx.performance.warmUp()).rejects.toMatchObject({ code: 'NO_ACTIVE_CAMERA' });

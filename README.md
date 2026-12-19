@@ -96,7 +96,7 @@ Phase H completes the AI documentation and distribution layer. It adds no public
 
 ### API changes in 1.0.0
 
-- No public export was removed or renamed from 0.10.0. All 224 public exports are unchanged.
+- No public export was removed or renamed from 0.10.0. At the 1.0.0 release, all 224 public exports were unchanged; the later Phase A–H work added exports, so the current package has 322 documented exports (302 core + 20 physics).
 - `nx.renderFrame(deltaSeconds)` now validates `deltaSeconds` as a finite number of 0 or more and throws `INVALID_OPTION` with path `renderFrame.deltaSeconds` for other values. The default `0` and all previous valid calls are unchanged.
 - Package exports add an explicit `default` condition that points to the same file as `import`. The `types` and `import` conditions are unchanged.
 

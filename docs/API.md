@@ -668,7 +668,7 @@ Example: [asset-intelligence.ts](examples/asset-intelligence.ts).
 
 `nx.textures.create(options)` generates a procedural texture. `ProceduralTextureOptions`: `type` (`checker`, `gradient`, `noise`, `normal`), `name?`, `width?`/`height?` (integer `1` to `1024`, default `64`; height defaults to width), `cells?` (integer `1` to `64`, default `8`), `colorA?`, `colorB?`, `strength?` (`0` to `10`, default `1`), `repeat?` (`[u, v]`, default `[1, 1]`), `offset?` (default `[0, 0]`), and `wrap?` (`repeat` default, or `clamp`).
 
-`nx.textures.load(url, options?)` loads an image texture and rejects with `TEXTURE_LOAD_FAILED` (path `texture.url`) when loading or decoding fails. `TextureLoadOptions`: `name?`, `repeat?`, `offset?`, `wrap?`. An empty or non-string URL rejects with `INVALID_OPTION`.
+`nx.textures.load(url, options?)` loads an image texture and rejects with `TEXTURE_LOAD_FAILED` (path `texture.url`) when loading or decoding fails. If the engine is disposed before the load finishes, it rejects with `DISPOSED`, disposes a late-arriving texture, and leaves no failed texture entry. `TextureLoadOptions`: `name?`, `repeat?`, `offset?`, `wrap?`. An empty or non-string URL rejects with `INVALID_OPTION`.
 
 `NexusTexture`: `id`, `name`, `width`, `height`, `source` (`procedural` or `loaded`), `disposed`, and `dispose()`. Map slots choose color space: color maps and environment textures use sRGB; data maps use linear data. `nx.textures.list()` includes disposed handles; `snapshot()` returns `{ count, live, procedural, loaded }`. Using a disposed texture throws `DISPOSED`; using a texture from another engine throws `UNKNOWN_TEXTURE`.
 

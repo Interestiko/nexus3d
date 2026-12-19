@@ -330,6 +330,23 @@ describe('SceneObject', () => {
     expect(asObject(object).mesh.visible).toBe(true);
   });
 
+  it('rejects transform and visibility updates after dispose', () => {
+    const scene = makeScene();
+    const object = scene.objects.add({ geometry: { type: 'box' } });
+    object.dispose();
+
+    for (const update of [
+      () => object.setPosition(1, 2, 3),
+      () => object.setRotation(0, 90, 0),
+      () => object.setScale(2, 2, 2),
+      () => object.setVisible(false),
+    ]) {
+      expect(update).toThrowError(expect.objectContaining({ code: 'DISPOSED' }));
+    }
+    expect(asObject(object).mesh.position.toArray()).toEqual([0, 0, 0]);
+    expect(asObject(object).mesh.visible).toBe(true);
+  });
+
   it('disposes once', () => {
     const scene = makeScene();
     const object = scene.objects.add({ geometry: { type: 'plane' } });
@@ -404,6 +421,28 @@ describe('CameraHandle', () => {
     expect(() => camera.setFov(0)).toThrow(NexusError);
     expect(() => camera.setNear(20)).toThrow(NexusError);
     expect(() => camera.setFar(0.5)).toThrow(NexusError);
+  });
+
+  it('rejects updates after the camera is disposed', () => {
+    const scene = makeScene();
+    const camera = scene.cameras.add({ fov: 50, near: 0.1, far: 100 });
+    const initialAspect = camera.aspect;
+    const internal = asCamera(camera);
+    camera.dispose();
+
+    for (const update of [
+      () => camera.setPosition(1, 2, 3),
+      () => camera.lookAt(0, 1, 0),
+      () => camera.setFov(70),
+      () => camera.setNear(1),
+      () => camera.setFar(200),
+      () => internal.setAspect(2),
+    ]) {
+      expect(update).toThrowError(expect.objectContaining({ code: 'DISPOSED' }));
+    }
+    expect(camera.fov).toBe(50);
+    expect(camera.aspect).toBe(initialAspect);
+    expect(internal.camera.aspect).toBe(initialAspect);
   });
 
   it('disposes once', () => {

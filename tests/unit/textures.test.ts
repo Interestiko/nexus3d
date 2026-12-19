@@ -6,7 +6,9 @@ import {
   NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
+  TextureLoader,
 } from 'three';
+import type { Texture } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NexusError } from '../../src/core/errors.js';
 import { TextureHandle } from '../../src/textures/TextureHandle.js';
@@ -314,6 +316,58 @@ describe('TextureManager', () => {
       path: 'texture.url',
       hint: expect.any(String),
     });
+  });
+
+  it('rejects with DISPOSED and records no failed load when loading rejects after disposal', async () => {
+    let rejectLoad: ((error: unknown) => void) | undefined;
+    const loadAsync = vi.spyOn(TextureLoader.prototype, 'loadAsync').mockImplementation(
+      () =>
+        new Promise<never>((_, reject) => {
+          rejectLoad = reject;
+        }),
+    );
+    try {
+      const { manager, setDisposed } = makeManager();
+      const pending = manager.load('https://example.test/late-failure.png');
+      expect(manager.pendingRegistryLoads()).toHaveLength(1);
+      setDisposed(true);
+      manager.disposeAll();
+      rejectLoad?.(new Error('network closed'));
+      await expect(pending).rejects.toMatchObject({ code: 'DISPOSED' });
+      expect(manager.failedRegistryLoads()).toEqual([]);
+      expect(manager.pendingRegistryLoads()).toEqual([]);
+      expect(manager.snapshot()).toEqual({ count: 0, live: 0, procedural: 0, loaded: 0 });
+    } finally {
+      loadAsync.mockRestore();
+    }
+  });
+
+  it('disposes a late texture and rejects with DISPOSED when loading resolves after disposal', async () => {
+    let resolveLoad: ((texture: Texture<HTMLImageElement>) => void) | undefined;
+    const loadAsync = vi.spyOn(TextureLoader.prototype, 'loadAsync').mockImplementation(
+      () =>
+        new Promise<Texture<HTMLImageElement>>((resolve) => {
+          resolveLoad = resolve;
+        }),
+    );
+    try {
+      const { manager, setDisposed } = makeManager();
+      const pending = manager.load('https://example.test/late-success.png');
+      setDisposed(true);
+      manager.disposeAll();
+      const base = {
+        dispose: vi.fn(),
+        image: { width: 4, height: 4 },
+      } as unknown as Texture<HTMLImageElement>;
+      resolveLoad?.(base);
+      await expect(pending).rejects.toMatchObject({ code: 'DISPOSED' });
+      expect(base.dispose).toHaveBeenCalledTimes(1);
+      expect(manager.list()).toEqual([]);
+      expect(manager.failedRegistryLoads()).toEqual([]);
+      expect(manager.snapshot()).toEqual({ count: 0, live: 0, procedural: 0, loaded: 0 });
+    } finally {
+      loadAsync.mockRestore();
+    }
   });
 
   it('validates load options before fetching', async () => {

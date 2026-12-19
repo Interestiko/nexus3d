@@ -47,7 +47,7 @@ The 19 `NexusErrorCode` values map to `NEXUS3D-1001` through `NEXUS3D-1019`:
 | `ASSET_LOAD_FAILED` | `NEXUS3D-1016` | asset / assets | Model download or external resource fetch failed. Check URL, status, CORS, relative paths, and file size. |
 | `ASSET_INVALID_FORMAT` | `NEXUS3D-1017` | asset / assets | glTF/GLB data is malformed or inconsistent. Re-export valid glTF 2.0 or GLB data and check indices and chunks. |
 | `ASSET_UNSUPPORTED` | `NEXUS3D-1018` | asset / assets | Unsupported glTF version, required extension, or missing decoder. Export glTF 2.0, enable `decoderPath`, or convert the feature. |
-| `ASSET_ABORTED` | `NEXUS3D-1019` | asset / assets | The abort signal fired or the engine was disposed during a load. Handle cancellation; retry with a fresh signal if needed. |
+| `ASSET_ABORTED` | `NEXUS3D-1019` | asset / assets | The abort signal fired during a load. Disposing the engine during a load rejects with `DISPOSED` instead. Handle cancellation; retry with a fresh signal if needed. |
 
 Additional diagnostic codes that are not `NexusErrorCode` values:
 

@@ -105,6 +105,7 @@ export class SceneObject implements NexusObject {
   }
 
   setPosition(x: number, y: number, z: number): this {
+    this.assertAlive();
     this.mesh.position.set(
       readNumber(x, 'object.position.x'),
       readNumber(y, 'object.position.y'),
@@ -114,6 +115,7 @@ export class SceneObject implements NexusObject {
   }
 
   setRotation(x: number, y: number, z: number): this {
+    this.assertAlive();
     this.mesh.rotation.set(
       MathUtils.degToRad(readNumber(x, 'object.rotation.x')),
       MathUtils.degToRad(readNumber(y, 'object.rotation.y')),
@@ -123,6 +125,7 @@ export class SceneObject implements NexusObject {
   }
 
   setScale(x: number, y: number, z: number): this {
+    this.assertAlive();
     this.mesh.scale.set(
       readNumber(x, 'object.scale.x', { min: 0.0001 }),
       readNumber(y, 'object.scale.y', { min: 0.0001 }),
@@ -132,6 +135,7 @@ export class SceneObject implements NexusObject {
   }
 
   setVisible(visible: boolean): this {
+    this.assertAlive();
     if (typeof visible !== 'boolean') {
       throw invalid('object.visible', 'object.visible must be true or false.', 'Pass a boolean value.');
     }
@@ -140,11 +144,7 @@ export class SceneObject implements NexusObject {
   }
 
   setMaterial(material: MaterialOptions | NexusMaterial): this {
-    if (this.disposedFlag) {
-      throw new NexusError('DISPOSED', 'This object is disposed.', {
-        hint: 'Add a new object with scene.objects.add().',
-      });
-    }
+    this.assertAlive();
     if (material === undefined) {
       throw invalid(
         'object.material',
@@ -172,5 +172,13 @@ export class SceneObject implements NexusObject {
       this.binding.material.dispose();
     }
     this.onDispose(this);
+  }
+
+  private assertAlive(): void {
+    if (this.disposedFlag) {
+      throw new NexusError('DISPOSED', 'This object is disposed.', {
+        hint: 'Add a new object with scene.objects.add().',
+      });
+    }
   }
 }

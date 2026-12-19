@@ -423,6 +423,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
   }
 
   private async compileHandle(handle: MaterialHandle): Promise<MaterialCompileResult> {
+    this.assertAlive();
+    this.assertHandleAlive(handle);
     const cacheKey = `${this.backend}:${handle.id}`;
     const version = this.getCompileVersion(handle);
     const cached = this.compileCache.get(cacheKey);
@@ -445,6 +447,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
       };
     } else {
       await this.compileWithRenderer(handle);
+      this.assertAlive();
+      this.assertHandleAlive(handle);
       result = {
         materialId: handle.id,
         name: handle.name,
@@ -511,6 +515,17 @@ export class MaterialLibrary implements MaterialLibraryApi {
     try {
       await this.renderer.compileAsync(probeScene, camera, targetScene);
     } catch (cause) {
+      if (this.isEngineDisposed() || this.disposedFlag) {
+        throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
+          hint: 'Create a new instance with createNexus().',
+        });
+      }
+      if (handle.disposed) {
+        throw new NexusError('DISPOSED', `Material "${handle.name}" is disposed.`, {
+          path: 'material',
+          hint: 'Create a new material with nexus.materials.create().',
+        });
+      }
       const error = new NexusError(
         'MATERIAL_COMPILE_FAILED',
         `Material "${handle.name}" (${handle.id}) failed to compile on the ${this.backend} backend.`,
@@ -536,6 +551,15 @@ export class MaterialLibrary implements MaterialLibraryApi {
     if (this.isEngineDisposed() || this.disposedFlag) {
       throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
         hint: 'Create a new instance with createNexus().',
+      });
+    }
+  }
+
+  private assertHandleAlive(handle: MaterialHandle): void {
+    if (handle.disposed) {
+      throw new NexusError('DISPOSED', `Material "${handle.name}" is disposed.`, {
+        path: 'material',
+        hint: 'Create a new material with nexus.materials.create().',
       });
     }
   }

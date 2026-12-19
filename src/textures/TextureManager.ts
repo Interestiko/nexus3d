@@ -59,6 +59,9 @@ export class TextureManager implements TextureManagerApi {
         loader.setCrossOrigin('anonymous');
         base = await loader.loadAsync(url);
       } catch (cause) {
+        if (this.isEngineDisposed() || this.disposedFlag) {
+          throw this.disposedError();
+        }
         const error = new NexusError('TEXTURE_LOAD_FAILED', `Texture could not be loaded from "${url}".`, {
           path: 'texture.url',
           hint: 'Check that the URL is reachable and points to a supported image.',
@@ -73,7 +76,7 @@ export class TextureManager implements TextureManagerApi {
 
     if (this.isEngineDisposed() || this.disposedFlag) {
       base.dispose();
-      this.assertAlive();
+      throw this.disposedError();
     }
 
     const image = base.image as
@@ -161,11 +164,15 @@ export class TextureManager implements TextureManagerApi {
     return errors;
   }
 
+  private disposedError(): NexusError {
+    return new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
+      hint: 'Create a new instance with createNexus().',
+    });
+  }
+
   private assertAlive(): void {
     if (this.isEngineDisposed() || this.disposedFlag) {
-      throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
-        hint: 'Create a new instance with createNexus().',
-      });
+      throw this.disposedError();
     }
   }
 }
