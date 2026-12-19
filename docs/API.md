@@ -3,6 +3,10 @@
 This reference documents every public export of `nexus3d` and `nexus3d/physics` for version 1.0.0. Every export in the index has a short description and a link to a compiled TypeScript example under [`docs/examples/`](examples/). The examples are part of the TypeScript project, so they fail type checking if an API changes.
 
 - [AI usage guide](../AI_USAGE.md) for agents and new projects.
+- [AI guide](ai/AI_GUIDE.md) for architecture, runtime flow, backends, and the AI documentation map.
+- [AI rules](ai/AI_RULES.md) and [AI workflow](ai/AI_WORKFLOW.md) for mandatory rules and the end-to-end build workflow.
+- [API examples](ai/API_EXAMPLES.md) for tested examples tied to compiled files.
+- [Project integration](ai/PROJECT_INTEGRATION.md), [scene format](ai/SCENE_FORMAT.md), [diagnostics](ai/DIAGNOSTICS.md), [performance guide](ai/PERFORMANCE_GUIDE.md), and [MCP integration](ai/MCP_INTEGRATION.md) for the remaining AI documentation set.
 - [Game integration guide](GAME_INTEGRATION.md) for adding Nexus3D to a game project.
 - [Recipes](RECIPES.md) for complete task-focused examples.
 - [Error catalog](ERRORS.md) for every error code, cause, and fix.
@@ -565,7 +569,7 @@ Example: [scene.ts](examples/scene.ts).
 
 ## Scene intelligence
 
-Scene intelligence adds scene serialization, deserialization, inspection, validation, and atomic partial changes. All document ids are document-local ids such as `object-1`, `material-1`, and `texture-1`; runtime handles of a deserialized scene get new ids.
+Scene intelligence adds scene serialization, deserialization, inspection, validation, and atomic partial changes. All document ids are document-local ids such as `object-1`, `material-1`, and `texture-1`; runtime handles of a deserialized scene get new ids. The complete field reference, validation rules, and MCP change set are in [docs/ai/SCENE_FORMAT.md](ai/SCENE_FORMAT.md).
 
 ### Documents and serialization
 
@@ -886,9 +890,22 @@ Fields: `backend`, `fallbackReason`, `backends` (`webgpu`, `webgl2`), `materials
 
 Example: [capabilities-diagnostics.ts](examples/capabilities-diagnostics.ts). `nexus3d-api.json` (exported as `nexus3d/api.json`) is the machine-readable API index; it is generated from the TypeScript source with `npm run api:metadata` and checked by a unit test.
 
+## Developer tooling (not public exports)
+
+The developer CLI, QA harness, and MCP server are internal tools built from `src/cli/` into `dist/`. They add no exports to `nexus3d` or `nexus3d/physics`, and `nexus3d-api.json` does not describe them. Their behavior is documented in the AI and tooling guides:
+
+| Tool | Surface | Reference |
+| --- | --- | --- |
+| Developer CLI | `nexus3d` bin (`dist/cli.js`): `doctor`, `inspect [project]`, `inspect api`, `inspect scene`, `validate [project]`, `validate scene`, `generate scene`, `build`, `benchmark`, `qa`, `mcp`, `version`, `help`. All commands support `--json` and `--project <dir>`; exit codes are `0`, `1`, and `2`. | [docs/CLI.md](CLI.md) |
+| MCP server | `nexus3d mcp` over stdio JSON-RPC 2.0 with 9 tools and 13 resources. Uses existing CLI and engine code, no second renderer, preview-first scene JSON writes inside the project root. | [docs/MCP.md](MCP.md), [docs/ai/MCP_INTEGRATION.md](ai/MCP_INTEGRATION.md) |
+| Quality assurance | `nexus3d qa` runs 27 rendering, backend, shader, and visual regression tests in a browser and writes a structured report on every run. | [docs/QA.md](QA.md) |
+| Shaders | Built-in materials, TSL `NodeMaterial` custom materials, compile reports and cache, GLSL limitation, and warm-up. | [docs/SHADERS.md](SHADERS.md) |
+| AI documentation | Architecture, rules, workflow, examples, integration, scene format, diagnostics, performance, and MCP guides. | [docs/ai/AI_GUIDE.md](ai/AI_GUIDE.md) |
+
 ## Checking docs with the repository
 
-- `npm run typecheck` type-checks every file in `docs/examples/`, including the guide app.
+- `npm run typecheck` type-checks every file in `docs/examples/`, including the guide app and `ai-workflow.ts`.
 - `npm run build:guide` builds the guide app from the documented example.
-- `npm test` runs documentation coverage tests: every public export has an index row and a compiled example that mentions it; every error code has a catalog entry with cause and fix; every documented code block matches a compiled file where marked.
-- `npm run verify` runs typecheck, unit tests, all builds, and browser tests, including the built guide app.
+- `npm run api:metadata:check` checks that `nexus3d-api.json` matches the TypeScript source.
+- `npm test` runs documentation coverage tests: every public export has an index row and a compiled example that mentions it; every error code has a catalog entry with cause and fix; every documented code block matches a compiled file where marked; every local Markdown link and heading anchor resolves across README, AI_USAGE, AGENTS.md, CHANGELOG, and `docs/` (including `docs/ai/`); the AI documentation set is complete and lists every engine and CLI diagnostic code; and package metadata, `AGENTS.md`, and `docs/ai/` are shipped.
+- `npm run verify` runs typecheck, unit tests, all builds, the install gate, and browser tests, including the built guide app.

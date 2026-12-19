@@ -6,15 +6,15 @@ The package is ESM-only and requires `three >=0.187.0 <0.188.0`. Physics needs t
 
 ## Install
 
-The package is not on the npm registry yet. Install it directly from GitHub and replace `<your-github-user>` with the GitHub account that hosts the repository:
+The package is not on the npm registry yet. Install it directly from GitHub at `https://github.com/Interestiko/nexus3d`:
 
 ```bash
-npm install "git+https://github.com/<your-github-user>/nexus3d.git" three@^0.187.0
+npm install "git+https://github.com/Interestiko/nexus3d.git" three@^0.187.0
 # Only for apps that use physics:
 npm install @dimforge/rapier3d-compat@^0.12.0
 ```
 
-Pin a tag or commit for a stable install, for example `npm install "git+https://github.com/<your-github-user>/nexus3d.git#v1.0.0" three@^0.187.0` (tags exist after you push them). npm clones the repository and runs the package `prepare` script, which builds `dist/` with the pinned development tools. The app then imports `nexus3d` and `nexus3d/physics` like a registry package. The installing machine needs Git and npm registry access. For a private repository, npm uses your Git credentials over HTTPS; with SSH keys you can use `git+ssh://git@github.com/<your-github-user>/nexus3d.git` instead.
+The existing tag `v1.0.0` is the original 1.0.0 release and predates Phases A–H (the developer CLI, MCP server, QA toolchain, scene and asset intelligence, and AI documentation). Do not pin that tag to get the current code. Until a new release tag is created, install the default branch or pin a commit on `main`, for example `npm install "git+https://github.com/Interestiko/nexus3d.git#<full-commit-hash>" three@^0.187.0`. npm clones the repository and runs the package `prepare` script, which builds `dist/` with the pinned development tools. The app then imports `nexus3d` and `nexus3d/physics` like a registry package. The installing machine needs Git and npm registry access. npm uses your Git credentials over HTTPS; with SSH keys you can use `git+ssh://git@github.com/Interestiko/nexus3d.git` instead.
 
 After the package is published to the npm registry, use `npm install nexus3d three`.
 
@@ -45,6 +45,7 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 
 | Document | Content |
 | --- | --- |
+| [docs/ai/AI_GUIDE.md](docs/ai/AI_GUIDE.md) | AI documentation set: architecture guide, rules, workflow, tested API examples, project integration, scene format, diagnostics, performance guide, and MCP integration. |
 | [AI_USAGE.md](AI_USAGE.md) | Complete guide for AI agents, a full working app built from the documentation, rules, pitfalls, and a delivery checklist. |
 | [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) | Reusable guide for adding Nexus3D to a game project: boundaries, architecture, loop, physics, cleanup, testing, and the compiled game shell. |
 | [docs/CLI.md](docs/CLI.md) | Developer CLI: `doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, `qa`, and `mcp` commands, configuration, JSON output, and diagnostics. |
@@ -61,7 +62,17 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 | [docs/examples/](docs/examples/) | Compiled TypeScript examples and the guide app. |
 | [CHANGELOG.md](CHANGELOG.md) | Release history. |
 
-Documentation code blocks are tied to compiled files under `docs/examples/`. Unit tests check that every public export has a reference entry and an example, that every error code has a cause and fix, and that marked code blocks still match their source files.
+Documentation code blocks are tied to compiled files under `docs/examples/`. Unit tests check that every public export has a reference entry and an example, that every error code has a cause and fix, that marked code blocks still match their source files, that every local Markdown link and heading anchor resolves, that the `docs/ai/` set is complete, and that package metadata and `AGENTS.md` are shipped.
+
+## AI documentation and distribution (Phase H)
+
+Phase H completes the AI documentation and distribution layer. It adds no public API changes and no version bump.
+
+- **Complete AI documentation:** [`docs/ai/`](docs/ai/AI_GUIDE.md) contains `AI_GUIDE.md`, `AI_RULES.md`, `AI_WORKFLOW.md`, `API_EXAMPLES.md`, `PROJECT_INTEGRATION.md`, `SCENE_FORMAT.md`, `DIAGNOSTICS.md`, `PERFORMANCE_GUIDE.md`, and `MCP_INTEGRATION.md`. Every guide is based on the implementation and tested for links, anchors, and code coverage.
+- **Agent instructions:** [`AGENTS.md`](AGENTS.md) now maps the documentation, lists the mandatory development rules, explains the CLI and MCP tools, lists the checks before committing, and keeps the GitHub sync workflow. It is packed into the npm package.
+- **Updated references and examples:** [docs/API.md](docs/API.md) links the AI guides and documents the internal developer tooling. The new compiled example [`docs/examples/ai-workflow.ts`](docs/examples/ai-workflow.ts) walks through capabilities, diagnostics, presets, scene documents, changes, the registry, warm-up, and performance with public APIs.
+- **NPM package metadata:** `package.json` declares the GitHub repository, homepage, and issue tracker, adds `mcp` and `ai-agents` keywords, and packs `AGENTS.md` together with `docs/` (including `docs/ai/`). The install gate checks these files and fields in clean projects.
+- **GitHub distribution:** install instructions now use the real repository URL `https://github.com/Interestiko/nexus3d`. They state that the existing tag `v1.0.0` predates Phases A–H, so current installs use the default branch or a pinned commit on `main` until a new release tag exists. The package is still not published to the npm registry and remains `UNLICENSED`.
 
 ## What is in version 1.0.0
 
@@ -172,7 +183,7 @@ npm run verify       # typecheck, unit tests, builds, install gate, and browser 
 npm run preview:guide # serve the built guide app on 127.0.0.1:4174
 ```
 
-GitHub sync: run `npm run github:setup -- "<Name>" "<E-Mail>" "<GitHub-URL or owner/repo>"` once in a fresh checkout with an empty GitHub repository (no README, license, or `.gitignore`). The helper connects `origin`, pushes `main` and tag `v1.0.0`, and installs a local `post-commit` hook that pushes `main` after every commit. `AGENTS.md` records that finished, verified changes are committed and pushed. See [docs/RELEASE.md](docs/RELEASE.md#github-distribution) for details.
+GitHub sync: run `npm run github:setup -- "<Name>" "<E-Mail>" "<GitHub-URL or owner/repo>"` once in a fresh checkout with an empty GitHub repository (no README, license, or `.gitignore`). The helper connects `origin`, pushes `main` and the package version tag, and installs a local `post-commit` hook that pushes `main` after every commit. `AGENTS.md` records that finished, verified changes are committed and pushed. See [docs/RELEASE.md](docs/RELEASE.md#github-distribution) for details.
 
 ## License
 

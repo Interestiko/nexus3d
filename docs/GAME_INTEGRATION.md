@@ -26,16 +26,16 @@ Rules for generated code:
 
 ## 2. Install and entry points
 
-Install the library directly from GitHub. Replace `<your-github-user>` with the GitHub account that hosts the repository:
+Install the library directly from GitHub at `https://github.com/Interestiko/nexus3d`:
 
 ```bash
-npm install "git+https://github.com/<your-github-user>/nexus3d.git" three@^0.187.0
+npm install "git+https://github.com/Interestiko/nexus3d.git" three@^0.187.0
 # Only when the game imports nexus3d/physics:
 npm install @dimforge/rapier3d-compat@^0.12.0
 ```
 
-- Pin a tag or commit for a stable install, for example `npm install "git+https://github.com/<your-github-user>/nexus3d.git#v1.0.0" three@^0.187.0` (tags exist after you push them).
-- npm clones the repository and runs the package `prepare` script, which builds `dist/` with the pinned development tools. The installing machine needs Git and npm registry access. For a private repository, npm uses your Git credentials over HTTPS; with SSH keys you can use `git+ssh://git@github.com/<your-github-user>/nexus3d.git` instead. After a registry publication, `npm install nexus3d three` works the same way.
+- The existing tag `v1.0.0` is the original 1.0.0 release and predates Phases A–H (CLI, MCP server, QA toolchain, scene and asset intelligence, and AI documentation). Do not pin that tag to get the current code; use the default branch or pin a commit on `main`, for example `npm install "git+https://github.com/Interestiko/nexus3d.git#<full-commit-hash>" three@^0.187.0`.
+- npm clones the repository and runs the package `prepare` script, which builds `dist/` with the pinned development tools. The installing machine needs Git and npm registry access. npm uses your Git credentials over HTTPS; with SSH keys you can use `git+ssh://git@github.com/Interestiko/nexus3d.git` instead. After a registry publication, `npm install nexus3d three` works the same way.
 - Nexus3D is ESM only.
 - `three >=0.187.0 <0.188.0` is a required peer. Physics uses the optional peer `@dimforge/rapier3d-compat >=0.12.0 <0.13.0`.
 - The `nexus3d` entry point never imports Rapier. A core-only game bundle contains no Rapier code. The `@types/three` dependency still declares a Rapier package dependency, so npm can place Rapier code in `node_modules` even when the game does not use physics. See [LIMITATIONS.md](LIMITATIONS.md).

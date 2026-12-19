@@ -1,11 +1,20 @@
 # Nexus3D AI Usage Guide
 
-Version 1.0.0. This guide is for AI coding agents and developers who build apps with Nexus3D. It gives the rules, the working app, the subsystem map, and the checks to run before delivery. For a complete game project, start from [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) and the compiled shell in [docs/examples/game-shell.ts](docs/examples/game-shell.ts).
+Version 1.0.0. This guide is for AI coding agents and developers who build apps with Nexus3D. It gives the rules, the working app, the subsystem map, and the checks to run before delivery. The structured AI documentation set starts at [docs/ai/AI_GUIDE.md](docs/ai/AI_GUIDE.md). For a complete game project, start from [docs/GAME_INTEGRATION.md](docs/GAME_INTEGRATION.md) and the compiled shell in [docs/examples/game-shell.ts](docs/examples/game-shell.ts).
 
 ## Read these first
 
 | Document | Use it for |
 | --- | --- |
+| [AI guide](docs/ai/AI_GUIDE.md) | Architecture, runtime flow, backends, capabilities, and the AI documentation map (start here for the `docs/ai/` set). |
+| [AI rules](docs/ai/AI_RULES.md) | Mandatory rules for generated code and repository changes. |
+| [AI workflow](docs/ai/AI_WORKFLOW.md) | Step-by-step workflow from discovery to delivery. |
+| [API examples](docs/ai/API_EXAMPLES.md) | Tested examples for the important public APIs, tied to compiled files. |
+| [Project integration](docs/ai/PROJECT_INTEGRATION.md) | Install, package entries, project files, configuration, and distribution. |
+| [Scene format](docs/ai/SCENE_FORMAT.md) | Scene document schema 1, validation, deserialization, and safe changes. |
+| [Diagnostics](docs/ai/DIAGNOSTICS.md) | Error codes, diagnostic reports, CLI codes, MCP errors, and recovery. |
+| [Performance guide](docs/ai/PERFORMANCE_GUIDE.md) | Monitoring, bottlenecks, explicit controls, and benchmarks. |
+| [MCP integration](docs/ai/MCP_INTEGRATION.md) | MCP client setup, tools, resources, safety rules, and limits. |
 | [API reference](docs/API.md) | Every public export, signature, option, default, and behavior. |
 | [Game integration guide](docs/GAME_INTEGRATION.md) | How an independent game project uses Nexus3D as its rendering foundation, with a compiled game shell. |
 | [Developer CLI](docs/CLI.md) | `nexus3d doctor`, `inspect`, `validate`, `generate scene`, `build`, `benchmark`, `qa`, and `mcp` commands, project configuration, JSON output, and diagnostics. |
@@ -39,13 +48,15 @@ Version 1.0.0. This guide is for AI coding agents and developers who build apps 
 
 ## Install and build an app
 
-Install the library directly from GitHub. Replace `<your-github-user>` with the GitHub account that hosts the repository:
+Install the library directly from GitHub at `https://github.com/Interestiko/nexus3d`:
 
 ```bash
-npm install "git+https://github.com/<your-github-user>/nexus3d.git" three@^0.187.0 @dimforge/rapier3d-compat@^0.12.0
+npm install "git+https://github.com/Interestiko/nexus3d.git" three@^0.187.0
+# Only when the app imports nexus3d/physics:
+npm install @dimforge/rapier3d-compat@^0.12.0
 ```
 
-`nexus3d` is not on the npm registry yet. npm runs the package `prepare` script and builds `dist/` during a GitHub install. Pin a pushed tag or commit for a stable install, for example with `#v1.0.0` at the end of the Git URL. After a registry publication, use `npm install nexus3d three @dimforge/rapier3d-compat`.
+`nexus3d` is not on the npm registry yet. npm runs the package `prepare` script and builds `dist/` during a GitHub install. The existing tag `v1.0.0` is the original 1.0.0 release and predates Phases A–H (CLI, MCP server, QA toolchain, scene and asset intelligence, and AI documentation). Do not pin that tag to get the current code; install the default branch or pin a commit on `main` instead, for example with `#<full-commit-hash>` at the end of the Git URL. After a registry publication, use `npm install nexus3d three @dimforge/rapier3d-compat`.
 
 `nexus3d` requires `three >=0.187.0 <0.188.0`. Rapier is an optional peer `>=0.12.0 <0.13.0`; an app that imports `nexus3d/physics` must install it. The core entry never imports Rapier, but `@types/three` declares a Rapier package dependency, so npm can install Rapier code into `node_modules` even for core-only apps. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full scope and limits.
 
@@ -318,6 +329,12 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 | Performance and LOD | `nx.performance.monitor()` / `analyze()` / `scene.lods.add()` | `PerformanceApi`, `PerformanceMonitorSnapshot`, `PerformanceAnalysisReport`, `NexusPool`, `NexusLod` | [performance.ts](docs/examples/performance.ts) |
 | Physics | `createPhysics(options)` from `nexus3d/physics` | `PhysicsWorldApi`, `NexusPhysicsBody`, `NexusPhysicsCollider`, `NexusPhysicsJoint` | [physics.ts](docs/examples/physics.ts) |
 | Errors | `isNexusError`, `NexusError` | `NexusErrorCode` | [errors.ts](docs/examples/errors.ts) |
+| Capabilities and diagnostics | `nx.capabilities.snapshot()`, `diagnoseError()`, `nx.diagnostics` | `CapabilitiesSnapshot`, `NexusDiagnostic` | [capabilities-diagnostics.ts](docs/examples/capabilities-diagnostics.ts) |
+| Scene documents and changes | `scene.serialize()`, `validateSceneDocument()`, `scene.apply()` | `SceneDocument`, `SceneValidationReport`, `SceneModificationReport` | [scene-intelligence.ts](docs/examples/scene-intelligence.ts) |
+| Asset registry and presets | `nx.registry`, `nx.materials.presets()`, `getLightingPreset()` | `RegistrySnapshot`, `ResourceValidationReport` | [asset-intelligence.ts](docs/examples/asset-intelligence.ts) |
+| MCP client | `nexus3d mcp` | `McpStdioClient` (example) | [mcp-client.ts](docs/examples/mcp-client.ts) |
+
+For one end-to-end tour of capabilities, diagnostics, presets, scene documents, changes, the registry, warm-up, and performance with public APIs, see [`docs/examples/ai-workflow.ts`](docs/examples/ai-workflow.ts).
 
 ## Workflow for AI agents
 

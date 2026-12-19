@@ -2,6 +2,14 @@
   "name": "nexus3d",
   "version": "1.0.0",
   "description": "AI-friendly 3D rendering library built on Three.js.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Interestiko/nexus3d.git"
+  },
+  "homepage": "https://github.com/Interestiko/nexus3d#readme",
+  "bugs": {
+    "url": "https://github.com/Interestiko/nexus3d/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -31,7 +39,8 @@
     "demo/showcase-assets/LICENSES.md",
     "README.md",
     "AI_USAGE.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "AGENTS.md"
   ],
   "sideEffects": false,
   "scripts": {
@@ -83,7 +92,9 @@
     "webgpu",
     "webgl2",
     "rendering",
-    "ai"
+    "ai",
+    "ai-agents",
+    "mcp"
   ],
   "license": "UNLICENSED",
   "publishConfig": {

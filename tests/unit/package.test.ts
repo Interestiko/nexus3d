@@ -14,6 +14,10 @@ interface PackageManifest {
   readonly exports: Record<string, string | Record<string, string>>;
   readonly bin?: Record<string, string>;
   readonly files: readonly string[];
+  readonly keywords?: readonly string[];
+  readonly repository?: { readonly type?: string; readonly url?: string };
+  readonly homepage?: string;
+  readonly bugs?: { readonly url?: string };
   readonly dependencies?: Record<string, string>;
   readonly peerDependencies?: Record<string, string>;
   readonly peerDependenciesMeta?: Record<string, { optional?: boolean }>;
@@ -152,8 +156,38 @@ describe('package release metadata', () => {
     expect(existsSync(resolve(ROOT, 'AGENTS.md'))).toBe(true);
   });
 
+  it('ships the AI documentation, agent instructions, and GitHub package metadata', () => {
+    expect(pkg.repository).toEqual({ type: 'git', url: 'git+https://github.com/Interestiko/nexus3d.git' });
+    expect(pkg.homepage).toBe('https://github.com/Interestiko/nexus3d#readme');
+    expect(pkg.bugs?.url).toBe('https://github.com/Interestiko/nexus3d/issues');
+    expect(pkg.keywords).toContain('ai-agents');
+    expect(pkg.keywords).toContain('mcp');
+    expect(pkg.files).toContain('AGENTS.md');
+    const aiDocs = [
+      'docs/ai/AI_GUIDE.md',
+      'docs/ai/AI_RULES.md',
+      'docs/ai/AI_WORKFLOW.md',
+      'docs/ai/API_EXAMPLES.md',
+      'docs/ai/PROJECT_INTEGRATION.md',
+      'docs/ai/SCENE_FORMAT.md',
+      'docs/ai/DIAGNOSTICS.md',
+      'docs/ai/PERFORMANCE_GUIDE.md',
+      'docs/ai/MCP_INTEGRATION.md',
+    ];
+    const agents = readText('AGENTS.md');
+    for (const doc of aiDocs) {
+      expect(existsSync(resolve(ROOT, doc)), doc).toBe(true);
+      expect(agents, doc).toContain(doc);
+    }
+    expect(existsSync(resolve(ROOT, 'docs/examples/ai-workflow.ts'))).toBe(true);
+    for (const file of ['README.md', 'AI_USAGE.md', 'docs/GAME_INTEGRATION.md']) {
+      expect(readText(file), file).toContain('https://github.com/Interestiko/nexus3d');
+      expect(readText(file), file).not.toContain('<your-github-user>');
+    }
+  });
+
   it('packs the engine, documentation, and license manifest', () => {
-    for (const entry of ['dist', 'qa/references', 'docs', 'demo/showcase-assets/LICENSES.md', 'README.md', 'AI_USAGE.md', 'CHANGELOG.md']) {
+    for (const entry of ['dist', 'qa/references', 'docs', 'demo/showcase-assets/LICENSES.md', 'README.md', 'AI_USAGE.md', 'CHANGELOG.md', 'AGENTS.md']) {
       expect(pkg.files).toContain(entry);
     }
     for (const doc of [
@@ -166,7 +200,17 @@ describe('package release metadata', () => {
       'docs/LIMITATIONS.md',
       'docs/RELEASE.md',
       'docs/examples/game-shell.ts',
+      'docs/examples/ai-workflow.ts',
       'docs/SHOWCASE.md',
+      'docs/ai/AI_GUIDE.md',
+      'docs/ai/AI_RULES.md',
+      'docs/ai/AI_WORKFLOW.md',
+      'docs/ai/API_EXAMPLES.md',
+      'docs/ai/PROJECT_INTEGRATION.md',
+      'docs/ai/SCENE_FORMAT.md',
+      'docs/ai/DIAGNOSTICS.md',
+      'docs/ai/PERFORMANCE_GUIDE.md',
+      'docs/ai/MCP_INTEGRATION.md',
       'demo/showcase-assets/LICENSES.md',
     ]) {
       expect(existsSync(resolve(ROOT, doc)), doc).toBe(true);

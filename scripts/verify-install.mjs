@@ -48,6 +48,17 @@ const REQUIRED_FILES = [
   'docs/LIMITATIONS.md',
   'docs/RELEASE.md',
   'docs/examples/game-shell.ts',
+  'docs/examples/ai-workflow.ts',
+  'docs/ai/AI_GUIDE.md',
+  'docs/ai/AI_RULES.md',
+  'docs/ai/AI_WORKFLOW.md',
+  'docs/ai/API_EXAMPLES.md',
+  'docs/ai/PROJECT_INTEGRATION.md',
+  'docs/ai/SCENE_FORMAT.md',
+  'docs/ai/DIAGNOSTICS.md',
+  'docs/ai/PERFORMANCE_GUIDE.md',
+  'docs/ai/MCP_INTEGRATION.md',
+  'AGENTS.md',
   'nexus3d-api.json',
   'demo/showcase-assets/LICENSES.md',
 ];
@@ -160,6 +171,18 @@ function assertPackedManifest(manifest) {
   }
   if (manifest.bin?.nexus3d !== './dist/cli.js') {
     fail(`Packed bin.nexus3d must be ./dist/cli.js, got ${String(manifest.bin?.nexus3d)}.`);
+  }
+  if (manifest.repository?.url !== 'git+https://github.com/Interestiko/nexus3d.git') {
+    fail(`Packed repository URL is ${String(manifest.repository?.url)}.`);
+  }
+  if (manifest.homepage !== 'https://github.com/Interestiko/nexus3d#readme') {
+    fail(`Packed homepage is ${String(manifest.homepage)}.`);
+  }
+  if (manifest.bugs?.url !== 'https://github.com/Interestiko/nexus3d/issues') {
+    fail(`Packed bugs URL is ${String(manifest.bugs?.url)}.`);
+  }
+  if (!Array.isArray(manifest.files) || !manifest.files.includes('AGENTS.md') || !manifest.files.includes('docs')) {
+    fail('Packed files must include AGENTS.md and docs.');
   }
 }
 

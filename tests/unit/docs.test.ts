@@ -42,6 +42,19 @@ function sourceFiles(): string[] {
   return files;
 }
 
+function markdownFiles(dir: string): string[] {
+  const files: string[] = [];
+  const walk = (folder: string): void => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const full = join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.md')) files.push(relative(ROOT, full).replace(/\\/g, '/'));
+    }
+  };
+  walk(resolve(ROOT, dir));
+  return files;
+}
+
 interface DeclarationLocation {
   file: string;
   line: number;
@@ -225,6 +238,7 @@ describe('public API documentation', () => {
       'docs/RECIPES.md',
       'docs/ERRORS.md',
       'docs/GAME_INTEGRATION.md',
+      'docs/ai/API_EXAMPLES.md',
     ];
     const problems: string[] = [];
     let markedBlocks = 0;
@@ -290,10 +304,9 @@ describe('public API documentation', () => {
     const files = [
       'README.md',
       'AI_USAGE.md',
+      'AGENTS.md',
       'CHANGELOG.md',
-      ...readdirSync(resolve(ROOT, 'docs'))
-        .filter((name) => name.endsWith('.md'))
-        .map((name) => `docs/${name}`),
+      ...markdownFiles('docs'),
     ];
     const headingAnchors = (text: string): Set<string> => {
       const anchors = new Set<string>();
@@ -398,5 +411,135 @@ describe('error catalog documentation', () => {
     );
     const missingExamples = codes.filter((code) => !exampleCodes.has(code)).sort();
     expect(missingExamples).toEqual([]);
+  });
+});
+
+describe('AI documentation', () => {
+  const AI_DOCS = [
+    'docs/ai/AI_GUIDE.md',
+    'docs/ai/AI_RULES.md',
+    'docs/ai/AI_WORKFLOW.md',
+    'docs/ai/API_EXAMPLES.md',
+    'docs/ai/PROJECT_INTEGRATION.md',
+    'docs/ai/SCENE_FORMAT.md',
+    'docs/ai/DIAGNOSTICS.md',
+    'docs/ai/PERFORMANCE_GUIDE.md',
+    'docs/ai/MCP_INTEGRATION.md',
+  ] as const;
+
+  it('provides the complete AI documentation set and links it from agents and entry docs', () => {
+    const guide = read('docs/ai/AI_GUIDE.md');
+    const agents = read('AGENTS.md');
+    for (const doc of AI_DOCS) {
+      expect(existsSync(resolve(ROOT, doc)), doc).toBe(true);
+      const text = read(doc);
+      expect(text.startsWith('# '), doc).toBe(true);
+      expect(text.length, doc).toBeGreaterThan(1000);
+      expect(agents, doc).toContain(doc);
+    }
+    for (const doc of AI_DOCS) {
+      if (doc === 'docs/ai/AI_GUIDE.md') continue;
+      expect(guide, doc).toContain(doc.slice('docs/ai/'.length));
+    }
+    expect(read('README.md')).toContain('docs/ai/AI_GUIDE.md');
+    expect(read('AI_USAGE.md')).toContain('docs/ai/AI_GUIDE.md');
+    expect(agents).toContain('docs/LIMITATIONS.md');
+    expect(agents).toContain('docs/API.md');
+    expect(agents).toContain('docs/MCP.md');
+  });
+
+  it('lists every engine error code and CLI diagnostic code and documents scene schema terms', () => {
+    const errorsSource = read('src/core/errors.ts');
+    const errorUnion = errorsSource.match(/export type NexusErrorCode =([\s\S]*?);/)?.[1] ?? '';
+    const errorCodes = [...errorUnion.matchAll(/'([A-Z_]+)'/g)].map((match) => match[1] ?? '');
+    expect(errorCodes.length).toBeGreaterThanOrEqual(19);
+    const diagnostics = read('docs/ai/DIAGNOSTICS.md');
+    for (const code of errorCodes) expect(diagnostics, code).toContain(`\`${code}\``);
+
+    const cliSource = read('src/cli/diagnostics.ts');
+    const definitions = cliSource.match(/const DIAGNOSTIC_DEFINITIONS = \{([\s\S]*?)\n\} as const/)?.[1] ?? '';
+    const cliCodes = [...definitions.matchAll(/^\s+(CLI_[A-Z0-9_]+):/gm)].map((match) => match[1] ?? '');
+    expect(cliCodes.length).toBeGreaterThan(30);
+    for (const code of cliCodes) expect(diagnostics, code).toContain(`\`${code}\``);
+
+    const serializationSource = read('src/scene/serialization.ts');
+    const requiredBlock =
+      serializationSource.match(/const REQUIRED_DOCUMENT_KEYS = \[([\s\S]*?)\] as const;/)?.[1] ?? '';
+    const requiredKeys = [...requiredBlock.matchAll(/'([A-Za-z]+)'/g)].map((match) => match[1] ?? '');
+    expect(requiredKeys.length).toBeGreaterThan(8);
+    const sceneFormat = read('docs/ai/SCENE_FORMAT.md');
+    for (const key of requiredKeys) expect(sceneFormat, key).toContain(`\`${key}\``);
+
+    const documentSource = read('src/scene/document.ts');
+    const issueBlock = documentSource.match(/export type SceneValidationIssueCode =\s*([\s\S]*?);/)?.[1] ?? '';
+    const issueCodes = [...issueBlock.matchAll(/'([a-z-]+)'/g)].map((match) => match[1] ?? '');
+    expect(issueCodes.length).toBe(9);
+    for (const code of issueCodes) expect(sceneFormat, code).toContain(`\`${code}\``);
+  });
+
+  it('documents every MCP tool and change-set error code', () => {
+    const mcpSource = ['mcp.ts', 'mcp-tools.ts', 'mcp-scene.ts', 'mcp-resources.ts', 'mcp-types.ts']
+      .map((file) => read(`src/cli/${file}`))
+      .join('\n');
+    const codes = new Set<string>();
+    for (const match of mcpSource.matchAll(/(?:new McpToolError\(\s*|code:\s*)'([a-z][a-z-]*)'/g)) {
+      const code = match[1];
+      if (code !== undefined) codes.add(code);
+    }
+    for (const expected of [
+      'invalid-arguments',
+      'invalid-path',
+      'protected-path',
+      'file-exists',
+      'file-not-found',
+      'file-unreadable',
+      'io-error',
+      'scene-validator-unavailable',
+      'api-metadata-unavailable',
+      'template-invalid',
+      'invalid-scene',
+      'invalid-changes',
+      'invalid-result',
+      'internal-error',
+    ]) {
+      expect(codes.has(expected), expected).toBe(true);
+    }
+    const diagnostics = read('docs/ai/DIAGNOSTICS.md');
+    const mcp = read('docs/ai/MCP_INTEGRATION.md');
+    for (const code of codes) {
+      expect(diagnostics, code).toContain(`\`${code}\``);
+      expect(mcp, code).toContain(`\`${code}\``);
+    }
+  });
+
+  it('does not recommend the stale v1.0.0 tag for current installs', () => {
+    for (const file of [
+      'README.md',
+      'AI_USAGE.md',
+      'docs/GAME_INTEGRATION.md',
+      'docs/ai/AI_WORKFLOW.md',
+      'docs/ai/PROJECT_INTEGRATION.md',
+    ]) {
+      const text = read(file);
+      expect(text, file).toContain('v1.0.0');
+      expect(text, file).toContain('predates');
+      expect(text, file).not.toContain('#v1.0.0');
+    }
+  });
+
+  it('uses the real GitHub repository URL without placeholder accounts', () => {
+    const files = ['README.md', 'AI_USAGE.md', 'AGENTS.md', ...markdownFiles('docs')];
+    for (const file of files) {
+      expect(read(file), file).not.toContain('<your-github-user>');
+    }
+    for (const file of [
+      'README.md',
+      'AI_USAGE.md',
+      'docs/GAME_INTEGRATION.md',
+      'docs/ai/PROJECT_INTEGRATION.md',
+      'docs/RELEASE.md',
+    ]) {
+      expect(read(file), file).toContain('https://github.com/Interestiko/nexus3d');
+    }
   });
 });
