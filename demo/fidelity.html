@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nexus3D High-Fidelity Showcase</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a11'/%3E%3Cpath d='M14 44V20l12 12 12-12v24' fill='none' stroke='%2366a8ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='5' fill='%23ffcc77'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/fidelity.css" />
+  </head>
+  <body data-state="loading" data-mode="furniture">
+    <canvas
+      id="stage"
+      aria-label="Nexus3D high-fidelity showcase 3D scene"
+      data-testid="fidelity-canvas"
+    ></canvas>
+    <div id="scrim" aria-hidden="true"></div>
+
+    <header id="topbar">
+      <div id="brand">
+        <p class="eyebrow">Nexus3D · High-fidelity showcase</p>
+        <h1 id="scene-title">High-fidelity showcase</h1>
+        <p id="scene-tagline" class="subtitle">Preparing scenes…</p>
+      </div>
+      <div id="top-status">
+        <div id="backend-badge" data-backend="unknown">Starting</div>
+        <div id="live-stats" aria-label="Render statistics">Preparing…</div>
+        <nav id="top-links" aria-label="Nexus3D demos">
+          <a href="/index.html">Engine demo</a>
+          <a href="/showcase.html">Asset showcase</a>
+          <a href="/final.html">Final showcase</a>
+          <a href="/world.html">Living worlds</a>
+          <a href="/physics.html">Physics</a>
+        </nav>
+      </div>
+    </header>
+
+    <nav id="mode-tabs" role="tablist" aria-label="Showcase modes">
+      <button type="button" class="mode-tab" role="tab" data-mode="furniture" aria-selected="true">
+        <span class="tab-index">01</span>
+        <span class="tab-name">Furniture</span>
+        <span class="tab-note">Desk close-up</span>
+      </button>
+      <button type="button" class="mode-tab" role="tab" data-mode="machine" aria-selected="false">
+        <span class="tab-index">02</span>
+        <span class="tab-name">Machine</span>
+        <span class="tab-note">Crank motion</span>
+      </button>
+      <button type="button" class="mode-tab" role="tab" data-mode="creature" aria-selected="false">
+        <span class="tab-index">03</span>
+        <span class="tab-name">Creature</span>
+        <span class="tab-note">Rig and clips</span>
+      </button>
+      <button type="button" class="mode-tab" role="tab" data-mode="environment" aria-selected="false">
+        <span class="tab-index">04</span>
+        <span class="tab-name">Environment</span>
+        <span class="tab-note">Laboratory</span>
+      </button>
+      <button type="button" class="mode-tab" role="tab" data-mode="materials" aria-selected="false">
+        <span class="tab-index">05</span>
+        <span class="tab-name">Materials</span>
+        <span class="tab-note">Surface lab</span>
+      </button>
+    </nav>
+
+    <aside id="control-panel" aria-label="Showcase controls">
+      <section class="panel-section">
+        <h2>Views</h2>
+        <div id="view-buttons" class="toggle-grid" role="group" aria-label="Camera views"></div>
+        <p id="view-note" class="hint">Drag to orbit. Scroll to zoom.</p>
+      </section>
+
+      <section class="panel-section" id="extra-section" hidden>
+        <h2 id="extra-title">Animation</h2>
+        <div id="extra-controls"></div>
+      </section>
+
+      <section class="panel-section" id="quality-section">
+        <h2>Geometry quality</h2>
+        <div id="quality-buttons" class="segmented" role="group" aria-label="Geometry quality">
+          <button type="button" class="seg-btn" data-quality="standard" aria-pressed="false">Standard</button>
+          <button type="button" class="seg-btn" data-quality="high" aria-pressed="true">High</button>
+          <button type="button" class="seg-btn" data-quality="ultra" aria-pressed="false">Ultra</button>
+          <button type="button" class="seg-btn" data-quality="cinematic" aria-pressed="false">Cinematic</button>
+        </div>
+        <p class="hint">
+          Furniture, machine and environment rebuild with more real bevels, segments and hardware at
+          higher profiles.
+        </p>
+      </section>
+    </aside>
+
+    <section id="details-card" aria-live="polite">
+      <h2 id="details-title">Scene details</h2>
+      <dl id="details-list"></dl>
+    </section>
+
+    <div id="loading" role="status">Building high-fidelity scene…</div>
+
+    <div id="fatal" hidden role="alert">
+      <h2>Showcase could not start</h2>
+      <p id="fatal-message"></p>
+      <button type="button" id="fatal-reload">Reload</button>
+    </div>
+
+    <script type="module" src="/fidelity.ts"></script>
+  </body>
+</html>

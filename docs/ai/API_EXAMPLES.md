@@ -21,11 +21,112 @@ For every public export and default, see [API.md](../API.md). For complete task 
 | [`capabilities-diagnostics.ts`](../examples/capabilities-diagnostics.ts) | Capability snapshots, device limits, diagnostics, and structured error reports. |
 | [`scene-intelligence.ts`](../examples/scene-intelligence.ts) | Scene serialization, validation, inspection, partial changes, and deserialization. |
 | [`asset-intelligence.ts`](../examples/asset-intelligence.ts) | Material presets, material validation, lighting presets, and the asset registry. |
+| [`fidelity.ts`](../examples/fidelity.ts) | Procedural surfaces, layered materials, modeling presets and builder, characters, creatures, environments, quality validation, asset library, and generation adapters. |
 | [`ai-workflow.ts`](../examples/ai-workflow.ts) | End-to-end AI workflow: capabilities, diagnostics, presets, scene document, changes, registry, warm-up, and performance analysis. |
 | [`mcp-client.ts`](../examples/mcp-client.ts) | Typed stdio MCP client that spawns `nexus3d mcp`, lists tools, calls tools, and reads a resource. |
 | [`game-shell.ts`](../examples/game-shell.ts) | Game starter with lifecycle, live and manual frames, input, optional physics, and cleanup. |
 | [`imports.ts`](../examples/imports.ts) | All package import forms. |
 | [`guide-app/main.ts`](../examples/guide-app/main.ts) | Complete app built from the documentation. |
+
+## High-fidelity surfaces, models, characters, and environments
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  // Physical surface maps and a layered material built from them.
+  const surfaceOptions: SurfaceOptions = {
+    type: 'metal',
+    width: 256,
+    height: 256,
+    seed: 7,
+    layers: [{ type: 'rust', opacity: 0.55, threshold: 0.6 }],
+  };
+  const surface: NexusSurface = nx.textures.createSurface(surfaceOptions);
+  const layeredOptions: LayeredMaterialOptions = {
+    name: 'Worn painted steel',
+    surface: 'metal',
+    size: 256,
+    seed: 12,
+    layers: [{ type: 'paint-chips', color: '#7a2d1d', opacity: 0.6 }],
+    base: { type: 'physical', metalness: 0.85, clearcoat: 0.25 },
+  };
+  const paletteMaterial = nx.materials.createLayered(layeredOptions);
+  const palette: ModelMaterialPalette = { accent: paletteMaterial };
+```
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  const desk: NexusModel = nx.modeling.build('desk', presetOptions);
+  desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+
+  // Interior built from modular walls, floor, ceiling, props, doors, and lights.
+  const environmentOptions: EnvironmentBuildOptions = {
+    scene,
+    preset: 'laboratory',
+    quality: 'high',
+    lighting: true,
+    props: true,
+    palette,
+    width: 7,
+    height: 3.2,
+    depth: 7,
+  };
+  const laboratory: NexusEnvironment = nx.environments.build(environmentOptions);
+  const environmentStats: EnvironmentStats = laboratory.stats;
+```
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  // Skinned humanoid character with a state machine.
+  const characterOptions: CharacterOptions = {
+    scene,
+    preset: 'scout',
+    build: 'athletic',
+    placement: { position: [0.2, 0, 0.7], rotation: [0, 150, 0] },
+  };
+  const character: NexusCharacter = nx.characters.createCharacter(characterOptions);
+  const idleState: CharacterStateDefinition = { clip: 'idle', loop: 'repeat' };
+  const walkState: CharacterStateDefinition = { clip: 'walk', loop: 'repeat' };
+  const walkTransition: CharacterTransitionDefinition = { from: 'idle', to: 'walk', trigger: 'move', durationSeconds: 0.25 };
+  const machine: CharacterStateMachineOptions = {
+    initial: 'idle',
+    states: { idle: idleState, walk: walkState },
+    transitions: [walkTransition],
+  };
+  character.setStateMachine(machine);
+  const playOptions: CharacterPlayOptions = { loop: 'repeat', speed: 1, weight: 1, fadeSeconds: 0.2 };
+  character.play('idle', playOptions);
+```
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  // Asset quality report with measurable issues and visual review guidance.
+  const qualityOptions: AssetQualityOptions = {
+    scene,
+    category: 'environment',
+    maxTriangles: 1_500_000,
+    maxDrawCalls: 650,
+    maxTextureSize: 2048,
+  };
+  const validator: QualityValidatorApi = nx.quality;
+  const report: QualityReport = validator.validate(qualityOptions);
+```
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  const generation: GenerationManagerApi = nx.generation;
+  generation.register(externalAdapter);
+  const adapterInfo: readonly GenerationAdapterInfo[] = generation.adapters();
+  const taskKind: GenerationTaskKind = 'procedural-asset';
+  const generated: GeneratedAsset = await generation.generate('local-library', {
+    kind: taskKind,
+    prompt: 'industrial machine with pipes',
+    variant: 'tower',
+  });
+  const importOptions: GenerationImportOptions = { scene, position: [-2.4, 0, 0.9], rotation: [0, 35, 0], scale: 1 };
+  const importResult: GenerationImportResult = await generation.importAsset(generated, importOptions);
+```
+
+See [`fidelity.ts`](../examples/fidelity.ts) and [API.md](../API.md#high-fidelity-modeling-characters-surfaces-and-environments). The asset library is documented in [API.md](../API.md#reusable-asset-library) and generation adapters in [API.md](../API.md#generation-adapter-interface).
 
 ## Boot the engine, render, and dispose
 

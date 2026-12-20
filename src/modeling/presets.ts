@@ -1,0 +1,1542 @@
+import type { Vec3 } from '../core/types.js';
+import type {
+  FastenerKind,
+  ModelMaterialKey,
+  ModelPreset,
+  ModelPresetInfo,
+  NexusModelBuilder,
+  QualityProfile,
+} from './types.js';
+
+/** Fully resolved options passed to a preset builder. */
+export interface PresetBuildOptions {
+  width: number;
+  height: number;
+  depth: number;
+  quality: QualityProfile;
+  detail: number;
+  seed: number;
+  variant?: string;
+}
+
+/** Builds one preset onto a fresh model builder. */
+export type PresetBuilder = (builder: NexusModelBuilder, options: PresetBuildOptions) => void;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function qualityRank(quality: QualityProfile): number {
+  switch (quality) {
+    case 'standard':
+      return 1;
+    case 'high':
+      return 2;
+    case 'ultra':
+      return 3;
+    case 'cinematic':
+      return 4;
+  }
+}
+
+interface Kit {
+  readonly b: NexusModelBuilder;
+  readonly q: number;
+  readonly detail: number;
+  readonly seed: number;
+  readonly radial: number;
+  readonly seg: number;
+}
+
+function kit(builder: NexusModelBuilder, options: PresetBuildOptions): Kit {
+  const q = qualityRank(options.quality);
+  return {
+    b: builder,
+    q,
+    detail: options.detail,
+    seed: options.seed,
+    radial: clamp(12 + q * 4, 12, 32),
+    seg: clamp(q, 1, 4),
+  };
+}
+
+function box(
+  k: Kit,
+  size: Vec3,
+  position: Vec3,
+  material: ModelMaterialKey,
+  radius = 0.008,
+  rotation?: Vec3,
+  name?: string,
+): void {
+  const safeRadius = Math.max(0.0004, Math.min(radius, Math.min(size[0], size[1], size[2]) * 0.43));
+  k.b.add({
+    shape: 'roundedBox',
+    width: size[0],
+    height: size[1],
+    depth: size[2],
+    radius: safeRadius,
+    segments: k.seg,
+    material,
+    position,
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(name !== undefined ? { name } : {}),
+  });
+}
+
+function cyl(
+  k: Kit,
+  radiusTop: number,
+  radiusBottom: number,
+  height: number,
+  position: Vec3,
+  material: ModelMaterialKey,
+  rotation?: Vec3,
+  radialSegments?: number,
+  openEnded = false,
+): void {
+  k.b.add({
+    shape: 'cylinder',
+    radiusTop,
+    radiusBottom,
+    height,
+    radialSegments: radialSegments ?? k.radial,
+    openEnded,
+    material,
+    position,
+    ...(rotation !== undefined ? { rotation } : {}),
+  });
+}
+
+function torus(
+  k: Kit,
+  radius: number,
+  tube: number,
+  position: Vec3,
+  material: ModelMaterialKey,
+  rotation?: Vec3,
+  arc?: number,
+): void {
+  k.b.add({
+    shape: 'torus',
+    radius,
+    tube,
+    radialSegments: Math.max(8, k.radial / 2),
+    tubularSegments: Math.max(16, k.radial * 2),
+    material,
+    position,
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(arc !== undefined ? { arc } : {}),
+  });
+}
+
+function fasteners(
+  k: Kit,
+  kind: FastenerKind,
+  positions: Vec3[],
+  normal: Vec3,
+  radius = 0.01,
+  height = 0.007,
+  material: ModelMaterialKey = 'metal',
+): void {
+  if (positions.length === 0) return;
+  k.b.fasteners({ kind, positions, normal, radius, height, material });
+}
+
+function cornerBolts(
+  k: Kit,
+  width: number,
+  height: number,
+  center: Vec3,
+  normal: Vec3,
+  material: ModelMaterialKey = 'metal',
+): void {
+  const margin = Math.min(width, height) * 0.08;
+  const dx = width / 2 - margin;
+  const dy = height / 2 - margin;
+  const points: Vec3[] = [
+    [center[0] - dx, center[1] - dy, center[2]],
+    [center[0] + dx, center[1] - dy, center[2]],
+    [center[0] - dx, center[1] + dy, center[2]],
+    [center[0] + dx, center[1] + dy, center[2]],
+  ];
+  fasteners(k, 'bolt', points, normal, clamp(Math.min(width, height) * 0.02, 0.004, 0.014), 0.007, material);
+}
+
+interface LegSpec {
+  readonly height: number;
+  readonly radius: number;
+  readonly material: ModelMaterialKey;
+  readonly turned: boolean;
+  readonly metalCap: boolean;
+}
+
+function leg(k: Kit, x: number, yBottom: number, z: number, spec: LegSpec): void {
+  const h = spec.height;
+  const r = spec.radius;
+  if (spec.turned) {
+    const profile: [number, number][] = [
+      [r * 1.15, -h / 2],
+      [r * 1.24, -h / 2 + h * 0.035],
+      [r * 1.05, -h / 2 + h * 0.07],
+      [r * 0.8, -h / 2 + h * 0.16],
+      [r * 1.18, -h / 2 + h * 0.3],
+      [r * 0.82, -h / 2 + h * 0.44],
+      [r * 0.95, -h / 2 + h * 0.72],
+      [r * 1.12, -h / 2 + h * 0.92],
+      [r * 1.05, h / 2],
+    ];
+    k.b.add({
+      shape: 'lathe',
+      profile,
+      segments: k.radial,
+      material: spec.material,
+      position: [x, yBottom + h / 2, z],
+    });
+  } else {
+    box(k, [r * 2, h, r * 2], [x, yBottom + h / 2, z], spec.material, r * 0.18);
+  }
+  if (spec.metalCap) {
+    cyl(k, r * 0.95, r * 0.98, 0.022, [x, yBottom + 0.011, z], 'dark');
+  }
+}
+
+function barHandle(
+  k: Kit,
+  center: Vec3,
+  width: number,
+  material: ModelMaterialKey = 'metal',
+  facing: 'z' | 'x' = 'z',
+): void {
+  if (facing === 'z') {
+    box(k, [width, 0.017, 0.018], [center[0], center[1], center[2] + 0.026], material, 0.007);
+    cyl(k, 0.007, 0.007, 0.03, [center[0] - width * 0.36, center[1], center[2] + 0.012], material, [90, 0, 0], 10);
+    cyl(k, 0.007, 0.007, 0.03, [center[0] + width * 0.36, center[1], center[2] + 0.012], material, [90, 0, 0], 10);
+  } else {
+    box(k, [0.018, 0.017, width], [center[0] + 0.026, center[1], center[2]], material, 0.007);
+    cyl(k, 0.007, 0.007, 0.03, [center[0] + 0.012, center[1], center[2] - width * 0.36], material, [0, 0, 90], 10);
+    cyl(k, 0.007, 0.007, 0.03, [center[0] + 0.012, center[1], center[2] + width * 0.36], material, [0, 0, 90], 10);
+  }
+}
+
+function plankTop(
+  k: Kit,
+  width: number,
+  thickness: number,
+  depth: number,
+  y: number,
+  planks: number,
+  material: ModelMaterialKey,
+  zOffset = 0,
+  xOffset = 0,
+): void {
+  const gap = 0.004;
+  const plankDepth = (depth - gap * (planks - 1)) / planks;
+  for (let index = 0; index < planks; index += 1) {
+    const z = zOffset - depth / 2 + plankDepth / 2 + index * (plankDepth + gap);
+    box(k, [width, thickness, plankDepth], [xOffset, y, z], material, 0.006, undefined, `plank-${index + 1}`);
+  }
+}
+
+function drawerFront(
+  k: Kit,
+  center: Vec3,
+  width: number,
+  height: number,
+  material: ModelMaterialKey,
+  handleMaterial: ModelMaterialKey = 'metal',
+): void {
+  k.b.panel({
+    center,
+    size: [width, height, 0.022],
+    bevel: 0.007,
+    inset: true,
+    fasteners: false,
+    material,
+  });
+  barHandle(k, [center[0], center[1] + height * 0.06, center[2] + 0.014], Math.min(width * 0.46, 0.2), handleMaterial);
+  cyl(
+    k,
+    0.011,
+    0.011,
+    0.008,
+    [center[0], center[1] - height * 0.12, center[2] + 0.018],
+    'accent',
+    [90, 0, 0],
+    14,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Furniture
+// ---------------------------------------------------------------------------
+
+const buildTable: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const farmhouse = variant === 'farmhouse' || variant === undefined;
+  const topT = farmhouse ? clamp(h * 0.075, 0.045, 0.085) : clamp(h * 0.06, 0.035, 0.06);
+  const topY = h - topT / 2;
+  const planks = Math.max(3, Math.round((farmhouse ? 5 : 4) * (0.8 + k.detail * 0.2)));
+  plankTop(k, w, topT, d, topY, planks, 'wood', 0);
+  // Breadboard ends and frame rail under the top.
+  const apronH = clamp(h * 0.13, 0.075, 0.14);
+  const apronY = h - topT - apronH / 2 - 0.012;
+  const inset = clamp(Math.min(w, d) * 0.065, 0.055, 0.12);
+  const legR = clamp(Math.min(w, d) * 0.038, 0.028, 0.055);
+  const legH = apronY - apronH / 2 - 0.015;
+  const legX = w / 2 - inset - legR;
+  const legZ = d / 2 - inset - legR;
+  box(k, [w - inset * 2 - 0.04, apronH, 0.032], [0, apronY, d / 2 - inset - legR * 0.4], 'wood', 0.008);
+  box(k, [w - inset * 2 - 0.04, apronH, 0.032], [0, apronY, -(d / 2 - inset - legR * 0.4)], 'wood', 0.008);
+  box(k, [0.032, apronH, d - inset * 2 - legR * 1.6], [w / 2 - inset - legR * 0.4, apronY, 0], 'wood', 0.008);
+  box(k, [0.032, apronH, d - inset * 2 - legR * 1.6], [-(w / 2 - inset - legR * 0.4), apronY, 0], 'wood', 0.008);
+  // Corner blocks reinforce the leg-to-apron joints.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * legX;
+      const z = sz * legZ;
+      leg(k, x, 0, z, { height: legH, radius: legR, material: 'wood', turned: farmhouse, metalCap: true });
+      box(k, [0.085, 0.055, 0.085], [x - sx * legR * 0.5, apronY - apronH / 2 - 0.028, z - sz * legR * 0.5], 'wood', 0.01);
+      cyl(k, 0.012, 0.012, 0.012, [x + sx * legR * 0.92, apronY - apronH * 0.1, z + sz * legR * 0.92], 'metal', [0, 0, 90], 12);
+    }
+  }
+  // Visible fasteners on the apron faces.
+  const boltY = apronY + apronH * 0.1;
+  fasteners(k, 'bolt', [
+    [-legX, boltY, d / 2 - inset - legR * 0.4 + 0.019],
+    [legX, boltY, d / 2 - inset - legR * 0.4 + 0.019],
+    [-legX, boltY, -(d / 2 - inset - legR * 0.4) - 0.019],
+    [legX, boltY, -(d / 2 - inset - legR * 0.4) - 0.019],
+  ], [0, 0, 1], 0.012, 0.008);
+  fasteners(k, 'bolt', [
+    [-w / 2 + inset + legR * 0.4 + 0.019, boltY, -legZ],
+    [-w / 2 + inset + legR * 0.4 + 0.019, boltY, legZ],
+    [w / 2 - inset - legR * 0.4 - 0.019, boltY, -legZ],
+    [w / 2 - inset - legR * 0.4 - 0.019, boltY, legZ],
+  ], [1, 0, 0], 0.012, 0.008);
+  // Underside battens with screws.
+  const battenCount = 2 + (k.q >= 3 ? 1 : 0);
+  for (let index = 0; index < battenCount; index += 1) {
+    const t = battenCount === 1 ? 0.5 : index / (battenCount - 1);
+    const x = -w * 0.3 + t * w * 0.6;
+    box(k, [0.038, 0.03, d - inset * 1.5], [x, h - topT - 0.02, 0], 'wood', 0.006);
+    fasteners(k, 'screw', [[x, h - topT - 0.039, d * 0.28], [x, h - topT - 0.039, -d * 0.28]], [0, -1, 0], 0.009, 0.005);
+  }
+  if (farmhouse || h > 0.7) {
+    const stretcherY = clamp(h * 0.2, 0.12, 0.24);
+    if (farmhouse) {
+      box(k, [legX * 2, 0.04, 0.05], [0, stretcherY, legZ], 'wood', 0.009);
+      box(k, [legX * 2, 0.04, 0.05], [0, stretcherY, -legZ], 'wood', 0.009);
+      box(k, [0.05, 0.04, legZ * 2], [0, stretcherY + 0.045, 0], 'wood', 0.009);
+    } else {
+      box(k, [legX * 2, 0.032, 0.04], [0, stretcherY, 0], 'wood', 0.008);
+      k.b.brace({ from: [-legX, 0.06, legZ], to: [-legX, stretcherY - 0.01, legZ], width: 0.022, depth: 0.022, material: 'dark' });
+    }
+  }
+};
+
+const buildDesk: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const compact = variant === 'compact';
+  const topT = 0.045;
+  const topY = h - topT / 2;
+  const inset = Math.min(0.08, w * 0.05);
+  plankTop(k, w, topT, d, topY, compact ? 3 : 4, 'wood', 0);
+  // Modesty apron and rails.
+  box(k, [w - inset * 2, 0.085, 0.03], [0, h - topT - 0.05, -(d / 2 - inset - 0.012)], 'wood', 0.008);
+  box(k, [w - inset * 2, 0.04, 0.03], [0, h - topT - 0.028, d / 2 - inset - 0.012], 'wood', 0.008);
+  const legR = 0.03;
+  const legH = h - topT - 0.03;
+  const rightX = w / 2 - inset - legR;
+  for (const sz of [-1, 1]) {
+    leg(k, rightX, 0, sz * (d / 2 - inset - legR), { height: legH, radius: legR, material: 'dark', turned: false, metalCap: true });
+  }
+  let pedestalW = 0.42;
+  if (!compact) {
+    pedestalW = clamp(w * 0.27, 0.34, 0.48);
+    const pedH = h - topT - 0.035;
+    const pedD = d - 0.16;
+    const pedX = -(w / 2 - inset - pedestalW / 2);
+    const pedZ = 0.03;
+    box(k, [pedestalW, pedH - 0.06, pedD], [pedX, 0.055 + (pedH - 0.06) / 2, pedZ], 'wood', 0.012);
+    box(k, [pedestalW + 0.01, 0.055, pedD + 0.01], [pedX, 0.03, pedZ], 'dark', 0.008);
+    const drawerCount = 3;
+    const drawerH = (pedH - 0.06 - 0.03 * (drawerCount + 1)) / drawerCount;
+    const frontZ = pedZ + pedD / 2 + 0.012;
+    for (let index = 0; index < drawerCount; index += 1) {
+      const y = 0.06 + 0.03 + drawerH / 2 + index * (drawerH + 0.03);
+      drawerFront(k, [pedX, y, frontZ], pedestalW - 0.045, drawerH, 'wood', 'metal');
+    }
+    box(k, [pedestalW + 0.02, 0.04, pedD + 0.02], [pedX, pedH - 0.015, pedZ], 'wood', 0.008);
+    fasteners(k, 'bolt', [
+      [pedX - pedestalW / 2 + 0.025, pedH - 0.08, frontZ + 0.012],
+      [pedX + pedestalW / 2 - 0.025, pedH - 0.08, frontZ + 0.012],
+    ], [0, 0, 1], 0.011, 0.007);
+  } else {
+    // Compact desk gets a single wide pencil drawer.
+    const drawerY = h - topT - 0.075;
+    const drawerW = w * 0.5;
+    const drawerX = -w * 0.12;
+    const drawerZ = d / 2 - inset - 0.01;
+    box(k, [drawerW, 0.115, 0.36], [drawerX, drawerY, drawerZ - 0.19], 'wood', 0.008);
+    drawerFront(k, [drawerX, drawerY, drawerZ + 0.002], drawerW, 0.105, 'wood', 'metal');
+  }
+  // Cable grommet set into the desktop.
+  const grommetX = compact ? w * 0.28 : 0.03;
+  const grommetZ = -d * 0.2;
+  torus(k, 0.03, 0.008, [grommetX, h + 0.003, grommetZ], 'dark', [90, 0, 0]);
+  cyl(k, 0.024, 0.024, 0.008, [grommetX, h + 0.001, grommetZ], 'dark');
+  // Cross support beam under the desk.
+  box(k, [rightX - (-w / 2 + inset + 0.02) - 0.16, 0.03, 0.05], [0.08, h - topT - 0.085, 0], 'dark', 0.007);
+  fasteners(k, 'bolt', [[-w / 2 + inset + 0.03, h - topT - 0.07, d / 2 - 0.02], [rightX, h - topT - 0.07, d / 2 - 0.02]], [0, 0, 1], 0.011, 0.007);
+  fasteners(k, 'screw', [[-w * 0.3, h - topT - 0.002, 0.22], [w * 0.28, h - topT - 0.002, 0.22]], [0, -1, 0], 0.009, 0.006);
+};
+
+const buildChair: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const armchair = variant === 'armchair';
+  const seatY = clamp(h * 0.49, 0.4, 0.5);
+  const legInset = 0.04;
+  const legSize = 0.036;
+  const legX = w / 2 - legInset - legSize / 2;
+  const legZ = d / 2 - legInset - legSize / 2;
+  const rearTop = h - 0.04;
+  for (const sx of [-1, 1]) {
+    leg(k, sx * legX, 0, legZ, { height: seatY - 0.04, radius: legSize * 0.55, material: 'wood', turned: false, metalCap: true });
+    leg(k, sx * legX, 0, -legZ, { height: seatY - 0.04, radius: legSize * 0.55, material: 'wood', turned: false, metalCap: true });
+    // Rear posts continue upward into the backrest.
+    const postX = sx * legX;
+    k.b.add({
+      shape: 'roundedBox',
+      width: legSize,
+      height: rearTop - 0.02,
+      depth: legSize,
+      radius: 0.008,
+      segments: k.seg,
+      material: 'wood',
+      position: [postX, rearTop / 2 + 0.01, -legZ - 0.075],
+      rotation: [-4, 0, 0],
+    });
+  }
+  // Seat frame and cushion.
+  box(k, [w - 0.03, 0.045, d - 0.04], [0, seatY, 0], 'wood', 0.012);
+  box(k, [w * 0.84, 0.065, d * 0.8], [0, seatY + 0.052, 0.008], 'fabric', 0.03);
+  fasteners(k, 'screw', [
+    [-w * 0.36, seatY + 0.023, d * 0.34],
+    [w * 0.36, seatY + 0.023, d * 0.34],
+    [-w * 0.36, seatY + 0.023, -d * 0.32],
+    [w * 0.36, seatY + 0.023, -d * 0.32],
+  ], [0, 1, 0], 0.009, 0.006);
+  // Stretchers tie the legs together.
+  const stretcherY = clamp(seatY * 0.38, 0.1, 0.2);
+  box(k, [legX * 2, 0.026, 0.028], [0, stretcherY, legZ], 'wood', 0.006);
+  box(k, [legX * 2, 0.026, 0.028], [0, stretcherY + 0.03, -legZ], 'wood', 0.006);
+  box(k, [0.03, 0.024, legZ * 2], [-legX, stretcherY, 0], 'wood', 0.006);
+  // Backrest slats and rails.
+  const backZ = -legZ - 0.075;
+  box(k, [w * 0.82, 0.065, 0.032], [0, h - 0.055, backZ - 0.018], 'wood', 0.011, [-4, 0, 0]);
+  box(k, [w * 0.82, 0.045, 0.028], [0, seatY + 0.16, backZ - 0.006], 'wood', 0.009, [-4, 0, 0]);
+  const slats = clamp(Math.round(4 * k.detail + 1), 3, 8);
+  for (let index = 0; index < slats; index += 1) {
+    const t = slats === 1 ? 0.5 : index / (slats - 1);
+    const x = -w * 0.33 + t * w * 0.66;
+    box(k, [0.034, h - seatY - 0.27, 0.018], [x, (h - 0.13 + seatY + 0.18) / 2, backZ - 0.011], 'wood', 0.006, [-4, 0, 0]);
+  }
+  if (armchair) {
+    const armY = seatY + 0.24;
+    for (const sx of [-1, 1]) {
+      box(k, [0.036, armY - seatY + 0.02, 0.036], [sx * legX, (armY + seatY) / 2 + 0.01, legZ - 0.03], 'wood', 0.008);
+      box(k, [0.06, 0.032, d * 0.72], [sx * legX, armY, 0.01], 'wood', 0.013);
+      box(k, [0.054, 0.026, d * 0.6], [sx * legX, armY + 0.028, 0.02], 'fabric', 0.011);
+      fasteners(k, 'bolt', [[sx * legX, armY - 0.035, legZ - 0.03 + 0.02]], [0, 0, 1], 0.008, 0.006);
+    }
+  }
+};
+
+const buildCabinet: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const drawers = variant === 'drawers';
+  const plinthH = 0.085;
+  const topT = 0.045;
+  const carcassW = w - 0.06;
+  const carcassD = d - 0.04;
+  const carcassH = h - plinthH - topT;
+  const frontZ = d / 2 - 0.01;
+  box(k, [w, topT, d], [0, h - topT / 2, 0], 'wood', 0.014);
+  box(k, [w - 0.08, plinthH, d - 0.08], [0, plinthH / 2, 0], 'dark', 0.008);
+  box(k, [carcassW, carcassH, carcassD], [0, plinthH + carcassH / 2, 0], 'wood', 0.012);
+  box(k, [carcassW - 0.03, carcassH - 0.05, 0.018], [0, plinthH + carcassH / 2, -(carcassD / 2 - 0.016)], 'dark', 0.004);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      cyl(k, 0.032, 0.026, 0.05, [sx * (w / 2 - 0.09), 0.025, sz * (d / 2 - 0.09)], 'metal', undefined, 16);
+    }
+  }
+  fasteners(k, 'bolt', [
+    [-w * 0.38, h - topT - 0.02, frontZ + 0.012],
+    [w * 0.38, h - topT - 0.02, frontZ + 0.012],
+  ], [0, 0, 1], 0.011, 0.007);
+  const bottomSectionH = drawers ? carcassH * 0.26 : 0;
+  const doorTop = carcassH - 0.045;
+  const doorBottom = drawers ? bottomSectionH + 0.04 : 0.045;
+  const doorH = doorTop - doorBottom;
+  const doorW = carcassW / 2 - 0.018;
+  if (!drawers) {
+    for (const sx of [-1, 1]) {
+      const cx = sx * (doorW / 2 + 0.006);
+      k.b.panel({
+        center: [cx, plinthH + doorBottom + doorH / 2, frontZ + 0.012],
+        size: [doorW, doorH, 0.03],
+        bevel: 0.008,
+        inset: true,
+        fasteners: false,
+        material: 'wood',
+      });
+      barHandle(k, [sx * 0.075, plinthH + doorBottom + doorH * 0.55, frontZ + 0.03], 0.2, 'metal');
+      for (const hy of [plinthH + 0.28, plinthH + carcassH - 0.3]) {
+        k.b.hinge({
+          position: [sx * (carcassW / 2 - 0.045), hy, frontZ + 0.03],
+          length: 0.12,
+          radius: 0.011,
+          material: 'metal',
+        });
+      }
+    }
+  } else {
+    // Upper double doors and lower wide drawers.
+    const upperTop = carcassH - 0.045;
+    const upperBottom = bottomSectionH + 0.05;
+    const upperH = upperTop - upperBottom;
+    for (const sx of [-1, 1]) {
+      const cx = sx * (doorW / 2 + 0.006);
+      k.b.panel({
+        center: [cx, plinthH + upperBottom + upperH / 2, frontZ + 0.012],
+        size: [doorW, upperH, 0.03],
+        bevel: 0.008,
+        inset: true,
+        fasteners: false,
+        material: 'wood',
+      });
+      cyl(k, 0.014, 0.014, 0.024, [sx * 0.07, plinthH + upperBottom + upperH * 0.55, frontZ + 0.042], 'metal', [90, 0, 0], 14);
+      k.b.hinge({ position: [sx * (carcassW / 2 - 0.045), plinthH + upperBottom + upperH * 0.25, frontZ + 0.03], length: 0.12, radius: 0.011, material: 'metal' });
+      k.b.hinge({ position: [sx * (carcassW / 2 - 0.045), plinthH + upperBottom + upperH * 0.75, frontZ + 0.03], length: 0.12, radius: 0.011, material: 'metal' });
+    }
+    const drawerH = (bottomSectionH - 0.04) / 2;
+    for (let index = 0; index < 2; index += 1) {
+      const y = plinthH + 0.035 + drawerH / 2 + index * (drawerH + 0.02);
+      drawerFront(k, [0, y, frontZ + 0.016], carcassW - 0.06, drawerH - 0.02, 'wood', 'metal');
+    }
+  }
+};
+
+const buildDoor: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const fireExit = variant === 'fire-exit';
+  const jamb = 0.07;
+  const frameD = d + 0.04;
+  box(k, [jamb, h, frameD], [-(w / 2 - jamb / 2), h / 2, 0], 'dark', 0.008);
+  box(k, [jamb, h, frameD], [w / 2 - jamb / 2, h / 2, 0], 'dark', 0.008);
+  box(k, [w, 0.085, frameD], [0, h - 0.0425, 0], 'dark', 0.008);
+  const leafW = w - jamb * 2 - 0.012;
+  const leafH = h - 0.1;
+  const leafT = 0.045;
+  const leafY = leafH / 2 + 0.006;
+  const leafZ = d / 2 - leafT / 2 - 0.015;
+  box(k, [leafW, leafH, leafT], [0, leafY, leafZ], 'wood', 0.008, undefined, 'door-leaf');
+  // Raised stiles and rails around inset panels.
+  const panelW = leafW - 0.16;
+  k.b.panel({ center: [0, leafY + leafH * 0.22, leafZ + leafT / 2 + 0.006], size: [panelW, leafH * 0.42, 0.02], bevel: 0.007, inset: true, fasteners: false, material: 'wood' });
+  k.b.panel({ center: [0, leafY - leafH * 0.22, leafZ + leafT / 2 + 0.006], size: [panelW, leafH * 0.36, 0.02], bevel: 0.007, inset: true, fasteners: false, material: 'wood' });
+  // Kick plate.
+  box(k, [leafW - 0.05, 0.18, 0.008], [0, 0.14, leafZ + leafT / 2 + 0.004], 'metal', 0.004);
+  fasteners(k, 'screw', [
+    [-leafW / 2 + 0.06, 0.2, leafZ + leafT / 2 + 0.008],
+    [leafW / 2 - 0.06, 0.2, leafZ + leafT / 2 + 0.008],
+    [-leafW / 2 + 0.06, 0.08, leafZ + leafT / 2 + 0.008],
+    [leafW / 2 - 0.06, 0.08, leafZ + leafT / 2 + 0.008],
+  ], [0, 0, 1], 0.009, 0.005);
+  // Lever handle, rosette, and lock cylinder.
+  const handleX = leafW / 2 - 0.09;
+  const handleY = clamp(h * 0.5, 0.9, 1.12);
+  const rosetteZ = leafZ + leafT / 2 + 0.006;
+  cyl(k, 0.033, 0.033, 0.016, [handleX, handleY, rosetteZ + 0.008], 'accent', [90, 0, 0]);
+  cyl(k, 0.014, 0.014, 0.05, [handleX, handleY, rosetteZ + 0.026], 'accent', [90, 0, 0]);
+  box(k, [0.13, 0.024, 0.022], [handleX - 0.05, handleY, rosetteZ + 0.052], 'accent', 0.008);
+  cyl(k, 0.022, 0.022, 0.014, [handleX, handleY - 0.14, leafZ + leafT / 2 + 0.01], 'dark', [90, 0, 0]);
+  // Hinges along the left edge.
+  for (const hy of [0.32, leafH * 0.52, h - 0.32]) {
+    k.b.hinge({
+      position: [-leafW / 2 - 0.004, hy, leafZ + leafT / 2 + 0.008],
+      length: 0.13,
+      radius: 0.012,
+      material: 'metal',
+    });
+  }
+  if (fireExit) {
+    box(k, [leafW - 0.12, 0.055, 0.045], [0, handleY, leafZ + leafT / 2 + 0.075], 'metal', 0.014);
+    for (const sx of [-1, 1]) {
+      box(k, [0.05, 0.07, 0.055], [sx * (leafW / 2 - 0.11), handleY, leafZ + leafT / 2 + 0.04], 'dark', 0.008);
+    }
+    box(k, [0.22, 0.09, 0.012], [0, h * 0.74, leafZ + leafT / 2 + 0.014], 'accent', 0.006);
+  } else {
+    box(k, [0.1, 0.06, 0.01], [0, h * 0.74, leafZ + leafT / 2 + 0.014], 'accent', 0.005);
+  }
+  // Frame anchors.
+  cornerBolts(k, jamb - 0.025, 0.04, [-(w / 2 - jamb / 2), 0.18, frameD / 2], [0, 0, 1], 'metal');
+  cornerBolts(k, jamb - 0.025, 0.04, [w / 2 - jamb / 2, 0.18, frameD / 2], [0, 0, 1], 'metal');
+};
+
+const buildShelf: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const braced = variant !== 'open';
+  const sideT = 0.04;
+  const sideX = w / 2 - sideT / 2;
+  box(k, [sideT, h, d], [-sideX, h / 2, 0], 'wood', 0.012);
+  box(k, [sideT, h, d], [sideX, h / 2, 0], 'wood', 0.012);
+  box(k, [w - sideT * 2, 0.028, d - 0.012], [0, h - 0.014, 0], 'wood', 0.008);
+  box(k, [w - sideT * 2, 0.03, 0.018], [0, 0.06, -(d / 2 - 0.014)], 'dark', 0.004);
+  const shelfCount = clamp(Math.round(4 + k.detail * 1) + (h > 1.8 ? 1 : 0), 4, 7);
+  const shelfData: [number, number][] = [];
+  for (let index = 0; index < shelfCount; index += 1) {
+    const t = shelfCount === 1 ? 0.5 : index / (shelfCount - 1);
+    const y = 0.11 + t * (h - 0.2);
+    const shelfW = w - sideT * 2 - 0.008;
+    box(k, [shelfW, 0.028, d - 0.026], [0, y, 0], 'wood', 0.007, undefined, `shelf-${index + 1}`);
+    shelfData.push([y, shelfW]);
+    // Steel shelf pins visible through the side panels.
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        cyl(k, 0.007, 0.007, 0.014, [sx * (sideX + 0.004), y - 0.022, sz * (d * 0.26)], 'metal', [0, 0, 90], 10);
+      }
+    }
+  }
+  // Top wall brackets and anchors.
+  for (const sx of [-1, 1]) {
+    box(k, [0.04, 0.16, 0.018], [sx * (sideX - 0.008), h - 0.1, -(d / 2 - 0.03)], 'metal', 0.006);
+    fasteners(k, 'bolt', [[sx * (sideX - 0.008), h - 0.07, -(d / 2 - 0.012)], [sx * (sideX - 0.008), h - 0.15, -(d / 2 - 0.012)]], [0, 0, -1], 0.01, 0.007);
+  }
+  if (braced) {
+    const topY = shelfData[shelfData.length - 1]?.[0] ?? h - 0.2;
+    for (const sz of [-1, 1]) {
+      k.b.brace({
+        from: [-sideX + 0.03, 0.08, sz * (d / 2 - 0.03)],
+        to: [sideX - 0.03, topY - 0.03, sz * (d / 2 - 0.03)],
+        width: 0.022,
+        depth: 0.012,
+        material: 'metal',
+      });
+      k.b.brace({
+        from: [sideX - 0.03, 0.08, sz * (d / 2 - 0.045)],
+        to: [-sideX + 0.03, topY - 0.03, sz * (d / 2 - 0.045)],
+        width: 0.022,
+        depth: 0.012,
+        material: 'metal',
+      });
+    }
+  }
+};
+
+const buildBed: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d } = options;
+  const post = 0.075;
+  const headZ = -d / 2 + 0.04;
+  const footZ = d / 2 - 0.04;
+  for (const sx of [-1, 1]) {
+    const x = sx * (w / 2 - post / 2 - 0.01);
+    box(k, [post, h, post], [x, h / 2, headZ], 'wood', 0.016);
+    box(k, [post, h * 0.62, post], [x, h * 0.31, footZ], 'wood', 0.016);
+    cyl(k, post * 0.64, post * 0.7, 0.035, [x, h + 0.0175, headZ], 'metal');
+    cyl(k, post * 0.62, post * 0.68, 0.03, [x, h * 0.62 + 0.015, footZ], 'metal');
+    fasteners(k, 'bolt', [[x, h * 0.78, headZ + post / 2 + 0.008], [x, h * 0.62 - 0.1, footZ + post / 2 + 0.008]], [0, 0, 1], 0.012, 0.008);
+    // Side rails.
+    box(k, [0.04, 0.17, d - 0.16], [x, 0.29, 0], 'wood', 0.01);
+  }
+  // Headboard and footboard infill panels.
+  box(k, [w - 0.06, h * 0.36, 0.045], [0, h - h * 0.18 - 0.035, headZ], 'wood', 0.014);
+  k.b.panel({ center: [0, h - h * 0.18 - 0.035, headZ + 0.026], size: [w - 0.24, h * 0.26, 0.02], bevel: 0.007, inset: true, fasteners: false, material: 'wood' });
+  box(k, [w - 0.06, h * 0.24, 0.04], [0, h * 0.36, footZ], 'wood', 0.013);
+  k.b.panel({ center: [0, h * 0.36, footZ + 0.024], size: [w - 0.24, h * 0.15, 0.02], bevel: 0.006, inset: true, fasteners: false, material: 'wood' });
+  // Slatted base and center support.
+  const slatCount = clamp(Math.round((d - 0.22) / 0.09 * clamp(k.detail, 0.7, 1.4)), 8, 24);
+  for (let index = 0; index < slatCount; index += 1) {
+    const t = slatCount === 1 ? 0.5 : index / (slatCount - 1);
+    const z = -d / 2 + 0.14 + t * (d - 0.28);
+    box(k, [w - 0.13, 0.024, 0.065], [0, 0.365, z], 'wood', 0.006);
+  }
+  box(k, [0.055, 0.085, d - 0.2], [0, 0.325, 0], 'wood', 0.008);
+  for (const z of [-d * 0.28, d * 0.28]) {
+    cyl(k, 0.032, 0.038, 0.11, [0, 0.055, z], 'dark');
+  }
+  // Mattress, pillows, folded blanket.
+  box(k, [w - 0.14, 0.22, d - 0.26], [0, 0.49, 0.02], 'fabric', 0.045);
+  for (const sx of [-1, 1]) {
+    box(k, [w * 0.38, 0.105, 0.36], [sx * w * 0.21, 0.635, -d / 2 + 0.4], 'fabric', 0.048, [sx * 2, 0, 0]);
+  }
+  box(k, [w - 0.1, 0.055, 0.5], [0, 0.625, d / 2 - 0.44], 'fabric', 0.025);
+  box(k, [w - 0.07, 0.03, 0.16], [0, 0.66, d / 2 - 0.64], 'accent', 0.012);
+};
+
+const buildWorkbench: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const pegboard = variant !== 'flat';
+  const topT = 0.065;
+  const topY = h - topT / 2;
+  plankTop(k, w, topT, d, topY, clamp(Math.round(3 + k.detail), 3, 5), 'wood', 0, 0);
+  // Steel edge trim around the front of the top.
+  box(k, [w, 0.045, 0.018], [0, h - 0.03, d / 2 + 0.002], 'metal', 0.007);
+  const leg = 0.058;
+  const legInset = 0.055;
+  const legX = w / 2 - legInset - leg / 2;
+  const legZ = d / 2 - legInset - leg / 2;
+  const lowerY = clamp(h * 0.25, 0.18, 0.3);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * legX;
+      const z = sz * legZ;
+      box(k, [leg, h - 0.09, leg], [x, (h - 0.09) / 2 + 0.02, z], 'dark', 0.009);
+      cyl(k, leg * 0.72, leg * 0.82, 0.025, [x, 0.0125, z], 'metal');
+      cyl(k, leg * 0.82, leg * 0.82, 0.012, [x, h - 0.075, z], 'metal');
+      fasteners(k, 'bolt', [[x, h - 0.1, z + sz * (leg / 2 + 0.006)]], [0, 0, sz], 0.011, 0.007);
+    }
+  }
+  // Rails and lower shelf.
+  for (const sz of [-1, 1]) {
+    box(k, [legX * 2, 0.045, 0.035], [0, lowerY + 0.03, sz * legZ], 'dark', 0.007);
+    k.b.brace({ from: [-legX, lowerY - 0.05, sz * legZ], to: [legX, h - 0.14, sz * legZ], width: 0.022, depth: 0.022, material: 'dark' });
+  }
+  for (const sx of [-1, 1]) {
+    box(k, [0.035, 0.045, legZ * 2], [sx * legX, lowerY + 0.03, 0], 'dark', 0.007);
+    k.b.brace({ from: [sx * legX, lowerY - 0.05, -legZ], to: [sx * legX, h - 0.14, legZ], width: 0.022, depth: 0.022, material: 'dark' });
+  }
+  box(k, [w - 0.16, 0.032, d - 0.14], [0, lowerY, 0], 'wood', 0.009);
+  // Drawer under the top.
+  const drawerW = clamp(w * 0.34, 0.4, 0.7);
+  const drawerX = w * 0.22;
+  const drawerY = h - topT - 0.075;
+  box(k, [drawerW, 0.115, d - 0.2], [drawerX, drawerY, -0.025], 'dark', 0.007);
+  drawerFront(k, [drawerX, drawerY, d / 2 - 0.1 + 0.012], drawerW, 0.105, 'metal', 'metal');
+  if (pegboard) {
+    const panelH = clamp(h * 0.48, 0.4, 0.7);
+    const boardZ = -d / 2 + 0.055;
+    box(k, [w - 0.06, panelH, 0.026], [0, h + panelH / 2 + 0.01, boardZ], 'dark', 0.006);
+    box(k, [0.035, panelH, 0.05], [-(w / 2 - 0.04), h + panelH / 2 + 0.01, boardZ], 'wood', 0.008);
+    box(k, [0.035, panelH, 0.05], [w / 2 - 0.04, h + panelH / 2 + 0.01, boardZ], 'wood', 0.008);
+    box(k, [w - 0.04, 0.035, 0.055], [0, h + panelH + 0.02, boardZ], 'wood', 0.009);
+    const holeCols = clamp(Math.round(((w - 0.3) / 0.06) * clamp(k.detail, 0.7, 1.5)), 6, 30);
+    const holeRows = clamp(Math.round(((panelH - 0.12) / 0.06) * clamp(k.detail, 0.7, 1.5)), 4, 12);
+    for (let col = 0; col < holeCols; col += 1) {
+      for (let row = 0; row < holeRows; row += 1) {
+        const x = -(w - 0.3) / 2 + (col / Math.max(1, holeCols - 1)) * (w - 0.3);
+        const y = h + 0.07 + (row / Math.max(1, holeRows - 1)) * (panelH - 0.14);
+        cyl(k, 0.006, 0.006, 0.008, [x, y, boardZ + 0.016], 'metal', [90, 0, 0], 6);
+      }
+    }
+    // Power strip with outlets and switch.
+    const stripY = h + 0.055;
+    box(k, [0.3, 0.05, 0.055], [w * 0.28, stripY, boardZ + 0.036], 'plastic', 0.008);
+    for (let index = 0; index < 3; index += 1) {
+      box(k, [0.045, 0.03, 0.008], [w * 0.28 - 0.07 + index * 0.06, stripY, boardZ + 0.067], 'dark', 0.003);
+    }
+    box(k, [0.022, 0.022, 0.014], [w * 0.28 + 0.12, stripY, boardZ + 0.07], 'emissive', 0.005);
+    for (const sx of [-1, 1]) {
+      fasteners(k, 'screw', [[sx * (w / 2 - 0.08), h + panelH + 0.02, boardZ + 0.035]], [0, 0, 1], 0.01, 0.006);
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Laboratory and industrial
+// ---------------------------------------------------------------------------
+
+const buildLabBench: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const withSink = variant !== 'dry';
+  const topT = 0.042;
+  box(k, [w, topT, d], [0, h - topT / 2, 0], 'stone', 0.012);
+  box(k, [w, 0.085, 0.025], [0, h + 0.04, -d / 2 + 0.016], 'stone', 0.007);
+  const legSize = 0.05;
+  const inset = 0.045;
+  const legX = w / 2 - inset - legSize / 2;
+  const legZ = d / 2 - inset - legSize / 2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * legX;
+      const z = sz * legZ;
+      box(k, [legSize, h - 0.08, legSize], [x, (h - 0.08) / 2 + 0.02, z], 'dark', 0.008);
+      cyl(k, 0.032, 0.038, 0.025, [x, 0.0125, z], 'metal');
+      fasteners(k, 'bolt', [[x, h - 0.09, z + sz * (legSize / 2 + 0.006)]], [0, 0, sz], 0.011, 0.007);
+    }
+  }
+  for (const sz of [-1, 1]) {
+    box(k, [legX * 2, 0.05, 0.03], [0, h - 0.085, sz * legZ], 'dark', 0.007);
+    box(k, [legX * 2, 0.035, 0.03], [0, 0.22, sz * legZ], 'dark', 0.006);
+  }
+  for (const sx of [-1, 1]) {
+    box(k, [0.03, 0.05, legZ * 2], [sx * legX, h - 0.085, 0], 'dark', 0.007);
+    box(k, [0.03, 0.035, legZ * 2], [sx * legX, 0.22, 0], 'dark', 0.006);
+  }
+  box(k, [w - 0.14, 0.028, d - 0.14], [0, 0.255, 0], 'plastic', 0.007);
+  // Under-counter cabinet on the right.
+  const cabW = clamp(w * 0.42, 0.55, 0.9);
+  const cabH = h - topT - 0.24;
+  const cabD = d - 0.12;
+  const cabX = cabW / 2 + 0.02;
+  const cabY = 0.26 + cabH / 2;
+  box(k, [cabW, cabH, cabD], [cabX, cabY, 0], 'dark', 0.01);
+  const doorW = cabW / 2 - 0.02;
+  for (const sx of [-1, 1]) {
+    const cx = cabX + sx * (doorW / 2 + 0.005);
+    k.b.panel({ center: [cx, cabY, cabD / 2 + 0.012], size: [doorW, cabH - 0.05, 0.025], bevel: 0.007, inset: true, fasteners: false, material: 'plastic' });
+    barHandle(k, [cabX + sx * 0.065, cabY + cabH * 0.18, cabD / 2 + 0.03], 0.16, 'metal');
+    k.b.hinge({ position: [cabX + sx * (cabW / 2 - 0.035), cabY + cabH * 0.24, cabD / 2 + 0.03], length: 0.11, radius: 0.01, material: 'metal' });
+    k.b.hinge({ position: [cabX + sx * (cabW / 2 - 0.035), cabY - cabH * 0.24, cabD / 2 + 0.03], length: 0.11, radius: 0.01, material: 'metal' });
+  }
+  // Electrical outlets on the backsplash.
+  for (const index of [-1, 1]) {
+    const x = cabX + index * cabW * 0.25;
+    box(k, [0.11, 0.07, 0.016], [x, h + 0.045, -d / 2 + 0.038], 'plastic', 0.006);
+    box(k, [0.06, 0.036, 0.006], [x, h + 0.045, -d / 2 + 0.048], 'dark', 0.003);
+    box(k, [0.012, 0.012, 0.008], [x + 0.03, h + 0.07, -d / 2 + 0.048], 'emissive', 0.003);
+  }
+  fasteners(k, 'bolt', [
+    [-legX + 0.06, h - topT - 0.065, -legZ + 0.02],
+    [legX - 0.06, h - topT - 0.065, -legZ + 0.02],
+  ], [0, 0, 1], 0.011, 0.007);
+  const sinkX = -w * 0.24;
+  if (withSink) {
+    const sinkW = clamp(w * 0.26, 0.36, 0.58);
+    const sinkD = clamp(d * 0.46, 0.28, 0.44);
+    const sinkZ = -0.02;
+    // Rim, dark basin, and drain.
+    box(k, [sinkW, 0.014, sinkD], [sinkX, h + 0.006, sinkZ], 'metal', 0.014);
+    box(k, [sinkW - 0.08, 0.04, sinkD - 0.08], [sinkX, h - 0.014, sinkZ], 'dark', 0.018);
+    cyl(k, 0.032, 0.032, 0.012, [sinkX, h - 0.03, sinkZ], 'metal', undefined, 16);
+    // Faucet.
+    k.b.pipe({
+      points: [
+        [sinkX, h + 0.012, -d / 2 + 0.1],
+        [sinkX, h + 0.24, -d / 2 + 0.1],
+        [sinkX, h + 0.31, -d / 2 + 0.14],
+        [sinkX, h + 0.29, -d / 2 + 0.23],
+        [sinkX, h + 0.2, -d / 2 + 0.26],
+      ],
+      radius: 0.014,
+      material: 'metal',
+      flanges: false,
+    });
+    cyl(k, 0.03, 0.036, 0.035, [sinkX, h + 0.022, -d / 2 + 0.1], 'metal');
+    for (const sx of [-1, 1]) {
+      cyl(k, 0.018, 0.022, 0.035, [sinkX + sx * 0.11, h + 0.022, -d / 2 + 0.1], 'accent', undefined, 14);
+      box(k, [0.07, 0.014, 0.018], [sinkX + sx * 0.11, h + 0.047, -d / 2 + 0.1], 'accent', 0.006, [0, sx * 25, 0]);
+    }
+  }
+  // Glassware on the left or open counter.
+  const glassX = withSink ? -w / 2 + 0.14 : -w * 0.24;
+  const glassZ = 0.06;
+  const vesselCount = 3;
+  for (let index = 0; index < vesselCount; index += 1) {
+    const r = 0.036 + index * 0.012;
+    const hh = 0.11 + index * 0.045;
+    const x = glassX + (withSink ? 0 : index * 0.12);
+    const z = glassZ + (index % 2 === 0 ? -0.05 : 0.06);
+    cyl(k, r, r, hh, [x, h + hh / 2 + 0.004, z], 'glass', undefined, 20, true);
+    cyl(k, r, r, 0.008, [x, h + 0.008, z], 'glass', undefined, 20);
+    torus(k, r, 0.004, [x, h + hh + 0.004, z], 'glass', [90, 0, 0]);
+  }
+};
+
+const buildMachine: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const tower = variant === 'tower';
+  const baseH = clamp(h * 0.085, 0.1, 0.16);
+  const topH = tower ? clamp(h * 0.17, 0.18, 0.32) : clamp(h * 0.12, 0.14, 0.22);
+  const bodyH = h - baseH - topH - 0.05;
+  const bodyY = baseH + bodyH / 2;
+  const bodyW = w - 0.1;
+  const bodyD = d - 0.1;
+  const frontZ = d / 2 - 0.05;
+  // Plinth, feet, and leveling bolts.
+  box(k, [w + 0.06, baseH, d + 0.06], [0, baseH / 2, 0], 'dark', 0.018);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * (w / 2 - 0.08);
+      const z = sz * (d / 2 - 0.08);
+      cyl(k, 0.055, 0.07, 0.03, [x, 0.015, z], 'metal');
+      cyl(k, 0.02, 0.02, 0.05, [x, 0.04, z], 'accent', undefined, 10);
+      fasteners(k, 'bolt', [[x + sx * 0.085, baseH * 0.6, z + sz * 0.085]], [sx, 0, sz], 0.014, 0.009);
+    }
+  }
+  // Main enclosure.
+  box(k, [bodyW, bodyH, bodyD], [0, bodyY, 0], 'dark', 0.024, undefined, 'housing');
+  // Front access door with hinges, handle, and fasteners.
+  const doorW = bodyW * 0.52;
+  const doorH = bodyH * 0.7;
+  const doorX = -bodyW * 0.16;
+  const doorY = bodyY + bodyH * 0.06;
+  k.b.panel({ center: [doorX, doorY, frontZ + 0.018], size: [doorW, doorH, 0.036], bevel: 0.01, inset: true, fasteners: true, material: 'accent', fastenerMaterial: 'metal' });
+  for (const hy of [doorY - doorH * 0.3, doorY + doorH * 0.3]) {
+    k.b.hinge({ position: [doorX - doorW / 2 - 0.005, hy, frontZ + 0.036], length: 0.15, radius: 0.013, material: 'metal' });
+  }
+  box(k, [0.05, 0.15, 0.035], [doorX + doorW / 2 - 0.06, doorY, frontZ + 0.048], 'metal', 0.012);
+  // Ventilation grille on the right side of the front.
+  box(k, [bodyW * 0.28, bodyH * 0.36, 0.012], [bodyW * 0.3, bodyY - bodyH * 0.17, frontZ + 0.005], 'dark', 0.006);
+  k.b.vent({
+    position: [bodyW * 0.3, bodyY - bodyH * 0.17, frontZ + 0.018],
+    width: bodyW * 0.25,
+    height: bodyH * 0.32,
+    slats: clamp(Math.round(7 * k.detail), 5, 12),
+    material: 'metal',
+  });
+  // Side service panels.
+  for (const sx of [-1, 1]) {
+    k.b.panel({
+      center: [sx * (bodyW / 2 + 0.017), bodyY, 0],
+      size: [bodyD * 0.7, bodyH * 0.62, 0.028],
+      rotation: [0, 90, 0],
+      bevel: 0.009,
+      inset: true,
+      fasteners: true,
+      material: 'accent',
+    });
+  }
+  // Upper drive housing with cooling fins.
+  const topBaseY = baseH + bodyH;
+  box(k, [bodyW * 0.9, topH, bodyD * 0.86], [0, topBaseY + topH / 2, 0], 'dark', 0.022);
+  const motorR = clamp(topH * 0.34, 0.07, 0.2);
+  const motorX = tower ? 0 : -bodyW * 0.22;
+  cyl(k, motorR * 0.86, motorR, topH * 0.94, [motorX, topBaseY + topH * 0.5, 0], 'metal');
+  cyl(k, motorR * 0.55, motorR * 0.62, 0.04, [motorX, topBaseY + topH + 0.018, 0], 'accent');
+  const finCount = clamp(5 + k.q * 2, 5, 13);
+  for (let index = 0; index < finCount; index += 1) {
+    const y = topBaseY + topH * 0.2 + (index / Math.max(1, finCount - 1)) * topH * 0.62;
+    torus(k, motorR * 1.06, 0.014, [motorX, y, 0], 'metal');
+  }
+  // Exhaust pipe and side coolant line.
+  const pipeR = clamp(min3(w, h, d) * 0.035, 0.025, 0.06);
+  k.b.pipe({
+    points: [
+      [motorX, topBaseY + topH * 0.75, 0.02],
+      [motorX, h + 0.12, 0.02],
+      [motorX, h + 0.18, 0.12],
+      [w * 0.18, h + 0.18, 0.12],
+      [w * 0.24, h + 0.12, 0.12],
+      [w * 0.24, h + 0.04, 0.12],
+    ],
+    radius: pipeR,
+    material: 'metal',
+    flanges: true,
+    flangeMaterial: 'accent',
+  });
+  // Control console with screen, buttons, and gauges.
+  const consoleY = bodyY + bodyH * 0.2;
+  const consoleX = bodyW * 0.26;
+  box(k, [bodyW * 0.34, 0.22, 0.045], [consoleX, consoleY, frontZ + 0.035], 'dark', 0.013, [8, 0, 0]);
+  box(k, [bodyW * 0.24, 0.13, 0.014], [consoleX, consoleY + 0.015, frontZ + 0.062], 'emissive', 0.008, [8, 0, 0]);
+  const buttonY = consoleY - 0.115;
+  for (let index = 0; index < 4; index += 1) {
+    const bx = consoleX - bodyW * 0.12 + (index / 3) * bodyW * 0.24;
+    cyl(k, 0.018, 0.018, 0.016, [bx, buttonY, frontZ + 0.038], index === 3 ? 'emissive' : 'accent', [90, 0, 0], 14);
+  }
+  // Gauge with bezel, glass, and needle.
+  const gaugeX = -bodyW * 0.11;
+  const gaugeY = bodyY + bodyH * 0.18;
+  const gaugeZ = frontZ + 0.028;
+  torus(k, 0.06, 0.012, [gaugeX, gaugeY, gaugeZ], 'metal', [0, 0, 0]);
+  cyl(k, 0.056, 0.056, 0.01, [gaugeX, gaugeY, gaugeZ - 0.004], 'plastic', [90, 0, 0]);
+  cyl(k, 0.054, 0.054, 0.006, [gaugeX, gaugeY, gaugeZ + 0.011], 'glass', [90, 0, 0], 20);
+  box(k, [0.008, 0.042, 0.006], [gaugeX + 0.012, gaugeY + 0.008, gaugeZ + 0.018], 'emissive', 0.002, [0, 0, -32]);
+  // Drive wheel on the right side.
+  const wheelX = bodyW / 2 + 0.055;
+  torus(k, clamp(bodyH * 0.18, 0.12, 0.24), 0.028, [wheelX, bodyY - bodyH * 0.12, 0], 'metal', [0, 0, 90]);
+  cyl(k, 0.045, 0.045, 0.065, [wheelX, bodyY - bodyH * 0.12, 0], 'accent', [0, 0, 90]);
+  for (let index = 0; index < 4; index += 1) {
+    const angle = (index / 4) * Math.PI;
+    box(k, [0.022, clamp(bodyH * 0.32, 0.2, 0.42), 0.018], [wheelX + 0.008, bodyY - bodyH * 0.12, 0], 'dark', 0.007, [(angle * 180) / Math.PI, 0, 0]);
+  }
+  // Side junction box and cable run on the left.
+  box(k, [0.06, 0.3, 0.24], [-(bodyW / 2 + 0.045), bodyY + bodyH * 0.08, 0.04], 'accent', 0.012);
+  k.b.fasteners({
+    kind: 'screw',
+    positions: [
+      [-(bodyW / 2 + 0.077), bodyY + bodyH * 0.08 + 0.12, 0.04],
+      [-(bodyW / 2 + 0.077), bodyY + bodyH * 0.08 - 0.12, 0.04],
+    ],
+    normal: [-1, 0, 0],
+    radius: 0.011,
+    height: 0.007,
+    material: 'metal',
+  });
+  if (tower) {
+    // Coolant reservoir on the rear of the top housing.
+    const tankX = bodyW * 0.22;
+    cyl(k, 0.13, 0.13, topH * 1.35, [tankX, topBaseY + topH * 0.75, -bodyD * 0.12], 'metal');
+    cyl(k, 0.06, 0.085, 0.05, [tankX, topBaseY + topH * 1.44, -bodyD * 0.12], 'accent');
+    k.b.pipe({
+      points: [
+        [tankX, topBaseY + topH * 0.2, -bodyD * 0.12],
+        [tankX, topBaseY - 0.02, -bodyD * 0.12],
+        [tankX - 0.18, topBaseY - 0.04, -bodyD * 0.12],
+        [tankX - 0.24, topBaseY - 0.1, -bodyD * 0.12],
+      ],
+      radius: 0.02,
+      material: 'metal',
+      flanges: true,
+      flangeMaterial: 'accent',
+    });
+    torus(k, 0.13, 0.018, [tankX, topBaseY + topH * 1.3, -bodyD * 0.12], 'dark');
+  }
+  fasteners(k, 'bolt', [
+    [-bodyW / 2 + 0.04, baseH + bodyH - 0.06, frontZ + 0.012],
+    [bodyW / 2 - 0.04, baseH + bodyH - 0.06, frontZ + 0.012],
+  ], [0, 0, 1], 0.012, 0.008);
+};
+
+const buildServerRack: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const network = variant === 'network';
+  const frame = 0.055;
+  const legX = w / 2 - frame / 2;
+  const legZ = d / 2 - frame / 2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      box(k, [frame, h, frame], [sx * legX, h / 2, sz * legZ], 'dark', 0.008);
+      cyl(k, 0.04, 0.045, 0.035, [sx * legX, 0.0175, sz * legZ], 'metal', undefined, 14);
+      fasteners(k, 'bolt', [[sx * legX, 0.06, sz * (legZ + frame / 2 + 0.006)]], [0, 0, sz], 0.012, 0.008);
+    }
+  }
+  // Top and side panels.
+  box(k, [w, 0.055, d], [0, h - 0.0275, 0], 'dark', 0.012);
+  for (const sx of [-1, 1]) {
+    k.b.panel({
+      center: [sx * (w / 2 - 0.01), h / 2, 0],
+      size: [d - 0.14, h - 0.2, 0.028],
+      rotation: [0, 90, 0],
+      bevel: 0.008,
+      inset: true,
+      fasteners: true,
+      material: 'metal',
+    });
+  }
+  k.b.vent({ position: [0, h + 0.002, 0], rotation: [-90, 0, 0], width: w * 0.7, height: d * 0.6, slats: 6, material: 'dark' });
+  const bottomY = 0.075;
+  const usableH = h - bottomY - 0.08;
+  const unitH = 0.078;
+  const pitch = 0.09;
+  const count = clamp(Math.floor(usableH / pitch), 6, 14);
+  const trayW = w - 0.14;
+  const trayD = d - 0.14;
+  for (let index = 0; index < count; index += 1) {
+    const y = bottomY + unitH / 2 + index * pitch;
+    const populated = !network || index % 2 === 0;
+    // Chassis body and faceplate.
+    box(k, [trayW, unitH * 0.86, trayD], [0, y, 0], 'dark', 0.007);
+    box(k, [trayW, unitH * 0.86, 0.03], [0, y, d / 2 - 0.085], 'metal', 0.008);
+    if (populated) {
+      // Drive bays and ventilation slots.
+      box(k, [trayW * 0.22, unitH * 0.56, 0.018], [-trayW * 0.3, y, d / 2 - 0.064], 'dark', 0.005);
+      box(k, [trayW * 0.22, unitH * 0.56, 0.018], [-trayW * 0.04, y, d / 2 - 0.064], 'dark', 0.005);
+      for (let slot = 0; slot < 4; slot += 1) {
+        box(k, [trayW * 0.035, unitH * 0.52, 0.014], [trayW * 0.14 + slot * trayW * 0.05, y, d / 2 - 0.064], 'dark', 0.003);
+      }
+      // Status LEDs and release latches.
+      const ledCount = 2 + (index % 3);
+      for (let led = 0; led < ledCount; led += 1) {
+        box(k, [0.018, 0.014, 0.012], [trayW * 0.36 + led * 0.028, y + unitH * 0.16, d / 2 - 0.06], led === 0 && index % 4 === 0 ? 'accent' : 'emissive', 0.004);
+      }
+      for (const sx of [-1, 1]) {
+        box(k, [0.018, unitH * 0.46, 0.03], [sx * (trayW / 2 - 0.03), y, d / 2 - 0.058], 'accent', 0.005);
+      }
+    } else {
+      // Patch panel with ports and cable loops.
+      for (let port = 0; port < 8; port += 1) {
+        box(k, [trayW * 0.07, unitH * 0.42, 0.016], [-trayW * 0.36 + port * trayW * 0.092, y, d / 2 - 0.064], 'dark', 0.004);
+        if (port % 3 === 0) {
+          box(k, [0.016, 0.014, 0.014], [-trayW * 0.36 + port * trayW * 0.092 + 0.018, y + unitH * 0.16, d / 2 - 0.058], 'emissive', 0.003);
+        }
+      }
+      if (index % 4 === 1) {
+        k.b.pipe({
+          points: [
+            [-trayW * 0.25, y - 0.02, d / 2 - 0.05],
+            [-trayW * 0.28, y - 0.1, d / 2 - 0.015],
+            [-trayW * 0.12, y - 0.15, d / 2 - 0.01],
+            [trayW * 0.1, y - 0.13, d / 2 - 0.015],
+            [trayW * 0.26, y - 0.04, d / 2 - 0.025],
+          ],
+          radius: 0.011,
+          material: 'accent',
+          flanges: false,
+        });
+      }
+    }
+  }
+  // Vertical rail with cage-nut holes.
+  for (const sx of [-1, 1]) {
+    box(k, [0.03, usableH, 0.03], [sx * (trayW / 2 + 0.02), bottomY + usableH / 2, d / 2 - 0.07], 'accent', 0.006);
+    for (let hole = 0; hole < count; hole += 3) {
+      cyl(k, 0.008, 0.008, 0.008, [sx * (trayW / 2 + 0.02), bottomY + 0.1 + hole * pitch, d / 2 - 0.053], 'dark', [90, 0, 0], 10);
+    }
+  }
+  // Rear cable bundle drops to the floor.
+  k.b.pipe({
+    points: [
+      [w * 0.3, h * 0.8, -d / 2 + 0.02],
+      [w * 0.36, h * 0.6, -d / 2 - 0.02],
+      [w * 0.38, h * 0.25, -d / 2 - 0.02],
+      [w * 0.38, 0.12, -d / 2 + 0.02],
+      [w * 0.3, 0.04, -d / 2 + 0.06],
+    ],
+    radius: 0.018,
+    material: 'dark',
+    flanges: false,
+  });
+  k.b.pipe({
+    points: [
+      [w * 0.24, h * 0.82, -d / 2 + 0.02],
+      [w * 0.2, h * 0.5, -d / 2 - 0.015],
+      [w * 0.2, 0.15, -d / 2 + 0.0],
+    ],
+    radius: 0.013,
+    material: 'accent',
+    flanges: false,
+  });
+};
+
+const buildConsole: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const industrial = variant === 'industrial';
+  const baseH = 0.11;
+  const baseW = w * 0.7;
+  const baseD = d * 0.62;
+  box(k, [baseW, baseH, baseD], [0, baseH / 2, 0], 'dark', 0.02);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      cyl(k, 0.04, 0.048, 0.025, [sx * (baseW / 2 - 0.07), 0.0125, sz * (baseD / 2 - 0.07)], 'metal');
+      fasteners(k, 'bolt', [[sx * (baseW / 2 + 0.006), baseH * 0.55, sz * (baseD / 2 - 0.04)]], [sx, 0, 0], 0.012, 0.008);
+    }
+  }
+  const colH = h * 0.55;
+  box(k, [w * 0.38, colH, d * 0.38], [0, baseH + colH / 2, 0], 'dark', 0.02);
+  k.b.panel({ center: [0, baseH + colH * 0.52, d * 0.19 + 0.018], size: [w * 0.25, colH * 0.55, 0.025], bevel: 0.008, inset: true, fasteners: true, material: 'accent' });
+  box(k, [w * 0.3, 0.07, 0.04], [0, baseH + 0.1, d * 0.2], 'dark', 0.01);
+  // Angled console deck.
+  const tilt = -22;
+  const deckT = 0.085;
+  const deckCenter: Vec3 = [0, h - 0.33, 0.02];
+  box(k, [w, deckT, d * 0.92], deckCenter, 'dark', 0.02, [tilt, 0, 0], 'console-deck');
+  box(k, [w - 0.06, 0.04, d * 0.86], [deckCenter[0], deckCenter[1] - 0.07, deckCenter[2] - 0.01], 'metal', 0.012, [tilt, 0, 0]);
+  // Helper to map points on the tilted deck plane.
+  const rad = (tilt * Math.PI) / 180;
+  const onDeck = (lx: number, ly: number, lz: number): Vec3 => [
+    deckCenter[0] + lx,
+    deckCenter[1] + ly * Math.cos(rad) - lz * Math.sin(rad),
+    deckCenter[2] + ly * Math.sin(rad) + lz * Math.cos(rad),
+  ];
+  const deckRot: Vec3 = [tilt, 0, 0];
+  const screenCount = industrial ? 1 : 2;
+  const screenW = screenCount === 2 ? w * 0.34 : w * 0.52;
+  for (let index = 0; index < screenCount; index += 1) {
+    const x = screenCount === 2 ? (index === 0 ? -w * 0.21 : w * 0.21) : -w * 0.12;
+    const z = 0.06;
+    box(k, [screenW, 0.012, d * 0.2], onDeck(x, deckT / 2 + 0.006, z), 'dark', 0.009, deckRot);
+    const screenCenter = onDeck(x, deckT / 2 + 0.02, z);
+    box(k, [screenW - 0.04, 0.012, d * 0.16], screenCenter, 'emissive', 0.008, deckRot);
+    box(k, [screenW * 0.34, 0.014, 0.022], onDeck(x - screenW * 0.2, deckT / 2 + 0.03, z - d * 0.04), 'accent', 0.006, deckRot);
+    box(k, [screenW * 0.22, 0.014, 0.018], onDeck(x + screenW * 0.1, deckT / 2 + 0.03, z + d * 0.05), 'glass', 0.006, deckRot);
+    box(k, [screenW * 0.12, 0.014, 0.014], onDeck(x + screenW * 0.24, deckT / 2 + 0.03, z), 'accent', 0.005, deckRot);
+  }
+  // Front strip of buttons, switches, and knobs.
+  const controlZ = -d * 0.33;
+  const controlY = deckT / 2 + 0.012;
+  const buttonCount = clamp(Math.round((industrial ? 8 : 6) * k.detail), 6, 12);
+  for (let index = 0; index < buttonCount; index += 1) {
+    const t = (index + 0.5) / buttonCount;
+    const x = -w * 0.4 + t * w * 0.8;
+    if (index % 3 === 2 && industrial) {
+      // Toggle lever.
+      box(k, [0.024, 0.05, 0.024], onDeck(x, controlY + 0.025, controlZ), 'metal', 0.007, [tilt - 20, 0, 0]);
+      cyl(k, 0.018, 0.022, 0.03, onDeck(x, controlY + 0.01, controlZ), 'dark', deckRot, 12);
+    } else {
+      cyl(k, 0.026, 0.03, 0.022, onDeck(x, controlY + 0.005, controlZ), index % 4 === 0 ? 'emissive' : 'accent', deckRot, 16);
+    }
+  }
+  // Side handles and warning light.
+  for (const sx of [-1, 1]) {
+    barHandle(k, [sx * (w / 2 + 0.035), deckCenter[1] - 0.02, 0], d * 0.2, 'metal', 'x');
+  }
+  const lampX = w * 0.32;
+  const lampBase = onDeck(lampX, deckT / 2 + 0.02, -0.02);
+  cyl(k, 0.055, 0.065, 0.04, lampBase, 'dark', deckRot, 20);
+  k.b.add({
+    shape: 'sphere',
+    radius: 0.045,
+    widthSegments: 20,
+    heightSegments: 12,
+    material: 'emissive',
+    position: onDeck(lampX, deckT / 2 + 0.065, -0.02),
+  });
+  // Footrest and cable trunk.
+  box(k, [w * 0.6, 0.035, 0.14], [0, 0.05, d / 2 - 0.02], 'metal', 0.012);
+  for (const sx of [-1, 1]) {
+    k.b.pipe({
+      points: [
+        [sx * w * 0.12, baseH * 0.5, -baseD / 2 + 0.02],
+        [sx * w * 0.12, 0.04, -baseD / 2 - 0.12],
+        [sx * w * 0.2, 0.025, -baseD / 2 - 0.28],
+      ],
+      radius: 0.02,
+      material: 'dark',
+      flanges: false,
+    });
+  }
+};
+
+const buildCrate: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const reinforced = variant !== 'light';
+  const innerW = w - 0.05;
+  const innerH = h - 0.045;
+  const innerD = d - 0.05;
+  box(k, [innerW, innerH, innerD], [0, innerH / 2 + 0.02, 0], 'wood', 0.012);
+  const boardT = 0.028;
+  const gap = 0.012;
+  const sideBoards = clamp(Math.round(3 * clamp(k.detail, 0.75, 1.4)), 2, 5);
+  const boardH = (innerH - gap * (sideBoards - 1)) / sideBoards;
+  for (let index = 0; index < sideBoards; index += 1) {
+    const y = 0.02 + boardH / 2 + index * (boardH + gap);
+    for (const sz of [-1, 1]) {
+      box(k, [w, boardH, boardT], [0, y, sz * (d / 2 - boardT / 2)], 'wood', 0.007, undefined, 'crate-front');
+    }
+    for (const sx of [-1, 1]) {
+      box(k, [boardT, boardH, d - boardT * 2 - 0.006], [sx * (w / 2 - boardT / 2), y, 0], 'wood', 0.007);
+    }
+  }
+  // Lid boards run across the depth.
+  const lidBoards = clamp(Math.round(4 * clamp(k.detail, 0.75, 1.4)), 3, 6);
+  const lidW = (w - gap * (lidBoards - 1)) / lidBoards;
+  for (let index = 0; index < lidBoards; index += 1) {
+    const x = -w / 2 + lidW / 2 + index * (lidW + gap);
+    box(k, [lidW, boardT + 0.004, d], [x, h - boardT / 2, 0], 'wood', 0.007);
+  }
+  // Bottom skids.
+  for (const sz of [-1, 1]) {
+    box(k, [w - 0.1, 0.04, 0.075], [0, 0.02, sz * (d / 2 - 0.11)], 'dark', 0.008);
+  }
+  // Steel corner straps and rivets.
+  const strapT = 0.012;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * (w / 2 - 0.012);
+      const z = sz * (d / 2 - 0.012);
+      box(k, [0.085, h, strapT], [sx * (w / 2 - 0.045), h / 2, z], 'metal', 0.005);
+      box(k, [strapT, h, 0.085], [x, h / 2, sz * (d / 2 - 0.045)], 'metal', 0.005);
+      const rivets: Vec3[] = [
+        [sx * (w / 2 - 0.01), 0.07, z + sz * 0.02],
+        [sx * (w / 2 - 0.01), h * 0.5, z + sz * 0.02],
+        [sx * (w / 2 - 0.01), h - 0.07, z + sz * 0.02],
+      ];
+      fasteners(k, 'rivet', rivets, [sx, 0, 0], 0.011, 0.007);
+      fasteners(k, 'rivet', [
+        [x + sx * 0.02, 0.07, sz * (d / 2 - 0.01)],
+        [x + sx * 0.02, h - 0.07, sz * (d / 2 - 0.01)],
+      ], [0, 0, sz], 0.011, 0.007);
+    }
+  }
+  // Front latch plates.
+  for (const sx of [-1, 1]) {
+    const x = sx * w * 0.26;
+    box(k, [0.08, 0.13, 0.022], [x, h - 0.12, d / 2 + 0.012], 'metal', 0.007);
+    box(k, [0.05, 0.055, 0.03], [x, h - 0.145, d / 2 + 0.026], 'accent', 0.008);
+    fasteners(k, 'rivet', [[x - 0.02, h - 0.075, d / 2 + 0.024], [x + 0.02, h - 0.075, d / 2 + 0.024]], [0, 0, 1], 0.008, 0.005);
+  }
+  // Side handles and rear hinges.
+  for (const sx of [-1, 1]) {
+    box(k, [0.024, 0.16, 0.19], [sx * (w / 2 + 0.01), h * 0.58, 0], 'metal', 0.008);
+    box(k, [0.04, 0.032, 0.13], [sx * (w / 2 + 0.04), h * 0.58, 0], 'dark', 0.011);
+  }
+  for (const sx of [-1, 1]) {
+    k.b.hinge({ position: [sx * w * 0.24, h - 0.075, -d / 2 - 0.012], rotation: [0, 180, 0], length: 0.12, radius: 0.012, material: 'metal' });
+  }
+  // Stencil plate on the front.
+  box(k, [w * 0.28, w * 0.14, 0.012], [0, h * 0.48, d / 2 + 0.016], 'accent', 0.006);
+  box(k, [w * 0.18, 0.022, 0.01], [0, h * 0.48, d / 2 + 0.024], 'dark', 0.004);
+  if (reinforced) {
+    for (const sz of [-1, 1]) {
+      k.b.brace({ from: [-w * 0.38, 0.08, sz * (d / 2 + 0.026)], to: [w * 0.38, h - 0.1, sz * (d / 2 + 0.026)], width: 0.035, depth: 0.016, material: 'dark' });
+    }
+  }
+};
+
+const buildPipeRun: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const single = variant === 'single';
+  const skidY = 0.06;
+  // Skid frame and support frames.
+  for (const sz of [-1, 1]) {
+    box(k, [w, 0.07, 0.07], [0, skidY, sz * d * 0.3], 'dark', 0.01);
+    for (const sx of [-1, 1]) {
+      box(k, [0.055, 0.06, 0.075], [sx * w * 0.4, 0.03, sz * d * 0.3], 'metal', 0.008);
+    }
+  }
+  const postX = w * 0.32;
+  for (const sx of [-1, 1]) {
+    box(k, [0.065, h * 0.82, 0.065], [sx * postX, skidY + h * 0.41, -d * 0.16], 'dark', 0.01);
+    box(k, [0.2, 0.035, 0.15], [sx * postX, 0.0175, -d * 0.16 + 0.1], 'metal', 0.01);
+    fasteners(k, 'bolt', [
+      [sx * postX, skidY + 0.35, -d * 0.16 + 0.04],
+      [sx * postX, skidY + h * 0.62, -d * 0.16 + 0.04],
+    ], [0, 0, 1], 0.014, 0.009);
+  }
+  box(k, [postX * 2, 0.06, 0.06], [0, skidY + h * 0.84, -d * 0.16], 'dark', 0.009);
+  // Main feed pipe with sweeping path.
+  const rMain = clamp(Math.min(w, h) * 0.045, 0.03, 0.075);
+  const mainY = skidY + h * 0.62;
+  k.b.pipe({
+    points: [
+      [-w * 0.34, 0.06, 0.02],
+      [-w * 0.34, h * 0.32, 0.02],
+      [-w * 0.29, mainY - 0.05, 0.02],
+      [-w * 0.16, mainY, 0.02],
+      [w * 0.14, mainY, 0.02],
+      [w * 0.28, mainY - 0.03, 0.02],
+      [w * 0.34, h * 0.36, 0.02],
+      [w * 0.34, 0.06, 0.02],
+    ],
+    radius: rMain,
+    material: 'metal',
+    flanges: true,
+    flangeMaterial: 'accent',
+  });
+  if (!single) {
+    const secondY = mainY - 0.2;
+    k.b.pipe({
+      points: [
+        [-w * 0.34, h * 0.2, 0.16],
+        [-w * 0.34, secondY - 0.04, 0.16],
+        [-w * 0.27, secondY, 0.16],
+        [w * 0.2, secondY, 0.16],
+        [w * 0.34, secondY + 0.04, 0.16],
+        [w * 0.34, h * 0.22, 0.16],
+      ],
+      radius: rMain * 0.68,
+      material: 'metal',
+      flanges: true,
+      flangeMaterial: 'accent',
+    });
+    // Crossover link and clamp brackets.
+    k.b.pipe({
+      points: [
+        [-w * 0.14, mainY, 0.02],
+        [-w * 0.14, mainY - 0.05, 0.09],
+        [-w * 0.14, secondY + 0.06, 0.15],
+        [-w * 0.14, secondY, 0.16],
+      ],
+      radius: rMain * 0.42,
+      material: 'accent',
+      flanges: false,
+    });
+    for (const x of [-w * 0.27, w * 0.2]) {
+      box(k, [0.045, 0.04, 0.26], [x, mainY, 0.09], 'dark', 0.008);
+      fasteners(k, 'bolt', [[x - 0.06, mainY, 0.215], [x + 0.06, mainY, 0.215]], [0, 0, 1], 0.012, 0.008);
+    }
+  }
+  // Valve assembly: body, stem, handwheel, and gauge.
+  const valveX = single ? w * 0.08 : -w * 0.02;
+  cyl(k, rMain * 1.5, rMain * 1.5, rMain * 3.2, [valveX, mainY, 0.02], 'dark', [0, 0, 90], 20);
+  cyl(k, rMain * 0.75, rMain * 0.9, rMain * 2.6, [valveX, mainY + rMain * 1.9, 0.02], 'accent', undefined, 16);
+  torus(k, rMain * 2.1, rMain * 0.36, [valveX, mainY + rMain * 3.7, 0.02], 'accent', [90, 0, 0]);
+  for (let spoke = 0; spoke < 4; spoke += 1) {
+    const angle = (spoke / 4) * Math.PI * 2;
+    box(k, [rMain * 3.8, rMain * 0.22, rMain * 0.3], [valveX, mainY + rMain * 3.7, 0.02], 'accent', 0.005, [0, 0, (angle * 180) / Math.PI]);
+  }
+  // Gauge dial facing the viewer on the right support.
+  const gaugeX = w * 0.24;
+  const gaugeY = mainY + 0.14;
+  cyl(k, rMain * 1.7, rMain * 1.7, 0.055, [gaugeX, gaugeY, 0.06], 'dark', [90, 0, 0], 24);
+  cyl(k, rMain * 1.42, rMain * 1.42, 0.012, [gaugeX, gaugeY, 0.094], 'plastic', [90, 0, 0], 24);
+  cyl(k, rMain * 1.36, rMain * 1.36, 0.01, [gaugeX, gaugeY, 0.104], 'glass', [90, 0, 0], 24);
+  box(k, [0.012, rMain * 1.1, 0.006], [gaugeX + rMain * 0.32, gaugeY + rMain * 0.24, 0.112], 'emissive', 0.002, [0, 0, -38]);
+  k.b.pipe({ points: [[gaugeX, gaugeY, 0.06], [gaugeX, gaugeY - 0.04, 0.06], [gaugeX, mainY + rMain * 1.5, 0.04]], radius: rMain * 0.22, material: 'metal', flanges: false });
+  fasteners(k, 'bolt', [
+    [-postX - 0.045, skidY + h * 0.84, -d * 0.16],
+    [postX + 0.045, skidY + h * 0.84, -d * 0.16],
+  ], [-1, 0, 0], 0.013, 0.009);
+};
+
+function min3(a: number, b: number, c: number): number {
+  return Math.min(a, Math.min(b, c));
+}
+
+/** Preset catalog and builders keyed by preset id. */
+export const PRESET_INFO: Record<ModelPreset, ModelPresetInfo> = {
+  table: {
+    preset: 'table',
+    name: 'Dining table',
+    category: 'furniture',
+    description: 'Plank-top table with shaped legs, aprons, corner blocks, visible bolts, and a stretcher frame.',
+    tags: ['furniture', 'wood', 'dining', 'table'],
+    defaultSize: [1.8, 0.76, 0.9],
+    materialSlots: ['wood', 'metal', 'dark'],
+    variants: ['farmhouse', 'standard'],
+  },
+  desk: {
+    preset: 'desk',
+    name: 'Executive desk',
+    category: 'furniture',
+    description: 'Plank-top desk with a three-drawer pedestal, steel legs, cable grommet, and drawer hardware.',
+    tags: ['furniture', 'office', 'wood', 'desk'],
+    defaultSize: [1.6, 0.78, 0.8],
+    materialSlots: ['wood', 'dark', 'metal', 'accent'],
+    variants: ['executive', 'compact'],
+  },
+  chair: {
+    preset: 'chair',
+    name: 'Dining chair',
+    category: 'furniture',
+    description: 'Framed chair with upholstered cushion, slatted back, stretchers, and optional armrests.',
+    tags: ['furniture', 'seating', 'wood', 'chair'],
+    defaultSize: [0.54, 0.92, 0.56],
+    materialSlots: ['wood', 'fabric', 'metal'],
+    variants: ['dining', 'armchair'],
+  },
+  cabinet: {
+    preset: 'cabinet',
+    name: 'Cabinet',
+    category: 'furniture',
+    description: 'Paneled cabinet with plinth, overhanging top, inset doors or drawers, hinges, and handles.',
+    tags: ['furniture', 'storage', 'wood', 'cabinet'],
+    defaultSize: [1.1, 2.0, 0.5],
+    materialSlots: ['wood', 'dark', 'metal'],
+    variants: ['double', 'drawers'],
+  },
+  door: {
+    preset: 'door',
+    name: 'Panel door',
+    category: 'architecture',
+    description: 'Framed panel door with lever handle, lock, three hinges, kick plate, and optional push bar.',
+    tags: ['architecture', 'door', 'interior', 'wood'],
+    defaultSize: [0.95, 2.05, 0.12],
+    materialSlots: ['wood', 'dark', 'metal', 'accent'],
+    variants: ['panel', 'fire-exit'],
+  },
+  shelf: {
+    preset: 'shelf',
+    name: 'Bookshelf',
+    category: 'furniture',
+    description: 'Tall open shelf with thick sides, shelf pins, wall brackets, and optional cross bracing.',
+    tags: ['furniture', 'storage', 'shelf', 'wood'],
+    defaultSize: [1.0, 1.9, 0.32],
+    materialSlots: ['wood', 'metal', 'dark'],
+    variants: ['braced', 'open'],
+  },
+  bed: {
+    preset: 'bed',
+    name: 'Panel bed',
+    category: 'furniture',
+    description: 'Bed with high headboard, footboard, slatted base, mattress, pillows, and folded blanket.',
+    tags: ['furniture', 'bedroom', 'wood', 'fabric'],
+    defaultSize: [1.5, 0.95, 2.05],
+    materialSlots: ['wood', 'fabric', 'metal', 'dark', 'accent'],
+    variants: ['standard'],
+  },
+  workbench: {
+    preset: 'workbench',
+    name: 'Workshop bench',
+    category: 'industrial',
+    description: 'Heavy bench with plank top, steel frame, lower shelf, drawer, and optional pegboard with power strip.',
+    tags: ['industrial', 'workshop', 'workbench', 'tools'],
+    defaultSize: [1.8, 0.95, 0.75],
+    materialSlots: ['wood', 'dark', 'metal', 'plastic', 'emissive'],
+    variants: ['pegboard', 'flat'],
+  },
+  'lab-bench': {
+    preset: 'lab-bench',
+    name: 'Laboratory bench',
+    category: 'laboratory',
+    description: 'Stone-top lab bench with steel frame, under-counter cabinet, outlets, glassware, and optional sink and faucet.',
+    tags: ['laboratory', 'science', 'bench', 'glassware'],
+    defaultSize: [1.8, 0.9, 0.8],
+    materialSlots: ['stone', 'dark', 'metal', 'plastic', 'glass', 'accent', 'emissive'],
+    variants: ['sink', 'dry'],
+  },
+  machine: {
+    preset: 'machine',
+    name: 'Industrial machine',
+    category: 'industrial',
+    description: 'Engineered machine with plinth, paneled housing, service door, vent, control console, gauge, drive wheel, and pipework.',
+    tags: ['industrial', 'machine', 'mechanical', 'equipment'],
+    defaultSize: [1.4, 1.6, 0.9],
+    materialSlots: ['dark', 'accent', 'metal', 'emissive', 'plastic', 'glass'],
+    variants: ['cabinet', 'tower'],
+  },
+  'server-rack': {
+    preset: 'server-rack',
+    name: 'Server rack',
+    category: 'electronics',
+    description: 'Equipment rack with framed cabinet, populated server trays, status lights, patch ports, vents, and cable runs.',
+    tags: ['electronics', 'server', 'rack', 'infrastructure'],
+    defaultSize: [0.8, 2.0, 1.0],
+    materialSlots: ['dark', 'metal', 'accent', 'emissive'],
+    variants: ['compute', 'network'],
+  },
+  console: {
+    preset: 'console',
+    name: 'Control console',
+    category: 'electronics',
+    description: 'Pedestal control console with angled deck, emissive displays, backlit buttons, toggles, beacon lamp, and floor cables.',
+    tags: ['electronics', 'console', 'control', 'science'],
+    defaultSize: [1.2, 1.05, 0.75],
+    materialSlots: ['dark', 'metal', 'accent', 'emissive', 'glass'],
+    variants: ['science', 'industrial'],
+  },
+  crate: {
+    preset: 'crate',
+    name: 'Industrial crate',
+    category: 'storage',
+    description: 'Slatted wooden shipping crate with steel corner straps, rivets, latches, hinges, handles, and stencil plate.',
+    tags: ['storage', 'crate', 'industrial', 'wood'],
+    defaultSize: [0.8, 0.6, 0.6],
+    materialSlots: ['wood', 'metal', 'dark', 'accent'],
+    variants: ['reinforced', 'light'],
+  },
+  'pipe-run': {
+    preset: 'pipe-run',
+    name: 'Pipe manifold',
+    category: 'industrial',
+    description: 'Skid-mounted pipe manifold with curved feeds, flanges, clamp brackets, valve handwheel, and pressure gauge.',
+    tags: ['industrial', 'pipes', 'manifold', 'mechanical'],
+    defaultSize: [1.6, 1.2, 0.5],
+    materialSlots: ['metal', 'dark', 'accent', 'glass', 'plastic', 'emissive'],
+    variants: ['manifold', 'single'],
+  },
+};
+
+export const PRESET_BUILDERS: Record<ModelPreset, PresetBuilder> = {
+  table: buildTable,
+  desk: buildDesk,
+  chair: buildChair,
+  cabinet: buildCabinet,
+  door: buildDoor,
+  shelf: buildShelf,
+  bed: buildBed,
+  workbench: buildWorkbench,
+  'lab-bench': buildLabBench,
+  machine: buildMachine,
+  'server-rack': buildServerRack,
+  console: buildConsole,
+  crate: buildCrate,
+  'pipe-run': buildPipeRun,
+};

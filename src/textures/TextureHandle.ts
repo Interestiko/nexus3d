@@ -21,7 +21,7 @@ import type { ResolvedTextureLoadOptions } from './validation.js';
 export type TextureRole = 'color' | 'data';
 type ViewKey = TextureRole | 'environment';
 
-interface TextureTransform {
+export interface TextureTransform {
   repeat: readonly [number, number];
   offset: readonly [number, number];
   wrap: TextureWrap;
@@ -69,6 +69,31 @@ export class TextureHandle {
     this.loadedBase = loadedBase;
     this.ownerToken = ownerToken;
     this.sourceUrl = sourceUrl;
+  }
+
+  /** @internal Creates a texture handle from precomputed RGBA bytes. */
+  static generated(
+    id: string,
+    name: string,
+    data: Uint8Array,
+    width: number,
+    height: number,
+    transform: TextureTransform,
+    ownerToken: object,
+  ): TextureHandle {
+    const idName = name;
+    return new TextureHandle(
+      id,
+      idName,
+      width,
+      height,
+      transform,
+      'procedural',
+      null,
+      data,
+      null,
+      ownerToken,
+    );
   }
 
   static procedural(
@@ -205,7 +230,7 @@ export class TextureHandle {
       view.wrapS = wrap;
       view.wrapT = wrap;
     } else {
-      if (this.proceduralData === null || this.proceduralOptions === null) {
+      if (this.proceduralData === null) {
         throw new Error('Nexus3D texture data is not available.');
       }
       const texture = new DataTexture(

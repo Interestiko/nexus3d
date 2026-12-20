@@ -35,7 +35,7 @@ export interface SceneAttachment {
   readonly name: string;
   readonly object: Object3D;
   /** @internal Attachment kind used by scene serialization and inspection. */
-  readonly attachmentKind?: 'asset' | 'world';
+  readonly attachmentKind?: 'asset' | 'world' | 'runtime';
   dispose(): void;
 }
 
@@ -275,6 +275,16 @@ export class Scene implements NexusScene {
 
   /** @internal Removes a world-owned native object from the scene graph and resource registry. */
   detachWorldResource(resource: SceneAttachment): void {
+    this.detachAssetInstance(resource);
+  }
+
+  /** @internal Adds a generated runtime resource to the scene graph and resource registry. */
+  attachRuntimeResource(resource: SceneAttachment): void {
+    this.attachAssetInstance(resource);
+  }
+
+  /** @internal Removes a generated runtime resource from the scene graph and resource registry. */
+  detachRuntimeResource(resource: SceneAttachment): void {
     this.detachAssetInstance(resource);
   }
 

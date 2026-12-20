@@ -1,6 +1,18 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import { AnimationManager } from './animations/AnimationManager.js';
 import type { AnimationManagerApi } from './animations/types.js';
+import { CharacterManager } from './characters/CharacterManager.js';
+import type { CharacterManagerApi } from './characters/types.js';
+import { EnvironmentManager } from './environments/EnvironmentManager.js';
+import type { EnvironmentManagerApi } from './environments/types.js';
+import { GenerationManager } from './generation/GenerationManager.js';
+import type { GenerationManagerApi } from './generation/types.js';
+import { LibraryManager } from './library/LibraryManager.js';
+import type { AssetLibraryApi } from './library/types.js';
+import { ModelingManager } from './modeling/ModelingManager.js';
+import type { ModelingApi } from './modeling/types.js';
+import { QualityManager } from './quality/QualityManager.js';
+import type { QualityValidatorApi } from './quality/types.js';
 import { AssetManager } from './assets/AssetManager.js';
 import type { AssetManagerApi } from './assets/types.js';
 import { Capabilities } from './core/capabilities.js';
@@ -154,6 +166,18 @@ export class Nexus {
   readonly diagnostics: DiagnosticsApi;
   /** Central asset registry at `nx.registry`. Read-only and safe after engine disposal. */
   readonly registry: AssetRegistryApi;
+  /** Generated characters and original creatures at `nx.characters`. */
+  readonly characters: CharacterManagerApi;
+  /** Procedural high-detail model builders and presets at `nx.modeling`. */
+  readonly modeling: ModelingApi;
+  /** Modular detailed interiors at `nx.environments`. */
+  readonly environments: EnvironmentManagerApi;
+  /** Asset quality validation at `nx.quality`. */
+  readonly quality: QualityValidatorApi;
+  /** Reusable asset library at `nx.library`. */
+  readonly library: AssetLibraryApi;
+  /** Optional external asset generation adapters at `nx.generation`. */
+  readonly generation: GenerationManagerApi;
 
   private readonly renderer: WebGPURenderer;
   private readonly options: ResolvedNexusOptions;
@@ -164,6 +188,12 @@ export class Nexus {
   private readonly assetManager: AssetManager;
   private readonly animationManager: AnimationManager;
   private readonly worldManager: WorldManager;
+  private readonly characterManager: CharacterManager;
+  private readonly modelingManager: ModelingManager;
+  private readonly environmentManager: EnvironmentManager;
+  private readonly qualityManager: QualityManager;
+  private readonly libraryManager: LibraryManager;
+  private readonly generationManager: GenerationManager;
   private readonly toneMappingImpl: ToneMappingController;
   private readonly pipelineImpl: Pipeline;
   private readonly performanceManager: PerformanceManager;
@@ -174,6 +204,7 @@ export class Nexus {
   private resizeObserver: ResizeObserver | null = null;
   private windowResizeHandler: (() => void) | null = null;
   private lastTime: number | null = null;
+  private inAnimationLoop = false;
   private elapsed = 0;
   private frame = 0;
   private lastFrameInfo: PerformanceRendererInfo | null = null;
@@ -224,6 +255,7 @@ export class Nexus {
       (texture) => this.textureManager.owns(texture),
       (result) => this.diagnosticsImpl.recordUnsupportedMaterial(result),
       (error) => this.diagnosticsImpl.recordError(error),
+      (options) => this.textureManager.createSurface(options),
     );
     this.materials = this.materialLibrary;
     this.assetManager = new AssetManager({
@@ -259,6 +291,44 @@ export class Nexus {
       sceneContext,
     );
     this.scenes = this.sceneManager;
+    this.characterManager = new CharacterManager({
+      isEngineDisposed: () => this.disposedFlag,
+      resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      materials: this.materialLibrary,
+    });
+    this.characters = this.characterManager;
+    this.modelingManager = new ModelingManager({
+      isEngineDisposed: () => this.disposedFlag,
+      resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      materials: this.materialLibrary,
+    });
+    this.modeling = this.modelingManager;
+    this.environmentManager = new EnvironmentManager({
+      isEngineDisposed: () => this.disposedFlag,
+      resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      modeling: this.modelingManager,
+    });
+    this.environments = this.environmentManager;
+    this.qualityManager = new QualityManager({
+      isEngineDisposed: () => this.disposedFlag,
+      resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      materials: this.materialLibrary,
+    });
+    this.quality = this.qualityManager;
+    this.libraryManager = new LibraryManager({
+      isEngineDisposed: () => this.disposedFlag,
+      modeling: this.modelingManager,
+      environments: this.environmentManager,
+      characters: this.characterManager,
+    });
+    this.library = this.libraryManager;
+    this.generationManager = new GenerationManager({
+      isEngineDisposed: () => this.disposedFlag,
+      assets: this.assetManager,
+      library: this.libraryManager,
+      quality: this.qualityManager,
+    });
+    this.generation = this.generationManager;
     this.registry = new AssetRegistry({
       textures: () => this.textureManager.list(),
       materials: () => this.materialLibrary.list(),
@@ -497,10 +567,16 @@ export class Nexus {
     }
 
     const startMs = now();
-    // Manual frames do not pass through the animation loop that normally resets counters.
+    // Manual frames bypass the renderer animation loop, which advances TSL node frames and resets counters.
+    // Cached post-processing chains only refresh on a new node frame; direct scene renders keep the default shadow cache.
+    if (!this.inAnimationLoop && this.pipelineImpl.snapshot().active) {
+      const internal = this.renderer as unknown as { _nodes?: { nodeFrame?: { update(): void } } };
+      internal._nodes?.nodeFrame?.update();
+    }
     this.renderer.info.reset();
     if (!this.disposedFlag) {
       this.worldManager.update(delta);
+      this.characterManager.update(delta);
     }
     this.sceneManager.updateLods();
     this.animationManager.update(delta);
@@ -618,6 +694,20 @@ export class Nexus {
       this.reportError(error);
     }
 
+    const environmentErrors = this.environmentManager.disposeAll();
+    for (const error of environmentErrors) {
+      this.reportError(error);
+    }
+    const characterErrors = this.characterManager.disposeAll();
+    for (const error of characterErrors) {
+      this.reportError(error);
+    }
+    const modelErrors = this.modelingManager.disposeAll();
+    for (const error of modelErrors) {
+      this.reportError(error);
+    }
+    this.generationManager.disposeAll();
+
     const performanceErrors = this.performanceManager.disposeAll();
     for (const error of performanceErrors) {
       this.reportError(error);
@@ -713,10 +803,13 @@ export class Nexus {
     const delta =
       this.lastTime === null ? 0 : Math.min(Math.max((time - this.lastTime) / 1000, 0), 0.1);
     this.lastTime = time;
+    this.inAnimationLoop = true;
     try {
       this.renderFrame(delta);
     } catch (error) {
       this.handleError(error);
+    } finally {
+      this.inAnimationLoop = false;
     }
   };
 

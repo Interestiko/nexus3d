@@ -78,6 +78,8 @@ export interface TextureManagerSnapshot {
 export interface TextureManagerApi {
   /** Generates a procedural texture. */
   create(options: ProceduralTextureOptions): NexusTexture;
+  /** Generates a coherent PBR surface map set for a physical surface family. */
+  createSurface(options: import('./surfaceTypes.js').SurfaceOptions): import('./surfaceTypes.js').NexusSurface;
   /** Loads an image texture from a URL. Rejects with `TEXTURE_LOAD_FAILED` on error. */
   load(url: string, options?: TextureLoadOptions): Promise<NexusTexture>;
   /** Returns a copy of all texture handles. */

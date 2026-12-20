@@ -58,7 +58,7 @@ The canvas needs a visible CSS size. `autoResize` is `true` by default. Continue
 | [docs/RECIPES.md](docs/RECIPES.md) | Task recipes extracted from compiled examples. |
 | [docs/ERRORS.md](docs/ERRORS.md) | Error catalog: every `NexusErrorCode` with cause, path, and fix. |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance guide: budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, monitoring, bottleneck analysis, benchmark command, soak results, and measurements on named hardware. |
-| [docs/SHOWCASE.md](docs/SHOWCASE.md) | Final showcase: four scenes, controls, fixed capture mode, CC0 license manifest, review and install gate results, and known limits. |
+| [docs/SHOWCASE.md](docs/SHOWCASE.md) | Showcases: the four-scene final capture showcase and the five-mode high-fidelity showcase, controls, license manifest, and known limits. |
 | [docs/examples/](docs/examples/) | Compiled TypeScript examples and the guide app. |
 | [CHANGELOG.md](CHANGELOG.md) | Release history. |
 
@@ -80,6 +80,7 @@ Phase H completes the AI documentation and distribution layer. It adds no public
 - **Game integration guide:** `docs/GAME_INTEGRATION.md` and the compiled starter `docs/examples/game-shell.ts` cover the engine/game boundary, loop, input, optional physics and asset prop, manual stepping, cleanup, and an error formatter.
 - **Known limitations:** `docs/LIMITATIONS.md` collects the supported scope and limits in one place, and `docs/RELEASE.md` records the audit and release evidence.
 - **Final showcase:** `/final.html` with four complete scenes (realistic interior, outdoor landscape, sci-fi bay, material gallery), shared quality, camera preset, orbit and eight-effect controls, landscape weather and time controls, and live metrics.
+- **High-fidelity showcase (unreleased):** `/fidelity.html` with five modes (furniture close-up, animated crank mechanism, original creature, laboratory environment, material laboratory), built on the public modeling, character, environment, surface, and layered material APIs. Automated browser tests run on WebGPU and WebGL2.
 - **Fixed capture mode:** `Capture mode` locks the active preset at 1280 × 720, hides the page chrome, disables particles and live motion, rebuilds the landscape world, and freezes shader time. `?capture=1&scene=…&quality=…&view=…&backend=webgl2&time=…&weather=…` produces repeatable PNG images across fresh loads on the same browser, backend, and GPU. Fresh loads are usually byte-identical; the browser test allows at most two pixels differing by one 8-bit level for rare GPU rounding. `Save PNG` downloads the frame.
 - **CC0 assets and manifest:** nine Poly Haven 1k models, six Poly Haven texture sets, three original generated GLB models (shuttle, reactor, sailboat) from `scripts/generate-showcase-models.mjs`, and procedural geometry. The full license manifest is in [`demo/showcase-assets/LICENSES.md`](demo/showcase-assets/LICENSES.md).
 - **Local install gate:** `npm run test:install` packs the package, checks its dependency metadata, installs it offline into two clean temporary projects with local peer tarballs, typechecks with `NodeNext` and `Bundler` (strict, `skipLibCheck: false`), builds a core-only app and a physics app, verifies the core bundle has no Rapier code, and renders both in Chrome on WebGPU and WebGL2.
@@ -139,6 +140,32 @@ A new app built only from the documentation is compiled as `docs/examples/guide-
 
 Every scene has three quality tiers, camera presets, orbit and zoom, and toggles for AO, reflections, indirect lighting, fog, bloom, depth of field, color grading, and anti-aliasing. Capture mode fixes the camera to the active preset, pins the stage at 1280 × 720, hides all controls, and freezes shader time for repeatable images. Full details, the capture URL reference, the license manifest, gate results, and known limits are in [docs/SHOWCASE.md](docs/SHOWCASE.md).
 
+## High-fidelity engine systems
+
+The high-fidelity upgrade adds procedural authoring, character, environment, and validation systems. All access is through the existing engine handle:
+
+- **Procedural surfaces and layered materials:** `nx.textures.createSurface()` generates a coherent PBR map set (color, normal, roughness, metalness, AO) for 11 surface families with 7 optional overlay layers. `nx.materials.createLayered()` builds a PBR material directly from a generated surface. See [docs/API.md](docs/API.md#procedural-surfaces-and-layered-materials).
+- **Detailed procedural modeling:** `nx.modeling.create()` builds custom models from beveled primitives and detail helpers (fasteners, panels, pipes, hinges, vents, braces). `nx.modeling.build(preset)` builds one of 14 presets across four quality profiles (`standard`, `high`, `ultra`, `cinematic`) that change real geometry. See [docs/API.md](docs/API.md#procedural-modeling).
+- **Characters and creatures:** `nx.characters.createCharacter()` builds a 23-bone humanoid and `nx.characters.createCreature()` builds original 28-bone or 34-bone skinned creatures, with animation clips, state machines, crossfades, additive overlays, look-at, two-bone IK, root motion, grounding, and secondary motion. See [docs/API.md](docs/API.md#characters-and-creatures).
+- **Modular environments:** `nx.environments.build()` assembles eight interior presets from paneled walls, tiled floors, ceiling fixtures, vents, pipework, doors, props, and lights. See [docs/API.md](docs/API.md#environments).
+- **Asset quality validation:** `nx.quality.validate()` measures geometry, normals, UVs, materials, textures, skinning, animation clips, LODs, bounds, and category budgets. It also returns visual review guidance because numeric checks cannot judge art. See [docs/API.md](docs/API.md#asset-quality-validation).
+- **Reusable asset library:** `nx.library` catalogues the 14 models, 8 environments, 2 characters, and 2 creatures, supports search and filtering, and builds live assets. See [docs/API.md](docs/API.md#reusable-asset-library).
+- **Generation adapters:** `nx.generation` is an adapter registry for optional external tools. The built-in `local-library` adapter selects library assets by deterministic keyword matching and is not a machine-learning generator. See [docs/API.md](docs/API.md#generation-adapter-interface).
+
+Generated models, environments, characters, creatures, and surface maps are runtime resources. Scene documents record them as runtime attachments that are not saved. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md#high-fidelity-systems) for the exact scope.
+
+## High-fidelity showcase
+
+`demo/fidelity.html` (built to `/fidelity.html`) is a five-mode showcase built only on public Nexus3D APIs:
+
+- **Furniture** - executive desk and armchair close-ups with four camera views.
+- **Machine** - a preset machine plus a custom crank wheel, connecting rod, and slider that move every frame, with pause and step controls.
+- **Creature** - a hollow stalker with skeletal clips, patrol locomotion, turning, head look-at, secondary motion, and state buttons.
+- **Environment** - a laboratory interior with modular walls, floor tiles, fixtures, doors, props, and a lighting toggle.
+- **Materials** - twelve layered surface samples (metal, painted steel, rust, stone, wood, concrete, fabric, plastic, glass, organic, water, soil) with close-up views.
+
+Quality buttons rebuild the furniture, machine, and environment with more real geometry. The page runs on WebGPU and WebGL2, and accepts `?mode=furniture|machine|creature|environment|materials`, `?view=`, `?quality=`, and `?backend=webgl2`. `tests/browser/fidelity-showcase.spec.ts` covers every mode and the UI controls on both backends. See [docs/SHOWCASE.md](docs/SHOWCASE.md#high-fidelity-showcase).
+
 ## Demo pages
 
 The repository includes demo pages in `demo/`:
@@ -149,6 +176,7 @@ The repository includes demo pages in `demo/`:
 - `physics.html` - Rapier bodies, joints, and queries in a live scene.
 - `performance.html` - budgets, adaptive quality, dynamic resolution, warm-up, LOD, pools, and live performance telemetry.
 - `final.html` - the four-scene final showcase with quality, camera, effect, landscape weather/time, and fixed capture controls.
+- `fidelity.html` - the five-mode high-fidelity showcase with furniture, crank mechanism, creature, environment, and material laboratory views.
 
 Run `npm run dev` and open `http://127.0.0.1:5173/`.
 

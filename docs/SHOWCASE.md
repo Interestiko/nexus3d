@@ -11,6 +11,22 @@ The showcase is a repository demo page (`demo/final.html`, `demo/final.ts`, `dem
 the license manifest is shipped in the package for provenance. Run `npm run dev` and open
 `http://127.0.0.1:5173/final.html`, or add `?backend=webgl2` to force the fallback.
 
+## High-fidelity showcase
+
+The repository also includes `demo/fidelity.html`, `demo/fidelity.ts`, and `demo/fidelity.css` (built to `/fidelity.html`). This page uses only public Nexus3D APIs to exercise the high-fidelity systems. Run `npm run dev` and open `http://127.0.0.1:5173/fidelity.html`, or add `?backend=webgl2` to force the fallback.
+
+| Mode | Content | Views | Controls |
+| --- | --- | --- | --- |
+| `furniture` | Executive desk and armchair built from the `desk` and `chair` presets with layered wood, metal, and fabric materials on a studio stage. | Hero, Desktop, Drawers, Joinery | Geometry quality rebuild |
+| `machine` | Cabinet machine preset plus a custom crank wheel, connecting rod, and slider that move every frame. | Hero, Machine, Crank, Rear | Pause, resume, step 0.25 s, geometry quality rebuild |
+| `creature` | Hollow stalker with 28 bones, ten clips, head look-at, secondary tail motion, and patrol locomotion in a dark studio. | Hero, Head, Side, Wide | Idle, Walk, Run, Stalk, Lunge, Roar, Turn, patrol toggle |
+| `environment` | Laboratory interior built by `nx.environments.build()` with modular shell, doors, props, fixtures, and lights. | Wide, Lab bench, Machine, Console | Environment lighting toggle, geometry quality rebuild |
+| `materials` | Twelve layered PBR samples covering metal, painted steel, rust, stone, wood, concrete, fabric, plastic, glass, organic, water, and soil. | All samples, Metals & stone, Wood & cloth, Glass & organic | Geometry quality rebuild |
+
+The page has mode tabs, view buttons, drag orbit, wheel zoom, a live details card, and an automation handle at `window.__nexusFidelity` (`snapshot()`, `setMode()`, `setView()`, `setQuality()`, `setMachinePaused()`, `setCreatureState()`, `setCreaturePatrol()`, `step()`, `dispose()`). URL parameters: `mode`, `view`, `quality` (`standard`, `high`, `ultra`, `cinematic`), and `backend=webgl2`. Quality buttons rebuild the active mode with real geometry changes. The creature follows its patrol path with a follow camera; `step(seconds)` advances animation and renders frames deterministically for tests. `tests/browser/fidelity-showcase.spec.ts` checks every mode, the animation and state behavior, the UI controls, quality rebuilds, and disposal on WebGPU and WebGL2.
+
+The showcase is a repository demo page, not an npm package export, and its generated runtime resources are not saved in scene documents. See [LIMITATIONS.md](LIMITATIONS.md#high-fidelity-systems) for the scope of the underlying systems.
+
 ## Scenes
 
 All four scenes share the same shell: scene tabs, quality buttons, camera preset buttons, eight

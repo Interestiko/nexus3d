@@ -332,6 +332,11 @@ What the app proves: the documented imports resolve, the TypeScript example comp
 | Capabilities and diagnostics | `nx.capabilities.snapshot()`, `diagnoseError()`, `nx.diagnostics` | `CapabilitiesSnapshot`, `NexusDiagnostic` | [capabilities-diagnostics.ts](docs/examples/capabilities-diagnostics.ts) |
 | Scene documents and changes | `scene.serialize()`, `validateSceneDocument()`, `scene.apply()` | `SceneDocument`, `SceneValidationReport`, `SceneModificationReport` | [scene-intelligence.ts](docs/examples/scene-intelligence.ts) |
 | Asset registry and presets | `nx.registry`, `nx.materials.presets()`, `getLightingPreset()` | `RegistrySnapshot`, `ResourceValidationReport` | [asset-intelligence.ts](docs/examples/asset-intelligence.ts) |
+| Surfaces and layered materials | `nx.textures.createSurface()`, `nx.materials.createLayered()` | `NexusSurface`, `NexusMaterial` | [fidelity.ts](docs/examples/fidelity.ts) |
+| Procedural modeling | `nx.modeling.create()`, `nx.modeling.build()` | `NexusModelBuilder`, `NexusModel`, `NexusModelInstance` | [fidelity.ts](docs/examples/fidelity.ts) |
+| Characters and creatures | `nx.characters.createCharacter()`, `nx.characters.createCreature()` | `NexusCharacter`, `NexusRigAnimator` | [fidelity.ts](docs/examples/fidelity.ts) |
+| Modular environments | `nx.environments.build()` | `NexusEnvironment` | [fidelity.ts](docs/examples/fidelity.ts) |
+| Quality, library, generation | `nx.quality.validate()`, `nx.library.build()`, `nx.generation.generate()` | `QualityReport`, `AssetLibraryEntry`, `GenerationAdapter` | [fidelity.ts](docs/examples/fidelity.ts) |
 | MCP client | `nexus3d mcp` | `McpStdioClient` (example) | [mcp-client.ts](docs/examples/mcp-client.ts) |
 
 For one end-to-end tour of capabilities, diagnostics, presets, scene documents, changes, the registry, warm-up, and performance with public APIs, see [`docs/examples/ai-workflow.ts`](docs/examples/ai-workflow.ts).
@@ -487,6 +492,56 @@ export function stepAndDispose(nx: Nexus): Promise<void> {
   const customOptions: CustomMaterialOptions = { name: 'Custom paint' };
   const custom: NexusMaterial = library.createCustom(threeMaterial, customOptions);
   const report: MaterialCompileReport = await library.compile([skin, wall, custom]);
+```
+
+### Build detailed models, characters, creatures, and interiors
+
+Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayered()` for materials built from them. Use `nx.modeling.create()` for custom parts and detail helpers, or `nx.modeling.build()` for one of 14 presets at `standard`, `high`, `ultra`, or `cinematic` quality. Instantiate models into a scene with `model.instantiate({ scene, position, rotation, scale })`. Generated models, environments, characters, and surface maps are runtime resources; dispose their handles and do not expect scene documents to save them. See [API.md](docs/API.md#high-fidelity-modeling-characters-surfaces-and-environments) for every option.
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  // Physical surface maps and a layered material built from them.
+  const surfaceOptions: SurfaceOptions = {
+    type: 'metal',
+    width: 256,
+    height: 256,
+    seed: 7,
+    layers: [{ type: 'rust', opacity: 0.55, threshold: 0.6 }],
+  };
+  const surface: NexusSurface = nx.textures.createSurface(surfaceOptions);
+  const layeredOptions: LayeredMaterialOptions = {
+    name: 'Worn painted steel',
+    surface: 'metal',
+    size: 256,
+    seed: 12,
+    layers: [{ type: 'paint-chips', color: '#7a2d1d', opacity: 0.6 }],
+    base: { type: 'physical', metalness: 0.85, clearcoat: 0.25 },
+  };
+  const paletteMaterial = nx.materials.createLayered(layeredOptions);
+  const palette: ModelMaterialPalette = { accent: paletteMaterial };
+```
+
+`nx.characters.createCharacter()` and `nx.characters.createCreature()` create skinned rigs that update automatically in `renderFrame(dt)` and the live loop. Switch clips with `character.play(state, { fadeSeconds })`, drive state machines with `setStateMachine()`, aim a joint with `setLookAt()`, and place two-bone IK targets with `setIk()`. `nx.environments.build()` assembles full interiors. Validate any scene with `nx.quality.validate({ scene, category })`, find reusable assets with `nx.library.list({ query })`, and use `nx.generation` only for optional adapter imports or the built-in deterministic `local-library` matcher; it is not an AI generator.
+
+```ts
+// docs/examples/fidelity.ts excerpt
+  const desk: NexusModel = nx.modeling.build('desk', presetOptions);
+  desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+
+  // Interior built from modular walls, floor, ceiling, props, doors, and lights.
+  const environmentOptions: EnvironmentBuildOptions = {
+    scene,
+    preset: 'laboratory',
+    quality: 'high',
+    lighting: true,
+    props: true,
+    palette,
+    width: 7,
+    height: 3.2,
+    depth: 7,
+  };
+  const laboratory: NexusEnvironment = nx.environments.build(environmentOptions);
+  const environmentStats: EnvironmentStats = laboratory.stats;
 ```
 
 ### Measure pipeline cost

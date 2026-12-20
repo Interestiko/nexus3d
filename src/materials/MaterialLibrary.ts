@@ -14,6 +14,9 @@ import type { Backend } from '../core/types.js';
 import { MaterialHandle, isMaterialHandle } from './MaterialHandle.js';
 import { MATERIAL_PRESET_CATALOG } from './presets.js';
 import { createNativeMaterial } from './materialFactory.js';
+import { layeredBaseOptions, resolveLayeredMaterialOptions } from './layered.js';
+import type { LayeredMaterialOptions } from './layered.js';
+import type { NexusSurface, SurfaceOptions } from '../textures/surfaceTypes.js';
 import type { TextureHandle } from '../textures/TextureHandle.js';
 import type {
   CustomMaterialOptions,
@@ -111,6 +114,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
   private readonly isTextureOwned: ((texture: TextureHandle) => boolean) | null;
   private readonly onCompileWarning: ((result: MaterialCompileResult) => void) | null;
   private readonly onCompileError: ((error: NexusError) => void) | null;
+  private readonly createSurface: ((options: SurfaceOptions) => NexusSurface) | null;
   private readonly probeGeometry = new SphereGeometry(0.5, 8, 4);
   private readonly probeCamera = new PerspectiveCamera(50, 1, 0.1, 10);
   private cacheHits = 0;
@@ -125,6 +129,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
     isTextureOwned: ((texture: TextureHandle) => boolean) | null = null,
     onCompileWarning: ((result: MaterialCompileResult) => void) | null = null,
     onCompileError: ((error: NexusError) => void) | null = null,
+    createSurface: ((options: SurfaceOptions) => NexusSurface) | null = null,
   ) {
     this.renderer = renderer;
     this.backend = backend;
@@ -133,6 +138,7 @@ export class MaterialLibrary implements MaterialLibraryApi {
     this.isTextureOwned = isTextureOwned;
     this.onCompileWarning = onCompileWarning;
     this.onCompileError = onCompileError;
+    this.createSurface = createSurface;
     this.probeCamera.position.set(0, 0, 3);
     this.probeCamera.lookAt(0, 0, 0);
   }
@@ -157,6 +163,43 @@ export class MaterialLibrary implements MaterialLibraryApi {
     this.assertAlive();
     const resolved = validateMaterialOptions(options, 'material');
     return this.createFromResolved(resolved);
+  }
+
+  createLayered(options: LayeredMaterialOptions): NexusMaterial {
+    this.assertAlive();
+    if (this.createSurface === null) {
+      throw invalid(
+        'material.layered',
+        'Layered materials need the engine texture library.',
+        'Create the material with nexus.materials.createLayered() on an engine instance.',
+      );
+    }
+    const resolved = resolveLayeredMaterialOptions(options);
+    const surface = this.createSurface({
+      type: resolved.surface,
+      ...(resolved.base.name !== undefined ? { name: `${resolved.base.name} maps` } : {}),
+      width: resolved.size,
+      height: resolved.size,
+      seed: resolved.seed,
+      repeat: resolved.repeat,
+      detail: resolved.detail,
+      layers: resolved.layers,
+    });
+    try {
+      return this.create({
+        ...layeredBaseOptions(resolved),
+        map: surface.map,
+        normalMap: surface.normalMap,
+        normalScale: [resolved.normalStrength, resolved.normalStrength],
+        roughnessMap: surface.roughnessMap,
+        metalnessMap: surface.metalnessMap,
+        aoMap: surface.aoMap,
+        aoMapIntensity: 1,
+      });
+    } catch (error) {
+      surface.dispose();
+      throw error;
+    }
   }
 
   presets(): readonly MaterialPresetInfo[] {

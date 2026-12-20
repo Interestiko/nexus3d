@@ -1719,7 +1719,7 @@ export function buildSceneDocument(scene: Scene): BuildResult {
   let worldAttachmentCount = 0;
   const instanceDocs: SceneInstanceDocument[] = [];
   for (const attachment of attachments) {
-    if (attachment.attachmentKind === 'world') {
+    if (attachment.attachmentKind === 'world' || attachment.attachmentKind === 'runtime') {
       worldAttachmentCount += 1;
       continue;
     }
@@ -1755,8 +1755,8 @@ export function buildSceneDocument(scene: Scene): BuildResult {
       warningIssue(
         'world-not-serialized',
         'attachments',
-        `${worldAttachmentCount} world attachment(s) are not part of the scene document.`,
-        'Recreate the world with nx.worlds.create() after deserializing the scene.',
+        `${worldAttachmentCount} runtime or world attachment(s) are not part of the scene document.`,
+        'Recreate worlds, generated models, characters, and environments in game code after deserializing the scene.',
       ),
     );
   }

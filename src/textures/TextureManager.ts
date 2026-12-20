@@ -3,7 +3,10 @@ import type { Texture } from 'three';
 import { NexusError } from '../core/errors.js';
 import { createId } from '../core/ids.js';
 import { invalid } from '../core/validation.js';
+import { SurfaceHandle } from './SurfaceHandle.js';
 import { TextureHandle } from './TextureHandle.js';
+import type { NexusSurface, SurfaceOptions, SurfaceType } from './surfaceTypes.js';
+import { generateSurfaceData, validateSurfaceOptions } from './surfaceGenerator.js';
 import type {
   NexusTexture,
   ProceduralTextureOptions,
@@ -18,6 +21,7 @@ import type { RegistryFailedLoad, RegistryPendingLoad } from '../registry/loadIn
 export class TextureManager implements TextureManagerApi {
   private readonly isEngineDisposed: () => boolean;
   private readonly handles: TextureHandle[] = [];
+  private readonly surfaces: SurfaceHandle[] = [];
   private readonly ownerToken: object = {};
   private readonly pendingLoads = new Map<number, { readonly url: string }>();
   private readonly failedLoads = new Map<string, { readonly url: string; readonly code: string; readonly message: string }>();
@@ -39,6 +43,52 @@ export class TextureManager implements TextureManagerApi {
     const handle = TextureHandle.procedural(createId('texture'), resolved, this.ownerToken);
     this.handles.push(handle);
     return handle;
+  }
+
+  createSurface(options: SurfaceOptions): NexusSurface {
+    this.assertAlive();
+    const resolved = validateSurfaceOptions(options);
+    const data = generateSurfaceData(resolved);
+    const transform = { repeat: resolved.repeat, offset: resolved.offset, wrap: resolved.wrap };
+    const baseName = resolved.name ?? `${resolved.type}-${resolved.seed}`;
+    const make = (suffix: string, bytes: Uint8Array): TextureHandle => {
+      const handle = TextureHandle.generated(
+        createId('texture'),
+        `${baseName}:${suffix}`,
+        bytes,
+        resolved.width,
+        resolved.height,
+        transform,
+        this.ownerToken,
+      );
+      this.handles.push(handle);
+      return handle;
+    };
+    const surface = new SurfaceHandle({
+      name: baseName,
+      type: resolved.type,
+      width: resolved.width,
+      height: resolved.height,
+      seed: resolved.seed,
+      layers: resolved.layers.map((layer) => layer.type),
+      map: make('color', data.color),
+      normalMap: make('normal', data.normal),
+      roughnessMap: make('roughness', data.roughness),
+      metalnessMap: make('metalness', data.metalness),
+      aoMap: make('ao', data.ao),
+    });
+    this.surfaces.push(surface);
+    return surface;
+  }
+
+  /** @internal Returns the number of generated surface sets, including disposed ones. */
+  surfaceCount(): number {
+    return this.surfaces.length;
+  }
+
+  /** @internal Returns the surface types supported by `createSurface()`. */
+  supportedSurfaceTypes(): readonly SurfaceType[] {
+    return ['wood', 'concrete', 'stone', 'metal', 'rust', 'dirt', 'fabric', 'plastic', 'glass', 'organic', 'water'];
   }
 
   async load(url: string, options?: TextureLoadOptions): Promise<NexusTexture> {
@@ -148,6 +198,7 @@ export class TextureManager implements TextureManagerApi {
     this.disposedFlag = true;
     this.pendingLoads.clear();
     this.failedLoads.clear();
+    this.surfaces.length = 0;
     const errors: NexusError[] = [];
     for (const handle of this.handles) {
       try {
