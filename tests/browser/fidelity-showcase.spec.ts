@@ -124,6 +124,7 @@ for (const backend of ['webgpu', 'webgl2'] as const) {
       expect(furniture.deskParts).toBeGreaterThanOrEqual(40);
       expect(furniture.deskFasteners).toBeGreaterThanOrEqual(4);
       expect(furniture.chairTriangles).toBeGreaterThan(2000);
+      expect(furniture.decalCount).toBeGreaterThanOrEqual(2);
       let png = await captureShot(page, backend, 'furniture');
       let stats = imageStats(png);
       expect(stats.mean).toBeGreaterThan(6);
@@ -143,6 +144,7 @@ for (const backend of ['webgpu', 'webgl2'] as const) {
       const machineBefore = snap.details.machine!;
       expect(machineBefore.machineTriangles).toBeGreaterThan(6000);
       expect(machineBefore.movingParts).toBe(3);
+      expect(machineBefore.decalCount).toBeGreaterThanOrEqual(3);
       await page.evaluate(() => window.__nexusFidelity!.step(0.45));
       const machineAfter = await snapshot(page);
       const machineMotion = machineAfter.details.machine!;
@@ -222,6 +224,7 @@ for (const backend of ['webgpu', 'webgl2'] as const) {
       expect(env.stats.lights).toBeGreaterThanOrEqual(3);
       expect(env.stats.triangles).toBeGreaterThan(20000);
       expect(env.lightingEnabled).toBe(true);
+      expect(env.decalCount).toBeGreaterThanOrEqual(4);
       png = await captureShot(page, backend, 'environment');
       stats = imageStats(png);
       expect(stats.mean).toBeGreaterThan(8);
@@ -243,6 +246,10 @@ for (const backend of ['webgpu', 'webgl2'] as const) {
       expect(painted?.layers).toContain('paint-chips');
       const wet = materials.samples.find((sample) => sample.id === 'wet-concrete');
       expect(wet?.layers).toContain('wet');
+      const overlayLayers = materials.samples.flatMap((sample) => sample.layers);
+      expect(overlayLayers).toContain('cracks');
+      expect(overlayLayers).toContain('fingerprints');
+      expect(overlayLayers).toContain('oxidation');
       const shapes = new Set(materials.samples.map((sample) => sample.shape));
       expect(shapes.size).toBe(4);
       expect(materials.materialCount).toBeGreaterThanOrEqual(12);

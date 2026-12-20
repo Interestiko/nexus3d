@@ -79,7 +79,7 @@ export interface PerformanceAdapter {
   resolveGpuTiming(): Promise<number | null>;
 }
 
-const QUALITY_ORDER: readonly QualityPreset[] = ['low', 'medium', 'high'];
+const QUALITY_ORDER: readonly QualityPreset[] = ['low', 'medium', 'high', 'ultra', 'cinematic'];
 
 function qualityIndex(quality: QualityPreset): number {
   const index = QUALITY_ORDER.indexOf(quality);

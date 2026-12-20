@@ -1,13 +1,27 @@
 import { createNexus } from 'nexus3d';
 import type {
+  AssetAnimationInfo,
+  AssetBounds,
   AssetCategory,
+  AssetInspection,
   AssetLibraryApi,
   AssetLibraryBuildOptions,
   AssetLibraryBuildResult,
   AssetLibraryEntry,
   AssetLibraryKind,
   AssetLibrarySearch,
+  AssetMaterialInfo,
+  AssetMeshInfo,
+  AssetNodeInfo,
+  AssetOptimizationReport,
+  AssetOptimizationTotals,
+  AssetOptimizeOptions,
   AssetQualityOptions,
+  AssetTextureInfo,
+  AssetValidationIssue,
+  AssetValidationIssueCode,
+  AssetValidationOptions,
+  AssetValidationReport,
   BraceOptions,
   CharacterAnimatorSnapshot,
   CharacterBuild,
@@ -28,6 +42,11 @@ import type {
   CharacterTransitionDefinition,
   CreatureOptions,
   CreaturePreset,
+  DecalDesign,
+  DecalManagerApi,
+  DecalManagerSnapshot,
+  DecalOptions,
+  DecalTarget,
   EnvironmentBuildOptions,
   EnvironmentManagerApi,
   EnvironmentPresetInfo,
@@ -47,6 +66,7 @@ import type {
   HingeOptions,
   InteriorPreset,
   LayeredMaterialOptions,
+  LoftSection,
   ModelBounds,
   ModelBuilderOptions,
   ModelInstanceOptions,
@@ -59,8 +79,11 @@ import type {
   ModelPresetOptions,
   ModelPrimitive,
   ModelStats,
+  NexusAsset,
   NexusCharacter,
+  NexusDecal,
   NexusEnvironment,
+  Nexus,
   NexusModel,
   NexusModelBuilder,
   NexusModelInstance,
@@ -78,6 +101,7 @@ import type {
   QualityValidatorApi,
   RawGeometryOptions,
   RigIkTarget,
+  StitchesOptions,
   RigSnapshot,
   SurfaceLayerOptions,
   SurfaceLayerType,
@@ -156,6 +180,25 @@ export interface FidelityTypeCheck {
     QualityValidatorApi,
   ];
   library: [AssetLibraryKind, AssetLibraryEntry, AssetLibrarySearch, AssetLibraryBuildOptions, AssetLibraryBuildResult, AssetLibraryApi];
+  assetPipeline: [
+    NexusAsset,
+    AssetInspection,
+    AssetBounds,
+    AssetNodeInfo,
+    AssetMeshInfo,
+    AssetMaterialInfo,
+    AssetTextureInfo,
+    AssetAnimationInfo,
+    AssetValidationIssueCode,
+    AssetValidationIssue,
+    AssetValidationOptions,
+    AssetValidationReport,
+    AssetOptimizeOptions,
+    AssetOptimizationTotals,
+    AssetOptimizationReport,
+  ];
+  decals: [DecalDesign, DecalOptions, DecalTarget, NexusDecal, DecalManagerSnapshot, DecalManagerApi];
+  sculpting: [LoftSection, StitchesOptions];
   generation: [
     GenerationTaskKind,
     GenerationAdapterCapabilities,
@@ -232,6 +275,10 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
   const braceOptions: BraceOptions = { from: [-0.2, 0.08, -0.16], to: [0.2, 0.5, -0.16], width: 0.03, depth: 0.02 };
   const rawOptions: RawGeometryOptions = { material: 'accent', position: [0, 0.56, 0] };
   void rawOptions;
+  // Sculpted primitives: lofted skins, upholstery cushions, and modeled stitch rows.
+  const lowerLoft: LoftSection = { center: [0, 0.62, 0], radiusX: 0.14, radiusZ: 0.05 };
+  const upperLoft: LoftSection = { center: [0, 0.7, -0.02], radiusX: 0.1, radiusZ: 0.035, roundness: 3 };
+  const stitchOptions: StitchesOptions = { from: [-0.14, 0.09, 0.12], to: [0.14, 0.09, 0.12], spacing: 0.02 };
   builder
     .add(boxPart)
     .fasteners(fastenerOptions)
@@ -239,7 +286,10 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
     .pipe(pipeOptions)
     .hinge(hingeOptions)
     .vent(ventOptions)
-    .brace(braceOptions);
+    .brace(braceOptions)
+    .add({ shape: 'cushion', width: 0.3, height: 0.04, depth: 0.18, material: 'accent', position: [0, 0.1, 0] })
+    .add({ shape: 'loft', sections: [lowerLoft, upperLoft], radialSegments: 12, material: 'accent' })
+    .stitches(stitchOptions);
   const pedestal: NexusModel = builder.build();
   const instanceOptions: ModelInstanceOptions = { scene, position: [-1.6, 0, -0.6], rotation: [0, 20, 0] };
   const pedestalInstance: NexusModelInstance = pedestal.instantiate(instanceOptions);
@@ -253,7 +303,26 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
     seed: 4,
   };
   const desk: NexusModel = nx.modeling.build('desk', presetOptions);
-  desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+  const deskInstance: NexusModelInstance = desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+
+  // Projected decal: a printed label or procedural stain that clips onto the target surface.
+  const decalDesign: DecalDesign = 'label';
+  const decals: DecalManagerApi = nx.decals;
+  const decalTarget: DecalTarget = deskInstance;
+  const decalOptions: DecalOptions = {
+    scene,
+    target: decalTarget,
+    design: decalDesign,
+    text: 'NEXUS DESIGN',
+    position: [1.45, 0.66, -0.62],
+    normal: [0, 0, 1],
+    size: [0.22, 0.055],
+    depth: 0.6,
+  };
+  const decal: NexusDecal = decals.add(decalOptions);
+  const decalSnapshot: DecalManagerSnapshot = decals.snapshot();
+  console.log(decal.triangles, decalSnapshot.decals);
+  void decalTarget;
 
   // Interior built from modular walls, floor, ceiling, props, doors, and lights.
   const environmentOptions: EnvironmentBuildOptions = {
@@ -397,4 +466,22 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
 
   nx.start();
   return { report, libraryEntry, generated };
+}
+
+/** Inspects, validates, and optimizes a loaded asset through the public asset pipeline. */
+export async function optimizeImportedAsset(
+  nx: Nexus,
+  asset: NexusAsset,
+): Promise<{ inspection: AssetInspection; validation: AssetValidationReport; optimization: AssetOptimizationReport }> {
+  const validationOptions: AssetValidationOptions = { maxTextureSize: 4096, requireAnimations: false };
+  const optimizeOptions: AssetOptimizeOptions = { tangents: true, mergeStatic: true, lods: true, lodLevels: 1 };
+  const inspection: AssetInspection = nx.assets.inspect(asset);
+  const validation: AssetValidationReport = nx.assets.validate(asset, validationOptions);
+  const optimization: AssetOptimizationReport = await nx.assets.optimize(asset, optimizeOptions);
+  const bounds: AssetBounds = inspection.bounds;
+  const firstIssue: AssetValidationIssue | undefined = validation.issues[0];
+  const issueCode: AssetValidationIssueCode | undefined = firstIssue?.code;
+  const after: AssetOptimizationTotals = optimization.after;
+  console.log(bounds.size, issueCode, after.triangles);
+  return { inspection, validation, optimization };
 }

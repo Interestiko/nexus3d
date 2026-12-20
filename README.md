@@ -144,25 +144,27 @@ Every scene has three quality tiers, camera presets, orbit and zoom, and toggles
 
 The high-fidelity upgrade adds procedural authoring, character, environment, and validation systems. All access is through the existing engine handle:
 
-- **Procedural surfaces and layered materials:** `nx.textures.createSurface()` generates a coherent PBR map set (color, normal, roughness, metalness, AO) for 11 surface families with 7 optional overlay layers. `nx.materials.createLayered()` builds a PBR material directly from a generated surface. See [docs/API.md](docs/API.md#procedural-surfaces-and-layered-materials).
-- **Detailed procedural modeling:** `nx.modeling.create()` builds custom models from beveled primitives and detail helpers (fasteners, panels, pipes, hinges, vents, braces). `nx.modeling.build(preset)` builds one of 14 presets across four quality profiles (`standard`, `high`, `ultra`, `cinematic`) that change real geometry. See [docs/API.md](docs/API.md#procedural-modeling).
+- **Procedural surfaces and layered materials:** `nx.textures.createSurface()` generates a coherent PBR map set (color, normal, roughness, metalness, AO) for 11 surface families with 10 optional overlay layers (`wear`, `rust`, `dirt`, `scratches`, `wet`, `paint-chips`, `moss`, `cracks`, `fingerprints`, `oxidation`). Grain, pores, veins, weave, caustics, and noise tile without seams. `nx.materials.createLayered()` builds a PBR material directly from a generated surface. See [docs/API.md](docs/API.md#procedural-surfaces-and-layered-materials).
+- **Detailed procedural modeling:** `nx.modeling.create()` builds custom models from beveled primitives (`box`, `roundedBox`, `cylinder`, `sphere`, `capsule`, `torus`, `profile`, `lathe`, `tube`, `loft`, `cushion`) and detail helpers (fasteners, panels, pipes, hinges, vents, braces, stitches). `nx.modeling.build(preset)` builds one of 14 presets across four geometry profiles (`standard`, `high`, `ultra`, `cinematic`) that change real geometry. See [docs/API.md](docs/API.md#procedural-modeling).
+- **Asset inspection, validation, and optimization:** `nx.assets.inspect(asset)` reports nodes, meshes, materials, textures, clips, skeletons, and bounds. `nx.assets.validate(asset)` returns scored issues with fix suggestions. `await nx.assets.optimize(asset)` computes tangents, optionally welds vertices, merges static meshes, and builds LOD chains. The render pipeline, adaptive quality, and performance budgets accept five presets (`low`, `medium`, `high`, `ultra`, `cinematic`). See [docs/API.md](docs/API.md#assets).
+- **Decals and surface detail:** `nx.decals.add()` projects procedural `stain`, `scratch`, `rust`, `dirt`, `fingerprint`, `paint-chips`, `label`, `warning`, and `text` decals or custom textures onto placed objects, with normal offset and polygon offset against z-fighting. See [docs/API.md](docs/API.md#decals-and-surface-detail).
 - **Characters and creatures:** `nx.characters.createCharacter()` builds a 23-bone humanoid and `nx.characters.createCreature()` builds original 28-bone or 34-bone skinned creatures, with animation clips, state machines, crossfades, additive overlays, look-at, two-bone IK, root motion, grounding, and secondary motion. See [docs/API.md](docs/API.md#characters-and-creatures).
 - **Modular environments:** `nx.environments.build()` assembles eight interior presets from paneled walls, tiled floors, ceiling fixtures, vents, pipework, doors, props, and lights. See [docs/API.md](docs/API.md#environments).
-- **Asset quality validation:** `nx.quality.validate()` measures geometry, normals, UVs, materials, textures, skinning, animation clips, LODs, bounds, and category budgets. It also returns visual review guidance because numeric checks cannot judge art. See [docs/API.md](docs/API.md#asset-quality-validation).
+- **Asset quality validation:** `nx.quality.validate()` measures geometry, normals, tangents, UVs, materials, textures, skinning, skin weights, animation clips, LODs, bounds, and category budgets. It also returns visual review guidance because numeric checks cannot judge art. See [docs/API.md](docs/API.md#asset-quality-validation).
 - **Reusable asset library:** `nx.library` catalogues the 14 models, 8 environments, 2 characters, and 2 creatures, supports search and filtering, and builds live assets. See [docs/API.md](docs/API.md#reusable-asset-library).
 - **Generation adapters:** `nx.generation` is an adapter registry for optional external tools. The built-in `local-library` adapter selects library assets by deterministic keyword matching and is not a machine-learning generator. See [docs/API.md](docs/API.md#generation-adapter-interface).
 
-Generated models, environments, characters, creatures, and surface maps are runtime resources. Scene documents record them as runtime attachments that are not saved. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md#high-fidelity-systems) for the exact scope.
+Generated models, environments, characters, creatures, surface maps, and decals are runtime resources. Scene documents record runtime attachments as a count that is not saved. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md#high-fidelity-systems) for the exact scope.
 
 ## High-fidelity showcase
 
 `demo/fidelity.html` (built to `/fidelity.html`) is a five-mode showcase built only on public Nexus3D APIs:
 
-- **Furniture** - executive desk and armchair close-ups with four camera views.
-- **Machine** - a preset machine plus a custom crank wheel, connecting rod, and slider that move every frame, with pause and step controls.
+- **Furniture** - executive desk and armchair close-ups with four camera views, plus a projected maker plate and desktop wear decals.
+- **Machine** - a preset machine plus a custom crank wheel, connecting rod, and slider that move every frame, with pause and step controls, a door warning sign, data plate, and rust bloom decals.
 - **Creature** - a hollow stalker with skeletal clips, patrol locomotion, turning, head look-at, secondary motion, and state buttons.
-- **Environment** - a laboratory interior with modular walls, floor tiles, fixtures, doors, props, and a lighting toggle.
-- **Materials** - twelve layered surface samples (metal, painted steel, rust, stone, wood, concrete, fabric, plastic, glass, organic, water, soil) with close-up views.
+- **Environment** - a laboratory interior with modular walls, floor tiles, fixtures, doors, props, a lighting toggle, wall signage decals, and floor wear decals.
+- **Materials** - twelve layered surface samples (metal, painted steel, rust, stone, wood, concrete, fabric, plastic, glass, organic, water, soil) with close-up views and overlay layers including cracks, fingerprints, and oxidation.
 
 Quality buttons rebuild the furniture, machine, and environment with more real geometry. The page runs on WebGPU and WebGL2, and accepts `?mode=furniture|machine|creature|environment|materials`, `?view=`, `?quality=`, and `?backend=webgl2`. `tests/browser/fidelity-showcase.spec.ts` covers every mode and the UI controls on both backends. See [docs/SHOWCASE.md](docs/SHOWCASE.md#high-fidelity-showcase).
 

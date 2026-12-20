@@ -1,7 +1,7 @@
 import type { Backend, ColorInput } from '../core/types.js';
 
 /** Quality preset for the render pipeline. */
-export type QualityPreset = 'low' | 'medium' | 'high';
+export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'cinematic';
 
 /** Post-processing effects that can be measured and toggled at runtime. */
 export type EffectName =

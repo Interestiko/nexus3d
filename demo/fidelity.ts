@@ -1,13 +1,16 @@
+import { Box3 } from 'three';
 import { createNexus } from '../src/index.js';
 import type {
   Backend,
   CharacterState,
+  DecalOptions,
   EnvironmentStats,
   LayeredMaterialOptions,
   ModelStats,
   Nexus,
   NexusCamera,
   NexusCharacter,
+  NexusDecal,
   NexusEnvironment,
   NexusMaterial,
   NexusModel,
@@ -54,6 +57,8 @@ export interface FidelityFurnitureDetails {
   deskFasteners: number;
   /** Armchair triangle count. */
   chairTriangles: number;
+  /** Projected decals placed on the desk. */
+  decalCount: number;
 }
 
 /** Machine mode details. */
@@ -72,6 +77,8 @@ export interface FidelityMachineDetails {
   machineTriangles: number;
   /** Number of animated mechanism instances. */
   movingParts: number;
+  /** Projected decals placed on the machine. */
+  decalCount: number;
 }
 
 /** Creature mode details. */
@@ -112,6 +119,8 @@ export interface FidelityEnvironmentDetails {
   stats: EnvironmentStats;
   /** True while environment-owned lights are on. */
   lightingEnabled: boolean;
+  /** Projected decals placed in the room. */
+  decalCount: number;
 }
 
 /** Material laboratory sample description. */
@@ -231,6 +240,12 @@ const MODES: readonly FidelityMode[] = [
   'materials',
 ];
 const QUALITIES: readonly QualityProfile[] = ['standard', 'high', 'ultra', 'cinematic'];
+const PIPELINE_QUALITY: Record<QualityProfile, 'medium' | 'high' | 'ultra' | 'cinematic'> = {
+  standard: 'medium',
+  high: 'high',
+  ultra: 'ultra',
+  cinematic: 'cinematic',
+};
 const CREATURE_STATES: readonly CharacterState[] = [
   'idle',
   'walk',
@@ -341,7 +356,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 11,
       repeat: [2, 2],
       base: { color: '#c7ccd4' },
-      layers: [{ type: 'scratches', opacity: 0.35, scale: 5 }],
+      layers: [
+        { type: 'scratches', opacity: 0.35, scale: 5 },
+        { type: 'fingerprints', opacity: 0.32, scale: 3 },
+      ],
     },
   },
   {
@@ -356,6 +374,7 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       base: { color: '#3d6ea8' },
       layers: [
         { type: 'paint-chips', color: '#aaa9a3', roughness: 0.38, metalness: 0.9, opacity: 0.8, threshold: 0.48, scale: 3 },
+        { type: 'oxidation', color: '#6e3b1f', opacity: 0.38, threshold: 0.54, scale: 3 },
       ],
     },
   },
@@ -369,7 +388,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 27,
       repeat: [2, 2],
       base: { color: '#b5653d' },
-      layers: [{ type: 'wear', color: '#5a5550', roughness: 0.4, metalness: 0.75, opacity: 0.3, scale: 2.5 }],
+      layers: [
+        { type: 'wear', color: '#5a5550', roughness: 0.4, metalness: 0.75, opacity: 0.3, scale: 2.5 },
+        { type: 'oxidation', opacity: 0.32, threshold: 0.48, scale: 3 },
+      ],
     },
   },
   {
@@ -382,7 +404,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 33,
       repeat: [2, 2],
       base: { color: '#9a9a94' },
-      layers: [{ type: 'moss', color: '#4e6b3a', opacity: 0.65, threshold: 0.42, scale: 2.4 }],
+      layers: [
+        { type: 'moss', color: '#4e6b3a', opacity: 0.65, threshold: 0.42, scale: 2.4 },
+        { type: 'cracks', color: '#33322e', opacity: 0.5, threshold: 0.5, scale: 2.5 },
+      ],
     },
   },
   {
@@ -395,7 +420,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 41,
       repeat: [2, 2],
       base: { color: '#ffffff' },
-      layers: [{ type: 'wear', color: '#5a4028', opacity: 0.32, threshold: 0.5, scale: 2 }],
+      layers: [
+        { type: 'wear', color: '#5a4028', opacity: 0.32, threshold: 0.5, scale: 2 },
+        { type: 'scratches', opacity: 0.24, scale: 4 },
+      ],
     },
   },
   {
@@ -408,7 +436,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 47,
       repeat: [2, 2],
       base: { color: '#b7b5ae' },
-      layers: [{ type: 'wet', color: '#484d55', opacity: 0.55, threshold: 0.42, scale: 2 }],
+      layers: [
+        { type: 'wet', color: '#484d55', opacity: 0.55, threshold: 0.42, scale: 2 },
+        { type: 'cracks', color: '#2c2e30', opacity: 0.5, threshold: 0.5, scale: 2.5 },
+      ],
     },
   },
   {
@@ -434,7 +465,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 59,
       repeat: [2, 2],
       base: { color: '#e3a13b' },
-      layers: [{ type: 'scratches', opacity: 0.22, scale: 4 }],
+      layers: [
+        { type: 'scratches', opacity: 0.22, scale: 4 },
+        { type: 'fingerprints', opacity: 0.34, scale: 3 },
+      ],
     },
   },
   {
@@ -447,7 +481,10 @@ const MATERIAL_SAMPLES: readonly MaterialSampleDefinition[] = [
       seed: 61,
       repeat: [2, 2],
       base: { color: '#bfe2f2', roughness: 0.1, metalness: 0 },
-      layers: [{ type: 'dirt', opacity: 0.18, threshold: 0.55, scale: 2 }],
+      layers: [
+        { type: 'dirt', opacity: 0.18, threshold: 0.55, scale: 2 },
+        { type: 'fingerprints', opacity: 0.42, scale: 3 },
+      ],
     },
   },
   {
@@ -497,6 +534,7 @@ interface MachineRuntime {
   readonly rod: NexusModelInstance;
   readonly slider: NexusModelInstance;
   readonly machineStats: ModelStats;
+  readonly decalCount: number;
 }
 
 interface CreatureRuntime {
@@ -509,12 +547,14 @@ interface CreatureRuntime {
 
 interface EnvironmentRuntime {
   readonly environment: NexusEnvironment;
+  readonly decalCount: number;
 }
 
 interface FurnitureRuntime {
   readonly desk: NexusModel;
   readonly deskStats: ModelStats;
   readonly chairStats: ModelStats;
+  readonly decalCount: number;
 }
 
 interface MaterialsRuntime {
@@ -626,6 +666,7 @@ async function main(): Promise<void> {
   let creatureRuntime: CreatureRuntime | null = null;
   let environmentRuntime: EnvironmentRuntime | null = null;
   let materialsRuntime: MaterialsRuntime | null = null;
+  let activeDecals: NexusDecal[] = [];
 
   let viewTarget: Vec3 = [0, 1, 0];
   let cameraOffset: Vec3 = [0, 1, 4];
@@ -723,6 +764,14 @@ async function main(): Promise<void> {
   const disposeActive = (): void => {
     const pending = cleanups;
     cleanups = [];
+    for (const decal of activeDecals) {
+      try {
+        decal.dispose();
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    activeDecals = [];
     machineRuntime = null;
     creatureRuntime = null;
     environmentRuntime = null;
@@ -796,9 +845,15 @@ async function main(): Promise<void> {
     });
   };
 
+  const addDecal = (scene: NexusScene, options: Omit<DecalOptions, 'scene'>): NexusDecal => {
+    const decal = nexus.decals.add({ scene, ...options });
+    activeDecals.push(decal);
+    return decal;
+  };
+
   const configurePipeline = (): void => {
     nexus.pipeline.configure({
-      quality: 'high',
+      quality: PIPELINE_QUALITY[quality],
       ao: { enabled: true, radius: 0.55, thickness: 1, intensity: 0.78, samples: 12, resolutionScale: 0.5, fallback: false },
       bloom: { enabled: true, strength: 0.22, radius: 0.5, threshold: 0.88, fallback: false },
       colorGrading: { enabled: true, brightness: 1, contrast: 1.06, saturation: 1.05, temperature: 0.04, tint: 0, fallback: false },
@@ -868,7 +923,7 @@ async function main(): Promise<void> {
       detail: 1.15,
       seed: 3,
     });
-    desk.instantiate({ scene, name: 'Executive desk' });
+    const deskInstance = desk.instantiate({ scene, name: 'Executive desk' });
     const chair = nexus.modeling.build('chair', {
       name: 'Armchair',
       variant: 'armchair',
@@ -881,10 +936,48 @@ async function main(): Promise<void> {
       position: [0.34, 0, 1.3],
       rotation: [0, 192, 0],
     });
+    // Projected decals: a maker plate on the front apron, wear marks on the desktop, and an ink stamp on a drawer.
+    const deskBounds = new Box3().setFromObject(deskInstance.object);
+    const deskWidth = deskBounds.max.x - deskBounds.min.x;
+    const deskHeight = deskBounds.max.y;
+    const deskFront = deskBounds.max.z;
+    const furnitureDecals = [
+      addDecal(scene, {
+        target: deskInstance,
+        design: 'label',
+        text: 'NEXUS DESIGN',
+        name: 'Desk maker plate',
+        position: [deskBounds.max.x - deskWidth * 0.2, deskHeight - 0.108, deskFront],
+        normal: [0, 0, 1],
+        size: [0.22, 0.055],
+        depth: 0.2,
+        offset: 0.002,
+        opacity: 0.96,
+        roughness: 0.45,
+        metalness: 0.35,
+        seed: 3,
+      }),
+      addDecal(scene, {
+        target: deskInstance,
+        design: 'scratch',
+        name: 'Desktop wear',
+        position: [deskBounds.max.x - deskWidth * 0.14, deskHeight + 0.03, deskFront - 0.24],
+        normal: [0, 1, 0],
+        rotation: 24,
+        size: [0.34, 0.26],
+        depth: 0.1,
+        offset: 0.0008,
+        color: '#3b2a1b',
+        opacity: 0.32,
+        roughness: 0.8,
+        seed: 5,
+      }),
+    ];
     furnitureRuntime = {
       desk,
       deskStats: desk.stats,
       chairStats: chair.stats,
+      decalCount: furnitureDecals.length,
     };
     cleanups.push(() => chair.dispose(), () => desk.dispose());
   };
@@ -955,7 +1048,7 @@ async function main(): Promise<void> {
       seed: 7,
       palette: mechanismPalette,
     });
-    machine.instantiate({ scene, name: 'Industrial machine', position: [-0.55, 0, -0.05] });
+    const machineInstance = machine.instantiate({ scene, name: 'Industrial machine', position: [-0.55, 0, -0.05] });
 
     const frameBuilder = nexus.modeling.create({ name: 'Crank frame', quality: 'high', palette: mechanismPalette });
     frameBuilder
@@ -1151,6 +1244,55 @@ async function main(): Promise<void> {
     });
     const rod = rodTemplate.instantiate({ scene, name: 'Connecting rod', position: [0.6, m.centerY, m.rodZ] });
     const slider = sliderTemplate.instantiate({ scene, name: 'Crank slider', position: [0.6, m.sliderY, m.sliderZ] });
+    // Projected decals: warning sign on the door, data plate on the housing, rust bloom near the lower door edge.
+    const machineBounds = new Box3().setFromObject(machineInstance.object);
+    const machineWidth = machineBounds.max.x - machineBounds.min.x;
+    const machineHeight = machineBounds.max.y - machineBounds.min.y;
+    const machineFront = machineBounds.max.z;
+    const machineDecals = [
+      addDecal(scene, {
+        target: machineInstance,
+        design: 'warning',
+        name: 'Door warning sign',
+        position: [machineBounds.min.x + machineWidth * 0.33, machineBounds.min.y + machineHeight * 0.52, machineFront],
+        normal: [0, 0, 1],
+        size: [0.2, 0.2],
+        depth: 0.2,
+        offset: 0.002,
+        opacity: 0.96,
+        roughness: 0.55,
+        seed: 4,
+      }),
+      addDecal(scene, {
+        target: machineInstance,
+        design: 'label',
+        text: 'PRESS UNIT 04',
+        name: 'Machine data plate',
+        position: [machineBounds.max.x - machineWidth * 0.22, machineBounds.min.y + machineHeight * 0.68, machineFront],
+        normal: [0, 0, 1],
+        size: [0.24, 0.085],
+        depth: 0.2,
+        offset: 0.002,
+        opacity: 0.96,
+        roughness: 0.4,
+        metalness: 0.5,
+        seed: 8,
+      }),
+      addDecal(scene, {
+        target: machineInstance,
+        design: 'rust',
+        name: 'Door rust bloom',
+        position: [machineBounds.min.x + machineWidth * 0.22, machineBounds.min.y + machineHeight * 0.3, machineFront],
+        normal: [0, 0, 1],
+        size: [0.3, 0.22],
+        depth: 0.2,
+        offset: 0.002,
+        color: '#7d3f1c',
+        opacity: 0.62,
+        roughness: 0.85,
+        seed: 6,
+      }),
+    ];
     machineAngle = 0;
     machineRuntime = {
       machine,
@@ -1158,6 +1300,7 @@ async function main(): Promise<void> {
       rod,
       slider,
       machineStats: machine.stats,
+      decalCount: machineDecals.length,
     };
     cleanups.push(
       () => sliderTemplate.dispose(),
@@ -1259,7 +1402,70 @@ async function main(): Promise<void> {
       lighting: true,
       props: true,
     });
-    environmentRuntime = { environment };
+    // Projected decals: wall signage above the bench and wear marks on the floor.
+    const environmentBounds = new Box3().setFromObject(environment.object);
+    const wallProjectionZ = environmentBounds.min.z + 0.36;
+    const environmentDecals = [
+      addDecal(scene, {
+        target: environment,
+        design: 'warning',
+        name: 'Wall hazard sign',
+        position: [0.5, 2.12, wallProjectionZ],
+        normal: [0, 0, 1],
+        size: [0.34, 0.34],
+        depth: 0.6,
+        offset: 0.002,
+        opacity: 0.95,
+        roughness: 0.6,
+        seed: 2,
+      }),
+      addDecal(scene, {
+        target: environment,
+        design: 'label',
+        text: 'LAB 02 - SECTOR 7',
+        name: 'Laboratory wall plate',
+        position: [0.5, 1.78, wallProjectionZ],
+        normal: [0, 0, 1],
+        size: [0.5, 0.13],
+        depth: 0.6,
+        offset: 0.002,
+        opacity: 0.95,
+        roughness: 0.5,
+        metalness: 0.3,
+        seed: 9,
+      }),
+      addDecal(scene, {
+        target: environment,
+        design: 'stain',
+        name: 'Floor spill',
+        position: [0.05, 0.035, -0.45],
+        normal: [0, 1, 0],
+        rotation: 18,
+        size: [0.8, 0.55],
+        depth: 0.08,
+        offset: 0.002,
+        color: '#23272b',
+        opacity: 0.5,
+        roughness: 0.35,
+        seed: 12,
+      }),
+      addDecal(scene, {
+        target: environment,
+        design: 'scratch',
+        name: 'Floor scuff marks',
+        position: [0.95, 0.035, -0.75],
+        normal: [0, 1, 0],
+        rotation: -38,
+        size: [0.62, 0.46],
+        depth: 0.08,
+        offset: 0.002,
+        color: '#15171a',
+        opacity: 0.42,
+        roughness: 0.6,
+        seed: 14,
+      }),
+    ];
+    environmentRuntime = { environment, decalCount: environmentDecals.length };
     cleanups.push(() => environment.dispose());
     addDirectional(scene, {
       name: 'Laboratory ceiling fill',
@@ -1686,6 +1892,7 @@ async function main(): Promise<void> {
         deskParts: furnitureRuntime.deskStats.parts,
         deskFasteners: furnitureRuntime.deskStats.fastenerCount,
         chairTriangles: furnitureRuntime.chairStats.triangles,
+        decalCount: furnitureRuntime.decalCount,
       };
     }
     if (mode === 'machine' && machineRuntime !== null) {
@@ -1706,6 +1913,7 @@ async function main(): Promise<void> {
         paused: machinePaused,
         machineTriangles: machineRuntime.machineStats.triangles,
         movingParts: 3,
+        decalCount: machineRuntime.decalCount,
       };
     }
     if (mode === 'creature' && creatureRuntime !== null) {
@@ -1731,6 +1939,7 @@ async function main(): Promise<void> {
         preset: environmentRuntime.environment.preset,
         stats: environmentRuntime.environment.stats,
         lightingEnabled: environmentRuntime.environment.lightingEnabled,
+        decalCount: environmentRuntime.decalCount,
       };
     }
     if (mode === 'materials' && materialsRuntime !== null) {
@@ -1787,6 +1996,7 @@ async function main(): Promise<void> {
         ['Desk parts', `${current.furniture.deskParts} → ${current.furniture.deskMeshes} meshes`],
         ['Fasteners', String(current.furniture.deskFasteners)],
         ['Armchair triangles', current.furniture.chairTriangles.toLocaleString('en-US')],
+        ['Decals', String(current.furniture.decalCount)],
       );
     } else if (current.machine !== undefined) {
       detailsTitle.textContent = 'Crank mechanism';
@@ -1794,6 +2004,7 @@ async function main(): Promise<void> {
         ['Quality', current.machine.quality],
         ['Machine triangles', current.machine.machineTriangles.toLocaleString('en-US')],
         ['Moving parts', String(current.machine.movingParts)],
+        ['Decals', String(current.machine.decalCount)],
         ['Flywheel', `${current.machine.wheelDegrees.toFixed(1)}°`],
         ['Connecting rod', `${current.machine.rodDegrees.toFixed(1)}°`],
         ['Slider X', `${current.machine.sliderX.toFixed(3)} m`],
@@ -1822,6 +2033,7 @@ async function main(): Promise<void> {
         ['Fixtures / lights', `${s.lightFixtures} / ${s.lights}`],
         ['Triangles', s.triangles.toLocaleString('en-US')],
         ['Env lights', current.environment.lightingEnabled ? 'on' : 'off'],
+        ['Decals', String(current.environment.decalCount)],
       );
     } else if (current.materials !== undefined) {
       detailsTitle.textContent = 'Surface samples';
@@ -1830,7 +2042,7 @@ async function main(): Promise<void> {
         ['Engine materials', String(current.materials.materialCount)],
         ['Maps per sample', '5 (color, normal, roughness, metalness, AO)'],
         ['Map size', '256 px'],
-        ['Overlays', 'wear, rust, dirt, scratches, wet, paint-chips, moss'],
+        ['Overlays', 'wear, rust, dirt, scratches, wet, paint-chips, moss, cracks, fingerprints, oxidation'],
       );
     }
     detailsTitle.textContent = detailsTitle.textContent || 'Scene details';

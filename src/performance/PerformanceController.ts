@@ -6,7 +6,7 @@ import type {
   ResolvedPerformanceOptions,
 } from './validation.js';
 
-const QUALITY_ORDER: readonly QualityPreset[] = ['low', 'medium', 'high'];
+const QUALITY_ORDER: readonly QualityPreset[] = ['low', 'medium', 'high', 'ultra', 'cinematic'];
 const SAMPLE_WINDOW = 120;
 const EMA_ALPHA = 0.2;
 const STRONG_HEADROOM_FACTOR = 0.8;

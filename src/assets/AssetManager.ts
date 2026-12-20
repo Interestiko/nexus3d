@@ -13,14 +13,21 @@ import { AssetHandle } from './AssetHandle.js';
 import { AssetInstance } from './AssetInstance.js';
 import { AssetTemplate, collectGltfResources, disposeGltfResources } from './AssetTemplate.js';
 import type { AssetTemplateContext, AssetTemplateInfo } from './AssetTemplate.js';
+import { inspectAssetTemplate, optimizeAssetTemplate, validateAssetTemplate } from './AssetTools.js';
+import { invalid } from '../core/readers.js';
 import { inspectGltfBytes, toAssetDownloadError, toAssetParseError } from './gltfInspect.js';
 import type { InspectedAsset } from './gltfInspect.js';
 import type {
   AssetDecoderPaths,
+  AssetInspection,
   AssetLoadOptions,
   AssetManagerApi,
   AssetManagerSnapshot,
+  AssetOptimizationReport,
+  AssetOptimizeOptions,
   AssetProgress,
+  AssetValidationOptions,
+  AssetValidationReport,
   NexusAsset,
   NexusAssetInstance,
 } from './types.js';
@@ -304,6 +311,34 @@ export class AssetManager implements AssetManagerApi {
     } finally {
       this.pendingLoads = Math.max(0, this.pendingLoads - 1);
     }
+  }
+
+  inspect(asset: NexusAsset): AssetInspection {
+    return inspectAssetTemplate(this.requireAssetHandle(asset, 'asset.inspect').getTemplate());
+  }
+
+  validate(asset: NexusAsset, options?: AssetValidationOptions): AssetValidationReport {
+    return validateAssetTemplate(this.requireAssetHandle(asset, 'asset.validate').getTemplate(), options);
+  }
+
+  async optimize(asset: NexusAsset, options?: AssetOptimizeOptions): Promise<AssetOptimizationReport> {
+    return optimizeAssetTemplate(this.requireAssetHandle(asset, 'asset.optimize').getTemplate(), options);
+  }
+
+  private requireAssetHandle(asset: NexusAsset, path: string): AssetHandle {
+    this.assertAlive();
+    if (!(asset instanceof AssetHandle)) {
+      throw invalid(path, `${path} must be an asset handle returned by nx.assets.load().`, 'Pass the handle returned by nx.assets.load().');
+    }
+    if (!asset.isUsable()) {
+      throw new NexusError('DISPOSED', 'This asset is disposed.', {
+        hint: 'Load the asset again with nx.assets.load().',
+      });
+    }
+    if (!this.assets.has(asset)) {
+      throw invalid(path, `${path} must be an asset handle from this engine.`, 'Use an asset returned by nx.assets.load() from the same engine.');
+    }
+    return asset;
   }
 
   list(): readonly NexusAsset[] {

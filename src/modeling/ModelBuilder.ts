@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CylinderGeometry,
   Euler,
+  Matrix4,
   Quaternion,
   SphereGeometry,
   TorusGeometry,
@@ -47,6 +48,7 @@ import type {
   PipeOptions,
   QualityProfile,
   RawGeometryOptions,
+  StitchesOptions,
   VentOptions,
 } from './types.js';
 
@@ -388,6 +390,71 @@ function validatePrimitive(part: unknown, path: string): { shape: PrimitiveShape
         beveled: bevel > 0,
       };
     }
+    case 'loft': {
+      if (!Array.isArray(record.sections) || record.sections.length < 2) {
+        throw invalid(`${path}.sections`, `${path}.sections must contain at least two cross-sections.`, 'Pass [center, radiusX, radiusZ] sections.');
+      }
+      if (record.sections.length > 64) {
+        throw invalid(`${path}.sections`, `${path}.sections can contain at most 64 cross-sections.`, 'Reduce the section count.');
+      }
+      const sections = record.sections.map((entry, index) => {
+        const section = assertRecord(entry, `${path}.sections[${index}]`);
+        return {
+          center: readVec3(section.center, `${path}.sections[${index}].center`),
+          radiusX: readNumber(section.radiusX, `${path}.sections[${index}].radiusX`, { min: 0.0005, max: 20 }),
+          radiusZ: readNumber(section.radiusZ, `${path}.sections[${index}].radiusZ`, { min: 0.0005, max: 20 }),
+          ...(section.rotation !== undefined
+            ? { rotation: readVec3(section.rotation, `${path}.sections[${index}].rotation`) }
+            : {}),
+          ...(section.roundness !== undefined
+            ? {
+                roundness: readNumber(section.roundness, `${path}.sections[${index}].roundness`, {
+                  min: 2,
+                  max: 8,
+                }),
+              }
+            : {}),
+        };
+      });
+      return {
+        shape: {
+          ...shared,
+          shape: 'loft',
+          sections,
+          ...(record.radialSegments !== undefined
+            ? {
+                radialSegments: readNumber(record.radialSegments, `${path}.radialSegments`, {
+                  min: 6,
+                  max: 64,
+                  integer: true,
+                }),
+              }
+            : {}),
+          ...(record.caps !== undefined ? { caps: readBoolean(record.caps, `${path}.caps`, true) } : {}),
+        } as PrimitiveShape,
+        beveled: true,
+      };
+    }
+    case 'cushion':
+      return {
+        shape: {
+          ...shared,
+          shape: 'cushion',
+          width: readNumber(record.width, `${path}.width`, { min: 0.0001, max: 1000 }),
+          height: readNumber(record.height, `${path}.height`, { min: 0.0001, max: 1000 }),
+          depth: readNumber(record.depth, `${path}.depth`, { min: 0.0001, max: 1000 }),
+          ...(record.radius !== undefined
+            ? { radius: readNumber(record.radius, `${path}.radius`, { min: 0, max: 100 }) }
+            : {}),
+          ...(record.crown !== undefined
+            ? { crown: readNumber(record.crown, `${path}.crown`, { min: 0, max: 0.45 }) }
+            : {}),
+          ...(record.segments !== undefined
+            ? { segments: readNumber(record.segments, `${path}.segments`, { min: 1, max: 6, integer: true }) }
+            : {}),
+        } as PrimitiveShape,
+        beveled: true,
+      };
     case 'lathe':
       return {
         shape: {
@@ -441,7 +508,7 @@ function validatePrimitive(part: unknown, path: string): { shape: PrimitiveShape
       throw invalid(
         `${path}.shape`,
         `${path}.shape "${shapeName}" is not supported.`,
-        'Use box, roundedBox, cylinder, sphere, capsule, torus, profile, lathe, or tube.',
+        'Use box, roundedBox, cylinder, sphere, capsule, torus, profile, lathe, loft, cushion, or tube.',
       );
   }
 }
@@ -848,6 +915,71 @@ export class ModelBuilderImpl implements NexusModelBuilder {
       material: frameMaterial,
     });
     this.detailKinds.add('vent');
+    return this;
+  }
+
+  stitches(options: StitchesOptions): this {
+    const path = 'model.stitches';
+    const record = assertRecord(options, path);
+    const from = readVec3(record.from, `${path}.from`);
+    const to = readVec3(record.to, `${path}.to`);
+    const normal = readVec3(record.normal, `${path}.normal`, [0, 1, 0]);
+    const normalLength = Math.hypot(normal[0], normal[1], normal[2]);
+    if (normalLength < 0.0001) {
+      throw invalid(`${path}.normal`, `${path}.normal must not be zero.`, 'Pass a non-zero outward direction.');
+    }
+    const unitNormal = new Vector3(normal[0] / normalLength, normal[1] / normalLength, normal[2] / normalLength);
+    const delta = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const seamLength = delta.length();
+    if (seamLength < 0.002) {
+      throw invalid(`${path}.to`, 'model.stitches endpoints are too close.', 'Pass two points at least 2 mm apart.');
+    }
+    const direction = delta.clone().divideScalar(seamLength);
+    const up = unitNormal.clone().addScaledVector(direction, -unitNormal.dot(direction));
+    if (up.lengthSq() < 1e-8) {
+      up.set(0, 1, 0).addScaledVector(direction, -direction.y);
+      if (up.lengthSq() < 1e-8) up.set(1, 0, 0).addScaledVector(direction, -direction.x);
+    }
+    up.normalize();
+    const side = new Vector3().crossVectors(direction, up).normalize();
+    const spacing = readNumber(record.spacing, `${path}.spacing`, { fallback: 0.018, min: 0.004, max: 0.2 });
+    const length = readNumber(record.length, `${path}.length`, {
+      fallback: spacing * 0.62,
+      min: 0.002,
+      max: 0.2,
+    });
+    const thickness = readNumber(record.thickness, `${path}.thickness`, {
+      fallback: spacing * 0.14,
+      min: 0.0005,
+      max: 0.05,
+    });
+    const proud = readNumber(record.height, `${path}.height`, { fallback: thickness * 0.6, min: 0, max: 0.05 });
+    const material = asMaterial(record.material, 'fabric');
+    const count = Math.max(1, Math.floor(seamLength / spacing));
+    if (count > 400) {
+      throw invalid(`${path}.spacing`, `${path}.spacing produces more than 400 stitches.`, 'Increase spacing or shorten the seam.');
+    }
+    const rotation = quaternionRotation(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(direction, up, side)));
+    const startPad = (seamLength - (count - 1) * spacing) / 2;
+    for (let index = 0; index < count; index += 1) {
+      const t = count === 1 ? seamLength / 2 : startPad + index * spacing;
+      const position: Vec3 = [
+        from[0] + direction.x * t + up.x * proud,
+        from[1] + direction.y * t + up.y * proud,
+        from[2] + direction.z * t + up.z * proud,
+      ];
+      this.add({
+        shape: 'box',
+        width: length,
+        height: thickness,
+        depth: thickness * 1.35,
+        bevel: 0,
+        material,
+        position,
+        rotation,
+      } as ModelPrimitive);
+    }
+    this.detailKinds.add('stitches');
     return this;
   }
 

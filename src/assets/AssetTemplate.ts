@@ -176,7 +176,6 @@ export class AssetTemplate {
   readonly name: string;
   readonly url: string;
   readonly format: AssetFormat;
-  readonly stats: AssetStats;
   readonly materials: readonly NexusMaterial[];
   readonly animations: readonly AnimationClip[];
   readonly animationNames: readonly string[];
@@ -186,6 +185,7 @@ export class AssetTemplate {
   private readonly passiveMaterials: Set<Material>;
   private readonly materialHandles: NexusMaterial[];
   private readonly context: AssetTemplateContext;
+  private statsValue: AssetStats;
   private leaseCount = 0;
   private instanceCount = 0;
   private disposedFlag = false;
@@ -214,8 +214,76 @@ export class AssetTemplate {
     this.passiveMaterials = passiveMaterials;
     this.animations = animations;
     this.animationNames = animationNames;
-    this.stats = stats;
+    this.statsValue = stats;
     this.context = context;
+  }
+
+  /** Current static statistics for the template hierarchy. */
+  get stats(): AssetStats {
+    return this.statsValue;
+  }
+
+  /** @internal Returns a copy of the geometry set owned by this template. */
+  geometryList(): readonly BufferGeometry[] {
+    return [...this.geometries];
+  }
+
+  /** @internal Registers a geometry created by an in-place template optimization. */
+  registerGeometry(geometry: BufferGeometry): void {
+    this.geometries.add(geometry);
+  }
+
+  /** @internal Recomputes statistics from the current template hierarchy. LOD groups count only their first level. */
+  refreshStats(): AssetStats {
+    let nodes = 0;
+    let meshes = 0;
+    let triangles = 0;
+    const activeGeometries = new Set<BufferGeometry>();
+    const activeMaterials = new Set<Material>();
+    const visit = (object: Object3D): void => {
+      nodes += 1;
+      const candidate = object as Object3D & {
+        isMesh?: boolean;
+        geometry?: unknown;
+        material?: unknown;
+        isLOD?: boolean;
+        levels?: Array<{ object?: Object3D }>;
+      };
+      if (isGeometryLike(candidate.geometry)) activeGeometries.add(candidate.geometry);
+      if (candidate.isMesh === true) {
+        meshes += 1;
+        if (isGeometryLike(candidate.geometry)) triangles += countTriangles(candidate.geometry);
+      }
+      if (Array.isArray(candidate.material)) {
+        for (const entry of candidate.material) if (isMaterialLike(entry)) activeMaterials.add(entry);
+      } else if (isMaterialLike(candidate.material)) {
+        activeMaterials.add(candidate.material);
+      }
+      if (candidate.isLOD === true && Array.isArray(candidate.levels) && candidate.levels.length > 0) {
+        const first = candidate.levels[0]?.object;
+        if (first !== undefined) visit(first);
+        return;
+      }
+      for (const child of object.children) visit(child);
+    };
+    visit(this.root);
+    const activeTextures = new Set<Texture>();
+    collectTexturesFromMaterials(activeMaterials, activeTextures);
+    let compressedTextures = 0;
+    for (const texture of activeTextures) {
+      if (isCompressedTexture(texture)) compressedTextures += 1;
+    }
+    this.statsValue = Object.freeze({
+      ...this.statsValue,
+      nodes,
+      meshes,
+      geometries: activeGeometries.size,
+      materials: activeMaterials.size,
+      textures: activeTextures.size,
+      compressedTextures,
+      triangles,
+    });
+    return this.statsValue;
   }
 
   static create(

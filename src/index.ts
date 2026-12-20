@@ -214,15 +214,29 @@ export type {
   NexusAnimationPlayer,
 } from './animations/types.js';
 export type {
+  AssetAnimationInfo,
   AssetAnimationOptions,
+  AssetBounds,
   AssetDecoderPaths,
   AssetFormat,
+  AssetInspection,
   AssetInstantiateOptions,
   AssetLoadOptions,
   AssetManagerApi,
   AssetManagerSnapshot,
+  AssetMaterialInfo,
+  AssetMeshInfo,
+  AssetNodeInfo,
+  AssetOptimizationReport,
+  AssetOptimizationTotals,
+  AssetOptimizeOptions,
   AssetProgress,
   AssetStats,
+  AssetTextureInfo,
+  AssetValidationIssue,
+  AssetValidationIssueCode,
+  AssetValidationOptions,
+  AssetValidationReport,
   DecoderPathOption,
   NexusAsset,
   NexusAssetInstance,
@@ -365,6 +379,7 @@ export type {
   FastenerKind,
   FastenerOptions,
   HingeOptions,
+  LoftSection,
   ModelBounds,
   ModelBuilderOptions,
   ModelInstanceOptions,
@@ -384,6 +399,7 @@ export type {
   PipeOptions,
   QualityProfile,
   RawGeometryOptions,
+  StitchesOptions,
   VentOptions,
 } from './modeling/types.js';
 export type {
@@ -394,6 +410,14 @@ export type {
   InteriorPreset,
   NexusEnvironment,
 } from './environments/types.js';
+export type {
+  DecalDesign,
+  DecalManagerApi,
+  DecalManagerSnapshot,
+  DecalOptions,
+  DecalTarget,
+  NexusDecal,
+} from './decals/types.js';
 export type {
   AssetCategory,
   AssetQualityOptions,

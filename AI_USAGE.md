@@ -526,7 +526,26 @@ Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayer
 ```ts
 // docs/examples/fidelity.ts excerpt
   const desk: NexusModel = nx.modeling.build('desk', presetOptions);
-  desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+  const deskInstance: NexusModelInstance = desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+
+  // Projected decal: a printed label or procedural stain that clips onto the target surface.
+  const decalDesign: DecalDesign = 'label';
+  const decals: DecalManagerApi = nx.decals;
+  const decalTarget: DecalTarget = deskInstance;
+  const decalOptions: DecalOptions = {
+    scene,
+    target: decalTarget,
+    design: decalDesign,
+    text: 'NEXUS DESIGN',
+    position: [1.45, 0.66, -0.62],
+    normal: [0, 0, 1],
+    size: [0.22, 0.055],
+    depth: 0.6,
+  };
+  const decal: NexusDecal = decals.add(decalOptions);
+  const decalSnapshot: DecalManagerSnapshot = decals.snapshot();
+  console.log(decal.triangles, decalSnapshot.decals);
+  void decalTarget;
 
   // Interior built from modular walls, floor, ceiling, props, doors, and lights.
   const environmentOptions: EnvironmentBuildOptions = {

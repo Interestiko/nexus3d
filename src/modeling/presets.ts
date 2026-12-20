@@ -238,6 +238,31 @@ function plankTop(
   }
 }
 
+function cushion(
+  k: Kit,
+  size: Vec3,
+  position: Vec3,
+  material: ModelMaterialKey,
+  crown = 0.18,
+  rotation?: Vec3,
+  radius?: number,
+  name?: string,
+): void {
+  k.b.add({
+    shape: 'cushion',
+    width: size[0],
+    height: size[1],
+    depth: size[2],
+    crown,
+    segments: clamp(k.q + 1, 1, 6),
+    ...(radius !== undefined ? { radius } : {}),
+    material,
+    position,
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(name !== undefined ? { name } : {}),
+  });
+}
+
 function drawerFront(
   k: Kit,
   center: Vec3,
@@ -340,42 +365,112 @@ const buildDesk: PresetBuilder = (builder, options) => {
   const k = kit(builder, options);
   const { width: w, height: h, depth: d, variant } = options;
   const compact = variant === 'compact';
-  const topT = 0.045;
+  const topT = 0.052;
   const topY = h - topT / 2;
-  const inset = Math.min(0.08, w * 0.05);
+  const inset = Math.min(0.085, w * 0.05);
   plankTop(k, w, topT, d, topY, compact ? 3 : 4, 'wood', 0);
-  // Modesty apron and rails.
-  box(k, [w - inset * 2, 0.085, 0.03], [0, h - topT - 0.05, -(d / 2 - inset - 0.012)], 'wood', 0.008);
-  box(k, [w - inset * 2, 0.04, 0.03], [0, h - topT - 0.028, d / 2 - inset - 0.012], 'wood', 0.008);
-  const legR = 0.03;
-  const legH = h - topT - 0.03;
+  // Rounded front edge banding and a recessed shadow line below the lip.
+  box(k, [w - 0.016, topT * 0.46, 0.026], [0, topY - topT * 0.27, d / 2 - 0.013], 'wood', 0.009, undefined, 'edge-banding');
+  box(k, [w - 0.08, 0.012, 0.02], [0, topY - topT / 2 - 0.008, d / 2 - 0.032], 'dark', 0.004, undefined, 'edge-shadow');
+  // Stitched leather writing pad.
+  if (!compact) {
+    const padW = Math.min(0.68, w * 0.42);
+    const padD = Math.min(0.36, d * 0.44);
+    const padX = 0.06;
+    const padZ = d * 0.14;
+    box(k, [padW, 0.006, padD], [padX, h + 0.003, padZ], 'dark', 0.004, undefined, 'writing-pad');
+    const padY = h + 0.0065;
+    const halfW = padW / 2 - 0.016;
+    const halfD = padD / 2 - 0.016;
+    k.b
+      .stitches({ from: [padX - halfW, padY, padZ + halfD], to: [padX + halfW, padY, padZ + halfD], spacing: 0.03, material: 'accent' })
+      .stitches({ from: [padX - halfW, padY, padZ - halfD], to: [padX + halfW, padY, padZ - halfD], spacing: 0.03, material: 'accent' })
+      .stitches({ from: [padX - halfW, padY, padZ - halfD], to: [padX - halfW, padY, padZ + halfD], spacing: 0.03, material: 'accent' })
+      .stitches({ from: [padX + halfW, padY, padZ - halfD], to: [padX + halfW, padY, padZ + halfD], spacing: 0.03, material: 'accent' });
+  }
+  // Apron rails and a framed modesty panel.
+  const apronY = h - topT - 0.06;
+  box(k, [w - inset * 2 - 0.05, 0.075, 0.028], [0, apronY, d / 2 - inset - 0.014], 'wood', 0.008);
+  box(k, [w - inset * 2 - 0.05, 0.075, 0.028], [0, apronY, -(d / 2 - inset - 0.014)], 'wood', 0.008);
+  const modestyZ = -(d / 2 - inset - 0.035);
+  k.b.panel({
+    center: [0.02, h - topT - 0.34, modestyZ],
+    size: [w - inset * 2 - 0.16, 0.42, 0.02],
+    rotation: [0, 180, 0],
+    bevel: 0.007,
+    material: 'wood',
+    inset: true,
+    fasteners: true,
+    fastenerMaterial: 'metal',
+  });
+  const legR = 0.032;
+  const legH = h - topT - 0.04;
   const rightX = w / 2 - inset - legR;
-  for (const sz of [-1, 1]) {
-    leg(k, rightX, 0, sz * (d / 2 - inset - legR), { height: legH, radius: legR, material: 'dark', turned: false, metalCap: true });
+  const legZ = d / 2 - inset - legR;
+  if (compact) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        leg(k, sx * rightX, 0, sz * legZ, { height: legH, radius: legR, material: 'dark', turned: false, metalCap: true });
+      }
+      box(k, [0.045, 0.04, legZ * 2 + legR], [sx * rightX, h - topT - 0.06, 0], 'dark', 0.009);
+    }
+  } else {
+    for (const sz of [-1, 1]) {
+      const z = sz * legZ;
+      leg(k, rightX, 0, z, { height: legH, radius: legR, material: 'dark', turned: false, metalCap: true });
+      box(k, [0.078, 0.022, 0.078], [rightX, 0.03, z], 'metal', 0.006);
+      cyl(k, 0.022, 0.026, 0.018, [rightX, 0.009, z], 'metal', undefined, 14);
+      fasteners(k, 'screw', [[rightX - 0.025, 0.043, z], [rightX + 0.025, 0.043, z]], [0, 1, 0], 0.008, 0.005);
+    }
+    box(k, [0.045, 0.038, legZ * 2 + legR], [rightX, h - topT - 0.06, 0], 'dark', 0.009, undefined, 'side-stretcher');
+    box(k, [rightX - 0.2, 0.034, 0.04], [0.16, h - topT - 0.095, 0], 'dark', 0.008, undefined, 'apron-rail');
   }
   let pedestalW = 0.42;
   if (!compact) {
-    pedestalW = clamp(w * 0.27, 0.34, 0.48);
-    const pedH = h - topT - 0.035;
-    const pedD = d - 0.16;
+    pedestalW = clamp(w * 0.27, 0.36, 0.5);
+    const pedH = h - topT - 0.03;
+    const pedD = d - 0.18;
     const pedX = -(w / 2 - inset - pedestalW / 2);
-    const pedZ = 0.03;
-    box(k, [pedestalW, pedH - 0.06, pedD], [pedX, 0.055 + (pedH - 0.06) / 2, pedZ], 'wood', 0.012);
-    box(k, [pedestalW + 0.01, 0.055, pedD + 0.01], [pedX, 0.03, pedZ], 'dark', 0.008);
-    const drawerCount = 3;
-    const drawerH = (pedH - 0.06 - 0.03 * (drawerCount + 1)) / drawerCount;
-    const frontZ = pedZ + pedD / 2 + 0.012;
-    for (let index = 0; index < drawerCount; index += 1) {
-      const y = 0.06 + 0.03 + drawerH / 2 + index * (drawerH + 0.03);
-      drawerFront(k, [pedX, y, frontZ], pedestalW - 0.045, drawerH, 'wood', 'metal');
+    const pedZ = 0.025;
+    const bodyBottom = 0.072;
+    box(k, [pedestalW, pedH - bodyBottom - 0.02, pedD], [pedX, bodyBottom + (pedH - bodyBottom - 0.02) / 2, pedZ], 'wood', 0.012, undefined, 'pedestal-carcass');
+    box(k, [pedestalW - 0.04, 0.05, pedD - 0.05], [pedX, 0.045, pedZ], 'dark', 0.006);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        cyl(k, 0.02, 0.024, 0.03, [pedX + sx * (pedestalW / 2 - 0.06), 0.015, pedZ + sz * (pedD / 2 - 0.06)], 'metal', undefined, 12);
+      }
     }
-    box(k, [pedestalW + 0.02, 0.04, pedD + 0.02], [pedX, pedH - 0.015, pedZ], 'wood', 0.008);
+    box(k, [pedestalW + 0.012, 0.04, pedD + 0.012], [pedX, pedH - 0.02, pedZ], 'wood', 0.008, undefined, 'pedestal-top');
+    k.b.panel({
+      center: [pedX - pedestalW / 2 - 0.006, bodyBottom + (pedH - bodyBottom) / 2, pedZ],
+      size: [pedD - 0.12, pedH - bodyBottom - 0.12, 0.014],
+      rotation: [0, -90, 0],
+      bevel: 0.007,
+      material: 'wood',
+      inset: true,
+      fasteners: false,
+    });
+    const drawerGap = 0.022;
+    const drawerCount = 3;
+    const usable = pedH - bodyBottom - 0.1;
+    const drawerH = (usable - drawerGap * (drawerCount + 1)) / drawerCount;
+    const frontZ = pedZ + pedD / 2 + 0.013;
+    for (let index = 0; index < drawerCount; index += 1) {
+      const y = bodyBottom + 0.05 + drawerGap + index * (drawerH + drawerGap) + drawerH / 2;
+      drawerFront(k, [pedX, y, frontZ], pedestalW - 0.04, drawerH, 'wood', 'metal');
+      for (const sx of [-1, 1]) {
+        box(k, [0.012, drawerH * 0.5, 0.36], [pedX + sx * (pedestalW / 2 - 0.048), y, frontZ - 0.2], 'metal', 0.003);
+      }
+    }
     fasteners(k, 'bolt', [
-      [pedX - pedestalW / 2 + 0.025, pedH - 0.08, frontZ + 0.012],
-      [pedX + pedestalW / 2 - 0.025, pedH - 0.08, frontZ + 0.012],
+      [pedX - pedestalW / 2 + 0.03, pedH - 0.08, frontZ + 0.012],
+      [pedX + pedestalW / 2 - 0.03, pedH - 0.08, frontZ + 0.012],
     ], [0, 0, 1], 0.011, 0.007);
+    fasteners(k, 'screw', [
+      [pedX - 0.1, h - topT - 0.004, pedZ - 0.12],
+      [pedX + 0.1, h - topT - 0.004, pedZ + 0.12],
+    ], [0, -1, 0], 0.009, 0.006);
   } else {
-    // Compact desk gets a single wide pencil drawer.
     const drawerY = h - topT - 0.075;
     const drawerW = w * 0.5;
     const drawerX = -w * 0.12;
@@ -383,75 +478,137 @@ const buildDesk: PresetBuilder = (builder, options) => {
     box(k, [drawerW, 0.115, 0.36], [drawerX, drawerY, drawerZ - 0.19], 'wood', 0.008);
     drawerFront(k, [drawerX, drawerY, drawerZ + 0.002], drawerW, 0.105, 'wood', 'metal');
   }
-  // Cable grommet set into the desktop.
+  // Cable grommet, routed cable, and under-top cable tray.
   const grommetX = compact ? w * 0.28 : 0.03;
   const grommetZ = -d * 0.2;
-  torus(k, 0.03, 0.008, [grommetX, h + 0.003, grommetZ], 'dark', [90, 0, 0]);
-  cyl(k, 0.024, 0.024, 0.008, [grommetX, h + 0.001, grommetZ], 'dark');
-  // Cross support beam under the desk.
-  box(k, [rightX - (-w / 2 + inset + 0.02) - 0.16, 0.03, 0.05], [0.08, h - topT - 0.085, 0], 'dark', 0.007);
-  fasteners(k, 'bolt', [[-w / 2 + inset + 0.03, h - topT - 0.07, d / 2 - 0.02], [rightX, h - topT - 0.07, d / 2 - 0.02]], [0, 0, 1], 0.011, 0.007);
-  fasteners(k, 'screw', [[-w * 0.3, h - topT - 0.002, 0.22], [w * 0.28, h - topT - 0.002, 0.22]], [0, -1, 0], 0.009, 0.006);
+  torus(k, 0.032, 0.009, [grommetX, h + 0.003, grommetZ], 'dark', [90, 0, 0]);
+  cyl(k, 0.024, 0.024, 0.01, [grommetX, h - 0.002, grommetZ], 'dark');
+  box(k, [0.34, 0.012, 0.16], [grommetX + 0.16, h - topT - 0.008, grommetZ - 0.16], 'dark', 0.004, undefined, 'cable-tray');
+  k.b.add({
+    shape: 'tube',
+    points: [
+      [grommetX, h + 0.006, grommetZ],
+      [grommetX + 0.015, h - 0.04, grommetZ - 0.03],
+      [grommetX + 0.1, h - 0.1, grommetZ - 0.12],
+      [grommetX + 0.22, h - 0.11, grommetZ - 0.16],
+    ],
+    radius: 0.006,
+    tubularSegments: 26,
+    radialSegments: 8,
+    material: 'dark',
+  });
+  fasteners(k, 'screw', [
+    [-w * 0.3, h - topT - 0.004, 0.22],
+    [w * 0.28, h - topT - 0.004, 0.22],
+    [w * 0.34, h - topT - 0.004, -0.2],
+  ], [0, -1, 0], 0.009, 0.006);
 };
 
 const buildChair: PresetBuilder = (builder, options) => {
   const k = kit(builder, options);
   const { width: w, height: h, depth: d, variant } = options;
   const armchair = variant === 'armchair';
-  const seatY = clamp(h * 0.49, 0.4, 0.5);
-  const legInset = 0.04;
-  const legSize = 0.036;
+  const seatY = clamp(h * 0.46, 0.4, 0.46);
+  const legInset = 0.045;
+  const legSize = 0.04;
   const legX = w / 2 - legInset - legSize / 2;
   const legZ = d / 2 - legInset - legSize / 2;
+  const frameH = 0.055;
+  const frameTop = seatY + frameH / 2;
+  const backZ = -legZ - 0.06;
   const rearTop = h - 0.04;
+  // Tapered legs with metal ferrules and felt glides.
   for (const sx of [-1, 1]) {
-    leg(k, sx * legX, 0, legZ, { height: seatY - 0.04, radius: legSize * 0.55, material: 'wood', turned: false, metalCap: true });
-    leg(k, sx * legX, 0, -legZ, { height: seatY - 0.04, radius: legSize * 0.55, material: 'wood', turned: false, metalCap: true });
-    // Rear posts continue upward into the backrest.
-    const postX = sx * legX;
+    for (const sz of [-1, 1]) {
+      const x = sx * legX;
+      const z = sz * legZ;
+      leg(k, x, 0, z, { height: seatY - 0.03, radius: legSize * 0.5, material: 'wood', turned: false, metalCap: true });
+      cyl(k, 0.02, 0.023, 0.016, [x, 0.008, z], 'metal', undefined, 12);
+      cyl(k, 0.021, 0.021, 0.006, [x, 0.002, z], 'dark', undefined, 12);
+    }
+  }
+  // Rear posts and crest rail form the wooden back frame.
+  for (const sx of [-1, 1]) {
     k.b.add({
       shape: 'roundedBox',
-      width: legSize,
+      width: legSize * 0.9,
       height: rearTop - 0.02,
-      depth: legSize,
-      radius: 0.008,
+      depth: legSize * 0.9,
+      radius: 0.01,
       segments: k.seg,
       material: 'wood',
-      position: [postX, rearTop / 2 + 0.01, -legZ - 0.075],
+      position: [sx * legX, rearTop / 2 + 0.01, backZ],
       rotation: [-4, 0, 0],
+      name: 'back-post',
     });
   }
-  // Seat frame and cushion.
-  box(k, [w - 0.03, 0.045, d - 0.04], [0, seatY, 0], 'wood', 0.012);
-  box(k, [w * 0.84, 0.065, d * 0.8], [0, seatY + 0.052, 0.008], 'fabric', 0.03);
-  fasteners(k, 'screw', [
-    [-w * 0.36, seatY + 0.023, d * 0.34],
-    [w * 0.36, seatY + 0.023, d * 0.34],
-    [-w * 0.36, seatY + 0.023, -d * 0.32],
-    [w * 0.36, seatY + 0.023, -d * 0.32],
-  ], [0, 1, 0], 0.009, 0.006);
-  // Stretchers tie the legs together.
-  const stretcherY = clamp(seatY * 0.38, 0.1, 0.2);
-  box(k, [legX * 2, 0.026, 0.028], [0, stretcherY, legZ], 'wood', 0.006);
-  box(k, [legX * 2, 0.026, 0.028], [0, stretcherY + 0.03, -legZ], 'wood', 0.006);
-  box(k, [0.03, 0.024, legZ * 2], [-legX, stretcherY, 0], 'wood', 0.006);
-  // Backrest slats and rails.
-  const backZ = -legZ - 0.075;
-  box(k, [w * 0.82, 0.065, 0.032], [0, h - 0.055, backZ - 0.018], 'wood', 0.011, [-4, 0, 0]);
-  box(k, [w * 0.82, 0.045, 0.028], [0, seatY + 0.16, backZ - 0.006], 'wood', 0.009, [-4, 0, 0]);
-  const slats = clamp(Math.round(4 * k.detail + 1), 3, 8);
-  for (let index = 0; index < slats; index += 1) {
-    const t = slats === 1 ? 0.5 : index / (slats - 1);
-    const x = -w * 0.33 + t * w * 0.66;
-    box(k, [0.034, h - seatY - 0.27, 0.018], [x, (h - 0.13 + seatY + 0.18) / 2, backZ - 0.011], 'wood', 0.006, [-4, 0, 0]);
+  box(k, [w * 0.82, 0.065, 0.036], [0, h - 0.055, backZ - 0.03], 'wood', 0.014, [-4, 0, 0], 'crest-rail');
+  // Seat frame with corner blocks and screws.
+  box(k, [w - 0.035, frameH, d - 0.05], [0, seatY, 0], 'wood', 0.014, undefined, 'seat-frame');
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const bx = sx * (legX - 0.035);
+      const bz = sz * (legZ - 0.045);
+      box(k, [0.07, 0.04, 0.07], [bx, frameTop - 0.05, bz], 'wood', 0.008);
+      fasteners(k, 'screw', [[bx, frameTop - 0.029, bz]], [0, 1, 0], 0.008, 0.005);
+    }
   }
+  // Crowned upholstered seat cushion with stitched front and back seams.
+  const crown = armchair ? 0.2 : 0.13;
+  const cushionW = w * 0.87;
+  const cushionD = d * 0.81;
+  const cushionH = armchair ? 0.115 : 0.075;
+  const seatCushionY = frameTop - 0.008 + cushionH / 2;
+  cushion(k, [cushionW, cushionH, cushionD], [0, seatCushionY, 0.012], 'fabric', crown, undefined, 0.05, 'seat-cushion');
+  const cushionTop = frameTop - 0.008 + cushionH;
+  const seamHalfW = (cushionW / 2) * (1 - crown) - 0.022;
+  const seamFrontZ = 0.012 + (cushionD / 2) * (1 - crown) - 0.022;
+  const seamBackZ = 0.012 - (cushionD / 2) * (1 - crown) + 0.022;
+  k.b.stitches({ from: [-seamHalfW, cushionTop + 0.001, seamFrontZ], to: [seamHalfW, cushionTop + 0.001, seamFrontZ], spacing: 0.026, material: 'accent' });
+  k.b.stitches({ from: [-seamHalfW, cushionTop + 0.001, seamBackZ], to: [seamHalfW, cushionTop + 0.001, seamBackZ], spacing: 0.026, material: 'accent' });
+  // Stretchers tie the legs together.
+  const stretcherY = clamp(seatY * 0.4, 0.1, 0.2);
+  box(k, [legX * 2 + legSize, 0.028, 0.03], [0, stretcherY, legZ], 'wood', 0.007);
+  box(k, [legX * 2 + legSize, 0.028, 0.03], [0, stretcherY + 0.025, -legZ], 'wood', 0.007);
+  box(k, [0.032, 0.026, legZ * 2], [0, stretcherY + 0.012, 0], 'wood', 0.007);
   if (armchair) {
-    const armY = seatY + 0.24;
+    // Curved upholstered back shell lofted from lumbar to crest.
+    const backBaseY = frameTop + 0.03;
+    const backTopY = h - 0.04;
+    const sections = [];
+    for (let i = 0; i < 6; i += 1) {
+      const t = i / 5;
+      sections.push({
+        center: [0, backBaseY + (backTopY - backBaseY) * t, backZ - 0.02 + 0.02 * t] as Vec3,
+        radiusX: w * (0.35 + 0.035 * Math.sin(t * Math.PI)),
+        radiusZ: 0.058 - t * 0.012,
+        rotation: [-6 - t * 4, 0, 0] as Vec3,
+        roundness: 3.2,
+      });
+    }
+    k.b.add({ shape: 'loft', sections, radialSegments: k.radial + 6, material: 'fabric', name: 'back-cushion' });
+    // Padded arm caps with wooden rails, support posts, and stitching.
+    const armY = seatY + 0.255;
+    const padH = 0.05;
     for (const sx of [-1, 1]) {
-      box(k, [0.036, armY - seatY + 0.02, 0.036], [sx * legX, (armY + seatY) / 2 + 0.01, legZ - 0.03], 'wood', 0.008);
-      box(k, [0.06, 0.032, d * 0.72], [sx * legX, armY, 0.01], 'wood', 0.013);
-      box(k, [0.054, 0.026, d * 0.6], [sx * legX, armY + 0.028, 0.02], 'fabric', 0.011);
-      fasteners(k, 'bolt', [[sx * legX, armY - 0.035, legZ - 0.03 + 0.02]], [0, 0, 1], 0.008, 0.006);
+      const armX = sx * legX;
+      box(k, [0.064, 0.036, d * 0.78], [armX, armY, 0.015], 'wood', 0.014, undefined, 'arm-rail');
+      box(k, [0.05, armY - seatY - 0.01, 0.05], [armX, (armY + seatY) / 2 - 0.005, legZ - 0.025], 'wood', 0.01, undefined, 'arm-post');
+      box(k, [0.058, 0.055, 0.058], [armX, frameTop - 0.004, legZ - 0.025], 'wood', 0.01);
+      cushion(k, [0.084, padH, d * 0.64], [armX, armY + 0.02 + padH / 2, 0.02], 'fabric', 0.2, undefined, 0.03, 'arm-pad');
+      const padTop = armY + 0.02 + padH;
+      const padHalf = ((d * 0.64) / 2) * 0.8 - 0.024;
+      k.b.stitches({ from: [armX, padTop + 0.001, 0.02 - padHalf], to: [armX, padTop + 0.001, 0.02 + padHalf], spacing: 0.03, material: 'accent' });
+      fasteners(k, 'bolt', [[armX, armY - 0.024, legZ - 0.025 + 0.026]], [0, 0, 1], 0.008, 0.006);
+    }
+  } else {
+    // Slatted backrest with a lumbar rail for the dining variant.
+    box(k, [w * 0.82, 0.045, 0.03], [0, frameTop + 0.14, backZ - 0.006], 'wood', 0.01, [-4, 0, 0]);
+    const slats = clamp(Math.round(4 * k.detail + 1), 3, 8);
+    for (let index = 0; index < slats; index += 1) {
+      const t = slats === 1 ? 0.5 : index / (slats - 1);
+      const x = -w * 0.33 + t * w * 0.66;
+      box(k, [0.036, h - seatY - 0.25, 0.02], [x, (h - 0.12 + frameTop + 0.17) / 2, backZ - 0.02], 'wood', 0.008, [-4, 0, 0]);
     }
   }
 };

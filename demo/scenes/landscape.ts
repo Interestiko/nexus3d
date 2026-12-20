@@ -101,7 +101,7 @@ export async function createLandscapeScene(
     }
     world = nx.worlds.create(scene, {
       name: 'Showcase landscape world',
-      tier: quality,
+      tier: quality === 'low' ? 'low' : quality === 'medium' ? 'medium' : 'high',
       seed: 1337,
       size: 96,
       sky: { timeOfDay, azimuth: -150 },

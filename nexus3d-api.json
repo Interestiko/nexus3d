@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 387
+      "exportCount": 409
     },
     {
       "name": "nexus3d/physics",
@@ -1407,6 +1407,57 @@
       ]
     },
     {
+      "name": "AssetAnimationInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One animation clip in an asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Clip name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "duration",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Clip duration in seconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tracks",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of animation tracks.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unresolvedTracks",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of tracks whose target node is missing from the asset hierarchy.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "AssetAnimationOptions",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -1432,6 +1483,47 @@
           "readonly": false,
           "optional": true,
           "summary": "Time multiplier. Range 0 to 100. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetBounds",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Axis-aligned bounds in asset root space.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "min",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Minimum corner.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "max",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Maximum corner.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "size",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Size along each axis.",
           "deprecated": false,
           "experimental": false
         }
@@ -1487,6 +1579,187 @@
       "experimental": false,
       "source": "src/assets/types.ts",
       "type": "'gltf' | 'glb'"
+    },
+    {
+      "name": "AssetInspection",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Detailed read-only inspection of a loaded asset template.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "url",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Resolved source URL.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "format",
+          "kind": "property",
+          "type": "AssetFormat",
+          "readonly": true,
+          "optional": false,
+          "summary": "Container format.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bytes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Downloaded source size in bytes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bounds",
+          "kind": "property",
+          "type": "AssetBounds",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bounds in asset root space.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "nodes",
+          "kind": "property",
+          "type": "readonly AssetNodeInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Hierarchy nodes in depth-first order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "meshes",
+          "kind": "property",
+          "type": "readonly AssetMeshInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Mesh facts in depth-first order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "readonly AssetMaterialInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Materials in template order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "readonly AssetTextureInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Textures referenced by asset materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animations",
+          "kind": "property",
+          "type": "readonly AssetAnimationInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Animation clips.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "skeletons",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of skeletal skins.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bones",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total bones across all skeletons.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total rendered triangles before LOD switching.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertices",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total vertices across meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "drawCalls",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Draw calls for the active meshes and material slots.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodGroups",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of LOD groups currently present in the template.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "AssetInstantiateOptions",
@@ -2147,6 +2420,84 @@
           ]
         },
         {
+          "name": "inspect",
+          "kind": "method",
+          "summary": "Returns mesh, material, texture, animation, hierarchy, skeleton, and bounds facts for a loaded asset.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "asset",
+                  "type": "NexusAsset",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "AssetInspection"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates a loaded asset and returns actionable geometry, material, skeleton, and animation findings.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "asset",
+                  "type": "NexusAsset",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "AssetValidationOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "AssetValidationReport"
+              }
+            }
+          ]
+        },
+        {
+          "name": "optimize",
+          "kind": "method",
+          "summary": "Optimizes the shared asset template in place and reports the measured result. Create new instances after optimizing.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "asset",
+                  "type": "NexusAsset",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "AssetOptimizeOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "Promise<AssetOptimizationReport>"
+              }
+            }
+          ]
+        },
+        {
           "name": "list",
           "kind": "method",
           "summary": "Returns a copy of all live asset handles.",
@@ -2354,6 +2705,482 @@
           "readonly": true,
           "optional": false,
           "summary": "Loaded animation clip count.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetMaterialInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One material used by an asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Material name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Three.js material type, such as `MeshStandardMaterial`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureSlots",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Texture slots that hold a texture, such as `map` or `normalMap`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "doubleSided",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the material is rendered double sided.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "transparent",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the material is transparent or uses alpha testing.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "features",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active PBR features: `clearcoat`, `transmission`, `sheen`, `iridescence`, `anisotropy`, `dispersion`, `vertex-colors`, `emissive` (emissive color above black), `base-color-map`, `normal-map`, or `alpha`.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetMeshInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Geometry and material facts for one mesh in an asset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Node path from the asset root.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Mesh name or node name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "skinned",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for skinned meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertices",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Vertex count.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Triangle count.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "indexed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the geometry uses an index buffer.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "attributes",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Geometry attribute names, such as `position`, `normal`, `uv`, or `tangent`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Names of the materials assigned to this mesh.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetNodeInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One node of an asset hierarchy.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Node path from the asset root, joined with `/`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Node name, or the object type when unnamed.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "type",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Three.js object type, such as `Group`, `Mesh`, `Bone`, or `LOD`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "children",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of direct children.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetOptimizationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.assets.optimize()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "assetName",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "before",
+          "kind": "property",
+          "type": "AssetOptimizationTotals",
+          "readonly": true,
+          "optional": false,
+          "summary": "Totals before optimization.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "after",
+          "kind": "property",
+          "type": "AssetOptimizationTotals",
+          "readonly": true,
+          "optional": false,
+          "summary": "Totals after optimization.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tangentsGenerated",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of geometries that received a tangent attribute.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weldedGeometries",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of geometries that were welded.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "mergedMeshes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of sibling meshes removed by static merging.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodChains",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of mesh nodes replaced by LOD chains.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodMeshes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of simplified LOD meshes generated.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unchanged",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when no action changed the template.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetOptimizationTotals",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Measured asset resource totals before or after optimization.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total triangles across active meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertices",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total vertices across active meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "drawCalls",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Estimated draw calls.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometries",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Distinct live geometries in the template.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodGroups",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of LOD groups.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetOptimizeOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.assets.optimize()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "tangents",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Compute MikkTSpace tangents on indexed geometries with UVs that have no tangent attribute. Default true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weld",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Weld duplicate vertices that share all attributes. Default false.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weldTolerance",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Weld tolerance in asset units. Range 0.000001 to 0.1. Default 0.0001.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "mergeStatic",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Merge sibling static meshes that share one material. Default true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lods",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Replace large static meshes with distance-based LOD chains. Default false.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodLevels",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Simplified levels per LOD chain. Integer 1 to 3. Default 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodRatio",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Triangle ratio kept per further LOD level. Range 0.1 to 0.9. Default 0.5.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodDistance",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Distance of the first simplified level in meters. Range 0.01 to 10000. Default 25.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodMinTriangles",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Minimum triangles before a mesh gets a LOD chain. Integer 200 to 5000000. Default 800.",
           "deprecated": false,
           "experimental": false
         }
@@ -2714,6 +3541,250 @@
           "readonly": true,
           "optional": false,
           "summary": "Triangle count.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetTextureInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One texture referenced by an asset material.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Texture name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "width",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Image width in pixels, or 0 when no image is decoded.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "height",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Image height in pixels, or 0 when no image is decoded.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "compressed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True for GPU-compressed textures.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "slots",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Texture slots that reference this texture, such as `map` or `normalMap`.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetValidationIssue",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One actionable finding of `nx.assets.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "AssetValidationIssueCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable machine-readable issue code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "\"error\" | \"info\" | \"warning\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Severity. Errors fail the report; warnings reduce the score.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable explanation.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "path",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Optional mesh, material, texture, or clip path.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestion",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Suggested corrective action.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metric",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Optional measured numeric value.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetValidationIssueCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable issue codes returned by `nx.assets.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "type": "'missing-geometry' | 'invalid-positions' | 'degenerate-triangles' | 'missing-normals' | 'invalid-normals' | 'missing-uvs' | 'missing-material' | 'missing-texture-image' | 'texture-size-anomaly' | 'broken-skeleton' | 'invalid-skin-weights' | 'unresolved-animation-track' | 'missing-animation-clips' | 'implausible-bounds' | 'material-complexity'"
+    },
+    {
+      "name": "AssetValidationOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.assets.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "maxTextureSize",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Largest allowed texture edge in pixels. Range 64 to 16384. Default 4096.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "requireAnimations",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Warn when the asset has no animation clips. Default false.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxMaterialFeatures",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Maximum PBR feature count on one material before an info issue. Range 1 to 20. Default 8.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetValidationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.assets.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "assetName",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Asset display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "passed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when no error-severity issue was found.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "score",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Score from 0 to 100: errors cost 18 points, warnings 4 points.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly AssetValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "All issues, ordered errors first, then warnings, then info.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "counts",
+          "kind": "property",
+          "type": "{ readonly error: number; readonly warning: number; readonly info: number; }",
+          "readonly": true,
+          "optional": false,
+          "summary": "Issue counts by severity.",
           "deprecated": false,
           "experimental": false
         }
@@ -5064,6 +6135,332 @@
           "readonly": false,
           "optional": true,
           "summary": "Optional display name. Defaults to the Three.js material name or the handle id.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "DecalDesign",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Built-in procedural decal designs.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "type": "'stain' | 'scratch' | 'rust' | 'dirt' | 'fingerprint' | 'paint-chips' | 'label' | 'warning' | 'text'"
+    },
+    {
+      "name": "DecalManagerApi",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "The decal and surface microdetail surface at `nx.decals`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "members": [
+        {
+          "name": "add",
+          "kind": "method",
+          "summary": "Projects a procedural or texture decal onto the target meshes. Throws `INVALID_OPTION` when the projection misses the target.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "DecalOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusDecal"
+              }
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "kind": "method",
+          "summary": "Returns a copy of all live decal handles.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "readonly NexusDecal[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "snapshot",
+          "kind": "method",
+          "summary": "Returns decal manager counters.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "DecalManagerSnapshot"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DecalManagerSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Counters returned by `nx.decals.snapshot()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "members": [
+        {
+          "name": "decals",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Live decal handles.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "meshes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Live decal meshes across all decals.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textures",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Live procedural decal textures owned by the manager.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "DecalOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.decals.add()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "members": [
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "NexusScene",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene that owns the decal and contains the target.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "target",
+          "kind": "property",
+          "type": "DecalTarget",
+          "readonly": false,
+          "optional": false,
+          "summary": "Object that receives the projected decal: a model instance, asset instance, character, environment, or any handle with a native `object` group.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "design",
+          "kind": "property",
+          "type": "DecalDesign | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Built-in procedural design. Defaults to `'label'` when `text` is set, otherwise `'stain'`. Ignored when `texture` is set.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "text",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Text for the `label`, `warning`, and `text` designs. Up to 24 characters: uppercase letters, digits, space, dash, dot, slash, and colon.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "texture",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Loaded Nexus texture used as the decal image instead of a procedural design. Alpha controls transparency.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Projection center in world space.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "normal",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Direction the decal faces in world space. Default: `[0, 0, 1]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "up",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Up direction of the decal before `rotation` is applied. Default: `[0, 1, 0]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Rotation around the decal normal in degrees. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "size",
+          "kind": "property",
+          "type": "readonly [number, number] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Width and height of the decal in meters. Range 0.01 to 5 each. Default: `[0.24, 0.24]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "depth",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Projection depth along the normal in meters. Range 0.01 to 2. Default: 0.25.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "offset",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Offset along the surface normal in meters that prevents z-fighting. Range 0 to 0.01. Default: 0.0015.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "color",
+          "kind": "property",
+          "type": "ColorInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Color multiplied over the decal. Default: `'#ffffff'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "opacity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Opacity from 0 to 1. Default: 0.9.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "roughness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Roughness of the decal surface from 0 to 1. Default: 0.75.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metalness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Metalness of the decal surface from 0 to 1. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "seed",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Deterministic seed for procedural designs. Integer 0 to 2147483647. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional display name.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "DecalTarget",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Any placed object handle that exposes its native scene group.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "members": [
+        {
+          "name": "object",
+          "kind": "property",
+          "type": "Object3D<Object3DEventMap>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Native root group of the target object.",
           "deprecated": false,
           "experimental": false
         }
@@ -8426,6 +9823,67 @@
       ]
     },
     {
+      "name": "LoftSection",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One elliptical cross-section of a `loft` primitive.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/modeling/types.ts",
+      "members": [
+        {
+          "name": "center",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Section center in model space.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "radiusX",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Half-width along the section's local X axis in meters. Range 0.0005 to 20.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "radiusZ",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Half-depth along the section's local Z axis in meters. Range 0.0005 to 20.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Local rotation in degrees. Default: `[0, 0, 0]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "roundness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Superellipse exponent: 2 is an ellipse and higher values approach a rounded rectangle. Range 2 to 8. Default: 2.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "MaterialCompileReport",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -9930,7 +11388,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/modeling/types.ts",
-      "type": "PrimitiveBase & ({ shape: 'box'; width: number; height: number; depth: number; bevel?: number; bevelSegments?: number; } | { shape: 'roundedBox'; width: number; height: number; depth: number; radius: number; segments?: number; } | { shape: 'cylinder'; radiusTop?: number; radiusBottom?: number; height: number; radialSegments?: number; openEnded?: boolean; } | { shape: 'sphere'; radius: number; widthSegments?: number; heightSegments?: number; } | { shape: 'capsule'; radius: number; length: number; capSegments?: number; radialSegments?: number; } | { shape: 'torus'; radius: number; tube: number; radialSegments?: number; tubularSegments?: number; arc?: number; } | { shape: 'profile'; points: readonly (readonly [ number, number ])[]; depth: number; bevel?: number; bevelThickness?: number; bevelSegments?: number; curveSegments?: number; } | { shape: 'lathe'; profile: readonly (readonly [ number, number ])[]; segments?: number; } | { shape: 'tube'; points: readonly Vec3[]; radius: number; tubularSegments?: number; radialSegments?: number; closed?: boolean; })"
+      "type": "PrimitiveBase & ({ shape: 'box'; width: number; height: number; depth: number; bevel?: number; bevelSegments?: number; } | { shape: 'roundedBox'; width: number; height: number; depth: number; radius: number; segments?: number; } | { shape: 'cylinder'; radiusTop?: number; radiusBottom?: number; height: number; radialSegments?: number; openEnded?: boolean; } | { shape: 'sphere'; radius: number; widthSegments?: number; heightSegments?: number; } | { shape: 'capsule'; radius: number; length: number; capSegments?: number; radialSegments?: number; } | { shape: 'torus'; radius: number; tube: number; radialSegments?: number; tubularSegments?: number; arc?: number; } | { shape: 'profile'; points: readonly (readonly [ number, number ])[]; depth: number; bevel?: number; bevelThickness?: number; bevelSegments?: number; curveSegments?: number; } | { shape: 'loft'; sections: readonly LoftSection[]; radialSegments?: number; caps?: boolean; } | { shape: 'cushion'; width: number; height: number; depth: number; radius?: number; crown?: number; segments?: number; } | { shape: 'lathe'; profile: readonly (readonly [ number, number ])[]; segments?: number; } | { shape: 'tube'; points: readonly Vec3[]; radius: number; tubularSegments?: number; radialSegments?: number; closed?: boolean; })"
     },
     {
       "name": "ModelStats",
@@ -10351,6 +11809,16 @@
           "readonly": true,
           "optional": false,
           "summary": "Optional external asset generation adapters at `nx.generation`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "decals",
+          "kind": "property",
+          "type": "DecalManagerApi",
+          "readonly": true,
+          "optional": false,
+          "summary": "Projected decals and surface microdetail at `nx.decals`.",
           "deprecated": false,
           "experimental": false
         },
@@ -12260,6 +13728,146 @@
       ]
     },
     {
+      "name": "NexusDecal",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Public handle for one projected decal.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/decals/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unique id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "design",
+          "kind": "property",
+          "type": "DecalDesign | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Procedural design used, or null for a texture decal.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "ownsTexture",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the decal owns the texture generated for its design.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "object",
+          "kind": "property",
+          "type": "Group<Object3DEventMap>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Native group attached to the target root.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total decal triangles across all projected meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "disposed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True after disposal.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "setOpacity",
+          "kind": "method",
+          "summary": "Sets decal opacity from 0 to 1 and returns this handle.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "opacity",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusDecal"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setVisible",
+          "kind": "method",
+          "summary": "Shows or hides the decal and returns this handle.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "visible",
+                  "type": "boolean",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusDecal"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dispose",
+          "kind": "method",
+          "summary": "Removes the decal from its target and releases its geometry, material, and owned texture.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "void"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "NexusDiagnostic",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -13666,6 +15274,28 @@
                 {
                   "name": "options",
                   "type": "VentOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusModelBuilder"
+              }
+            }
+          ]
+        },
+        {
+          "name": "stitches",
+          "kind": "method",
+          "summary": "Adds a row of modeled upholstery stitches along a seam.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "StitchesOptions",
                   "optional": false,
                   "rest": false
                 }
@@ -20158,7 +21788,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/pipeline/types.ts",
-      "type": "'low' | 'medium' | 'high'"
+      "type": "'low' | 'medium' | 'high' | 'ultra' | 'cinematic'"
     },
     {
       "name": "QualityProfile",
@@ -25220,6 +26850,97 @@
       ]
     },
     {
+      "name": "StitchesOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for a row of modeled upholstery stitches along a seam.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/modeling/types.ts",
+      "members": [
+        {
+          "name": "from",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "Start point of the seam.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "to",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": false,
+          "optional": false,
+          "summary": "End point of the seam.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "normal",
+          "kind": "property",
+          "type": "Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Outward surface normal. Default: `[0, 1, 0]`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "spacing",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Distance between stitch centers in meters. Range 0.004 to 0.2. Default: 0.018.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "length",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Stitch length along the seam in meters. Range 0.002 to 0.2. Defaults to spacing * 0.62.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "thickness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Stitch thread thickness in meters. Range 0.0005 to 0.05. Defaults to spacing * 0.14.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "height",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Stitch height above the surface in meters. Range 0 to 0.05. Defaults to thickness * 0.6.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "material",
+          "kind": "property",
+          "type": "MaterialOptions | NexusMaterial | ModelMaterialKey | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Material slot or material. Default: `'fabric'`.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "StreamingApi",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -25571,7 +27292,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/textures/surfaceTypes.ts",
-      "type": "'wear' | 'rust' | 'dirt' | 'scratches' | 'wet' | 'paint-chips' | 'moss'"
+      "type": "'wear' | 'rust' | 'dirt' | 'scratches' | 'wet' | 'paint-chips' | 'moss' | 'cracks' | 'fingerprints' | 'oxidation'"
     },
     {
       "name": "SurfaceOptions",

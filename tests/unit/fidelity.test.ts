@@ -631,3 +631,94 @@ describe('combined scene lifecycle', () => {
     env.disposeAll();
   });
 });
+
+describe('sculpted modeling primitives and detail layers', () => {
+  it('builds lofted skins, cushions, and upholstery stitches with real geometry', () => {
+    const env = makeEnv();
+    const builder = env.modeling.create({ name: 'Upholstered seat', quality: 'high', palette: env.palette });
+    builder
+      .add({ shape: 'cushion', width: 0.5, height: 0.08, depth: 0.5, radius: 0.03, crown: 0.015, position: [0, 0.4, 0], material: 'fabric' })
+      .add({
+        shape: 'loft',
+        sections: [
+          { center: [0, 0.45, -0.22], radiusX: 0.22, radiusZ: 0.03 },
+          { center: [0, 0.62, -0.26], radiusX: 0.25, radiusZ: 0.045 },
+          { center: [0, 0.78, -0.22], radiusX: 0.2, radiusZ: 0.035, roundness: 3 },
+        ],
+        radialSegments: 16,
+        material: 'fabric',
+      })
+      .stitches({ from: [-0.2, 0.442, 0.2], to: [0.2, 0.442, 0.2], spacing: 0.02 });
+    const model = builder.build();
+    expect(model.stats.detailKinds).toContain('stitches');
+    expect(model.stats.triangles).toBeGreaterThan(500);
+    expect(model.stats.meshes).toBeGreaterThanOrEqual(1);
+    expect(countMeshes((model.instantiate({ scene: env.scene }) as { object: Object3D }).object)).toBe(model.stats.meshes);
+    model.dispose();
+
+    expectNexusError(
+      () => env.modeling.create({ palette: env.palette }).add({ shape: 'loft', sections: [{ center: [0, 0, 0], radiusX: 0.1, radiusZ: 0.1 }] } as never),
+      'INVALID_OPTION',
+    );
+    expectNexusError(
+      () => env.modeling.create({ palette: env.palette }).add({ shape: 'looft' } as never),
+      'INVALID_OPTION',
+    );
+    expectNexusError(
+      () => env.modeling.create({ palette: env.palette }).add({ shape: 'cushion', width: 0, height: 0.1, depth: 0.1 } as never),
+      'INVALID_OPTION',
+    );
+    expectNexusError(
+      () => env.modeling.create({ palette: env.palette }).stitches({ from: [0, 0, 0], to: [1, 0, 0], spacing: 0.0001 }),
+      'INVALID_OPTION',
+    );
+  });
+
+  it('accepts the cracks, fingerprints, and oxidation detail layers', () => {
+    const env = makeEnv();
+    const surface = env.textures.createSurface({
+      type: 'metal',
+      width: 48,
+      height: 48,
+      seed: 5,
+      layers: [{ type: 'cracks' }, { type: 'fingerprints' }, { type: 'oxidation' }, { type: 'scratches' }],
+    });
+    expect(surface.layers).toEqual(['cracks', 'fingerprints', 'oxidation', 'scratches']);
+    const bytes = (handle: typeof surface.map, role: 'color' | 'data'): Uint8Array =>
+      ((handle as TextureHandle).getNativeTexture(role).image as { data: Uint8Array }).data;
+    expect(bytes(surface.map, 'color').length).toBe(48 * 48 * 4);
+    expect(bytes(surface.normalMap, 'data')[0]).not.toBeUndefined();
+    expect(bytes(surface.roughnessMap, 'data').some((value, index) => index % 4 === 0 && value > 0)).toBe(true);
+    const plain = env.textures.createSurface({ type: 'metal', width: 48, height: 48, seed: 5 });
+    expect([...bytes(surface.map, 'color')]).not.toEqual([...bytes(plain.map, 'color')]);
+    // Tileable surfaces: opposite edges are as continuous as neighboring interior pixels.
+    const deltaStats = (handle: typeof plain.map, size: number): { seam: number; inner: number } => {
+      const pixels = bytes(handle, 'color');
+      const channel = (x: number, y: number, c: number): number => pixels[(y * size + x) * 4 + c] ?? 0;
+      let seam = 0;
+      let inner = 0;
+      let seamCount = 0;
+      let innerCount = 0;
+      for (const c of [0, 1, 2]) {
+        for (let i = 0; i < size; i += 1) {
+          seam += Math.abs(channel(0, i, c) - channel(size - 1, i, c)) + Math.abs(channel(i, 0, c) - channel(i, size - 1, c));
+          seamCount += 2;
+          for (let k = 4; k < size - 4; k += 1) {
+            inner += Math.abs(channel(k, i, c) - channel(k + 1, i, c)) + Math.abs(channel(i, k, c) - channel(i, k + 1, c));
+            innerCount += 2;
+          }
+        }
+      }
+      return { seam: seam / seamCount, inner: inner / innerCount };
+    };
+    const surfaceTypes = ['wood', 'concrete', 'stone', 'metal', 'rust', 'dirt', 'fabric', 'plastic', 'glass', 'organic', 'water'] as const;
+    for (const type of surfaceTypes) {
+      const tiled = env.textures.createSurface({ type, width: 48, height: 48, seed: 5 });
+      const stats = deltaStats(tiled.map, 48);
+      expect(stats.seam, `${type} seam delta`).toBeLessThanOrEqual(stats.inner * 2.5 + 1);
+      tiled.dispose();
+    }
+    surface.dispose();
+    plain.dispose();
+  });
+});

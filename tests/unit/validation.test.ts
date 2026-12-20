@@ -169,7 +169,7 @@ describe('createNexus options', () => {
       () =>
         validateCreateOptions({
           canvas: '#app',
-          pipeline: { quality: 'ultra' as never },
+          pipeline: { quality: 'extreme' as never },
         }),
       'options.pipeline.quality',
     );

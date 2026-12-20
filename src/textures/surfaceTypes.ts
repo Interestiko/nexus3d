@@ -23,7 +23,10 @@ export type SurfaceLayerType =
   | 'scratches'
   | 'wet'
   | 'paint-chips'
-  | 'moss';
+  | 'moss'
+  | 'cracks'
+  | 'fingerprints'
+  | 'oxidation';
 
 /** One overlay layer on a generated surface. */
 export interface SurfaceLayerOptions {

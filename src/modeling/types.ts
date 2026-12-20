@@ -218,6 +218,40 @@ export interface VentOptions {
   material?: ModelMaterialKey | MaterialOptions | NexusMaterial;
 }
 
+/** One elliptical cross-section of a `loft` primitive. */
+export interface LoftSection {
+  /** Section center in model space. */
+  center: Vec3;
+  /** Half-width along the section's local X axis in meters. Range 0.0005 to 20. */
+  radiusX: number;
+  /** Half-depth along the section's local Z axis in meters. Range 0.0005 to 20. */
+  radiusZ: number;
+  /** Local rotation in degrees. Default: `[0, 0, 0]`. */
+  rotation?: Vec3;
+  /** Superellipse exponent: 2 is an ellipse and higher values approach a rounded rectangle. Range 2 to 8. Default: 2. */
+  roundness?: number;
+}
+
+/** Options for a row of modeled upholstery stitches along a seam. */
+export interface StitchesOptions {
+  /** Start point of the seam. */
+  from: Vec3;
+  /** End point of the seam. */
+  to: Vec3;
+  /** Outward surface normal. Default: `[0, 1, 0]`. */
+  normal?: Vec3;
+  /** Distance between stitch centers in meters. Range 0.004 to 0.2. Default: 0.018. */
+  spacing?: number;
+  /** Stitch length along the seam in meters. Range 0.002 to 0.2. Defaults to spacing * 0.62. */
+  length?: number;
+  /** Stitch thread thickness in meters. Range 0.0005 to 0.05. Defaults to spacing * 0.14. */
+  thickness?: number;
+  /** Stitch height above the surface in meters. Range 0 to 0.05. Defaults to thickness * 0.6. */
+  height?: number;
+  /** Material slot or material. Default: `'fabric'`. */
+  material?: ModelMaterialKey | MaterialOptions | NexusMaterial;
+}
+
 /** Options for a diagonal or structural brace between two points. */
 export interface BraceOptions {
   /** Start point. */
@@ -367,6 +401,32 @@ export type ModelPrimitive = PrimitiveBase &
         curveSegments?: number;
       }
     | {
+        /** Smooth lofted skin between elliptical cross-sections, for organic and sculpted forms. */
+        shape: 'loft';
+        /** Cross-sections in order. Must contain at least two. */
+        sections: readonly LoftSection[];
+        /** Radial segments per ring. Integer 6 to 64. Default: 20. */
+        radialSegments?: number;
+        /** Close the first and last section. Default: true. */
+        caps?: boolean;
+      }
+    | {
+        /** Puffed upholstery cushion with crowned faces and rounded edges. */
+        shape: 'cushion';
+        /** Width along X. */
+        width: number;
+        /** Height along Y. */
+        height: number;
+        /** Depth along Z. */
+        depth: number;
+        /** Corner softness radius in meters. Defaults to 12 percent of the smaller face edge. */
+        radius?: number;
+        /** Face crown as a fraction of thickness. Range 0 to 0.45. Default: 0.16. */
+        crown?: number;
+        /** Surface segments. Integer 1 to 6. Default: 2. */
+        segments?: number;
+      }
+    | {
         /** Profile of revolution around Y. */
         shape: 'lathe';
         /** Profile points as [radius, y]. */
@@ -410,6 +470,8 @@ export interface NexusModelBuilder {
   hinge(options: HingeOptions): this;
   /** Adds a framed ventilation grille. */
   vent(options: VentOptions): this;
+  /** Adds a row of modeled upholstery stitches along a seam. */
+  stitches(options: StitchesOptions): this;
   /** Adds a structural brace between two points. */
   brace(options: BraceOptions): this;
   /** Builds the merged model template. */

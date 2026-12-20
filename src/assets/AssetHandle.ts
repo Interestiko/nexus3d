@@ -13,7 +13,6 @@ export class AssetHandle implements NexusAsset {
   readonly name: string;
   readonly url: string;
   readonly format: AssetFormat;
-  readonly stats: AssetStats;
   readonly materials: readonly NexusMaterial[];
   private readonly template: AssetTemplate;
   private readonly manager: AssetManager;
@@ -24,14 +23,28 @@ export class AssetHandle implements NexusAsset {
     this.name = template.name;
     this.url = template.url;
     this.format = template.format;
-    this.stats = template.stats;
     this.materials = template.materials;
     this.template = template;
     this.manager = manager;
   }
 
+  /** Current static statistics for the asset template. */
+  get stats(): AssetStats {
+    return this.template.stats;
+  }
+
   get animationNames(): readonly string[] {
     return this.template.animationNames;
+  }
+
+  /** @internal Returns the shared template for asset tools. */
+  getTemplate(): AssetTemplate {
+    return this.template;
+  }
+
+  /** @internal True while the handle is not disposed and the manager is alive. */
+  isUsable(): boolean {
+    return !this.disposedFlag && !this.manager.isDisposed();
   }
 
   get disposed(): boolean {

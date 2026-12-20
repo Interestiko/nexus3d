@@ -30,6 +30,9 @@ const LAYER_TYPES: readonly SurfaceLayerType[] = [
   'wet',
   'paint-chips',
   'moss',
+  'cracks',
+  'fingerprints',
+  'oxidation',
 ];
 
 interface SurfaceDefaults {
@@ -68,6 +71,9 @@ const LAYER_DEFAULTS: Record<SurfaceLayerType, LayerDefaults> = {
   wet: { color: '#1c252a', roughness: 0.12, metalness: 0.05, threshold: 0.42 },
   'paint-chips': { color: '#5e5148', roughness: 0.8, metalness: 0.45, threshold: 0.55 },
   moss: { color: '#3f5a27', roughness: 0.94, metalness: 0, threshold: 0.5 },
+  cracks: { color: '#24211d', roughness: 0.92, metalness: 0, threshold: 0.5 },
+  fingerprints: { color: '#e4d9c2', roughness: 0.3, metalness: 0.8, threshold: 0.55 },
+  oxidation: { color: '#55716b', roughness: 0.78, metalness: 0.22, threshold: 0.5 },
 };
 
 /** Fully validated surface options. */
@@ -226,6 +232,10 @@ function colorRgb(value: ColorInput): Rgb {
   return [(parsed >> 16) & 0xff, (parsed >> 8) & 0xff, parsed & 0xff];
 }
 
+function wrap01(value: number): number {
+  return value - Math.floor(value);
+}
+
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
@@ -273,8 +283,8 @@ function fbm(
   gain = 0.5,
 ): number {
   let amplitude = 1;
-  let frequencyX = baseX;
-  let frequencyY = baseY;
+  let frequencyX = Math.max(1, Math.round(baseX));
+  let frequencyY = Math.max(1, Math.round(baseY));
   let total = 0;
   let norm = 0;
   for (let octave = 0; octave < octaves; octave += 1) {
@@ -285,6 +295,28 @@ function fbm(
     frequencyY *= 2;
   }
   return total / norm;
+}
+
+/** Periodic cellular distance field used for pores, pebbles, and flakes. */
+function periodicWorley(x: number, y: number, periodX: number, periodY: number, seed: number): number {
+  const cellX = Math.floor(x);
+  const cellY = Math.floor(y);
+  let nearest = 9;
+  for (let oy = -1; oy <= 1; oy += 1) {
+    for (let ox = -1; ox <= 1; ox += 1) {
+      const gx = cellX + ox;
+      const gy = cellY + oy;
+      const wx = ((gx % periodX) + periodX) % periodX;
+      const wy = ((gy % periodY) + periodY) % periodY;
+      const fx = gx + 0.12 + 0.76 * hash(wx, wy, seed);
+      const fy = gy + 0.12 + 0.76 * hash(wx, wy, seed + 101);
+      const dx = x - fx;
+      const dy = y - fy;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance < nearest) nearest = distance;
+    }
+  }
+  return Math.min(1, nearest);
 }
 
 interface Sample {
@@ -299,129 +331,175 @@ function baseSample(type: SurfaceType, u: number, v: number, seed: number, a: Rg
   const grainSeed = seed + 17;
   switch (type) {
     case 'wood': {
-      // Long fibers along v with warped ring bands across u.
-      const warp = fbm(u, v, 3, 2, 3, grainSeed) * 0.45;
-      const fibers = fbm(u, v, 42, 5, 4, grainSeed + 2);
-      const rings = 0.5 + 0.5 * Math.sin((u * 9 + warp * 3.5 + fibers * 1.4) * Math.PI * 2);
-      const pores = fbm(u, v, 70, 18, 2, grainSeed + 9);
-      const t = clamp01(rings * 0.58 + fibers * 0.34 + pores * 0.08);
-      const shade = 0.78 + fibers * 0.3;
+      // Flat-sawn growth rings with cathedral figure, long fibers, and open pores.
+      const warp = fbm(u, v, 2, 1, 4, grainSeed, 0.55);
+      const drift = fbm(u, v, 5, 2, 3, grainSeed + 4);
+      const ringsRaw = 0.5 + 0.5 * Math.sin((u * 9 + v + warp * 4.4 + drift * 0.9) * Math.PI * 2);
+      const rings = Math.pow(ringsRaw, 1.7);
+      const fibers = fbm(u, v, 96, 7, 3, grainSeed + 2, 0.55);
+      const rays = periodicNoise(u * 14, v * 90, 14, 90, grainSeed + 15);
+      const poreCell = periodicWorley(u * 60, v * 14, 60, 14, grainSeed + 23);
+      const pore = poreCell < 0.16 ? (0.16 - poreCell) / 0.16 : 0;
+      const t = clamp01(rings * 0.6 + fibers * 0.28 + rays * 0.12);
+      const shade = 0.72 + fibers * 0.36 + (1 - rings) * 0.05;
       return {
-        color: [mix(a[0], b[0], t) * shade, mix(a[1], b[1], t) * shade, mix(a[2], b[2], t) * shade],
-        height: clamp01(0.5 + (fibers - 0.5) * 0.32 + (rings - 0.5) * 0.2 - (pores > 0.78 ? 0.16 : 0)),
-        roughness: clamp01(0.6 + (1 - rings) * 0.16 + pores * 0.14),
+        color: [
+          Math.max(0, mix(a[0], b[0], t) * shade * (1.03 - pore * 0.16)),
+          Math.max(0, mix(a[1], b[1], t) * shade * (1 - pore * 0.1)),
+          Math.max(0, mix(a[2], b[2], t) * shade * (1 - pore * 0.06)),
+        ],
+        height: clamp01(0.5 + (rings - 0.5) * 0.2 + (fibers - 0.5) * 0.28 + (rays - 0.5) * 0.12 - pore * 0.34),
+        roughness: clamp01(0.54 + (1 - rings) * 0.1 + pore * 0.24 + fibers * 0.08),
         metalness: 0,
-        ao: clamp01(0.86 + rings * 0.1),
+        ao: clamp01(0.9 - pore * 0.3 + rings * 0.06),
       };
     }
     case 'concrete': {
-      const broad = fbm(u, v, 4, 4, 5, grainSeed);
-      const grit = fbm(u, v, 44, 44, 3, grainSeed + 5, 0.62);
-      const pores = periodicNoise(u * 26, v * 26, 26, 26, grainSeed + 11);
-      const crack = fbm(u, v, 5, 5, 4, grainSeed + 23);
-      const crackLine = Math.abs(crack - 0.5) < 0.018 && broad > 0.42 ? 0.32 : 1;
-      const t = clamp01(broad * 0.72 + grit * 0.28);
-      const pore = pores > 0.84 ? 0.62 : 1;
+      const broad = fbm(u, v, 3, 3, 5, grainSeed);
+      const stain = fbm(u, v, 2, 2, 3, grainSeed + 41);
+      const grit = fbm(u, v, 48, 48, 3, grainSeed + 5, 0.62);
+      const aggregateCell = periodicWorley(u * 34, v * 34, 34, 34, grainSeed + 11);
+      const aggregate = aggregateCell < 0.22 ? (0.22 - aggregateCell) / 0.22 : 0;
+      const poreCell = periodicWorley(u * 22, v * 22, 22, 22, grainSeed + 29);
+      const pore = poreCell < 0.09 ? (0.09 - poreCell) / 0.09 : 0;
+      const crackNoise = Math.abs(fbm(u, v, 4, 4, 4, grainSeed + 23) - 0.5);
+      const crack = crackNoise < 0.008 ? (0.008 - crackNoise) / 0.008 : 0;
+      const t = clamp01(broad * 0.62 + grit * 0.3 + stain * 0.08);
+      const shade =
+        (1 + (stain - 0.5) * 0.24) * (1 - crack * 0.55) * (1 - pore * 0.38) * (1 + aggregate * (grit - 0.45) * 0.26);
       return {
         color: [
-          mix(a[0], b[0], t) * crackLine * pore,
-          mix(a[1], b[1], t) * crackLine * pore,
-          mix(a[2], b[2], t) * crackLine * pore,
+          Math.max(0, mix(a[0], b[0], t) * shade * (1 + aggregate * 0.06)),
+          Math.max(0, mix(a[1], b[1], t) * shade),
+          Math.max(0, mix(a[2], b[2], t) * shade * (1 - aggregate * 0.04)),
         ],
-        height: clamp01((t - 0.5) * 0.42 + grit * 0.3 + (pores > 0.84 ? -0.22 : 0.08)) * (crackLine < 1 ? 0.55 : 1),
-        roughness: clamp01(0.82 + broad * 0.12 + (1 - grit) * 0.08),
+        height: clamp01(0.5 + (t - 0.5) * 0.36 + (grit - 0.5) * 0.24 + aggregate * 0.1 - pore * 0.34 - crack * 0.3),
+        roughness: clamp01(0.78 + broad * 0.12 + (1 - grit) * 0.08 + pore * 0.06),
         metalness: 0,
-        ao: clamp01(0.8 + broad * 0.16) * (crackLine < 1 || pore < 1 ? 0.82 : 1),
+        ao: clamp01(0.86 + broad * 0.12) * (1 - crack * 0.32) * (1 - pore * 0.22),
       };
     }
     case 'stone': {
       const broad = fbm(u, v, 3, 3, 5, grainSeed);
-      const veins = Math.abs(fbm(u, v, 6, 6, 4, grainSeed + 13) - 0.5);
-      const speck = fbm(u, v, 52, 52, 2, grainSeed + 31);
-      const veinMask = veins < 0.035 ? 0.68 : 1;
-      const t = clamp01(broad * 0.65 + veins * 1.2 + speck * 0.2);
+      const warp = fbm(u, v, 4, 4, 4, grainSeed + 7);
+      const veinA = Math.abs(fbm(u + warp * 0.14, v - warp * 0.1, 4, 4, 4, grainSeed + 13) - 0.5);
+      const veinB = Math.abs(fbm(u - warp * 0.1, v + warp * 0.12, 7, 7, 3, grainSeed + 17) - 0.5);
+      const vein = Math.min(veinA, veinB * 1.35);
+      const veinMask = vein < 0.022 ? (0.022 - vein) / 0.022 : 0;
+      const speck = fbm(u, v, 64, 64, 2, grainSeed + 31);
+      const crystalCell = periodicWorley(u * 28, v * 28, 28, 28, grainSeed + 37);
+      const crystal = crystalCell < 0.32 ? (0.32 - crystalCell) / 0.32 : 0;
+      const t = clamp01(broad * 0.68 + speck * 0.2 + crystal * 0.12);
+      const veinShade = veinMask * 0.72;
       return {
         color: [
-          mix(a[0], b[0], t) * veinMask,
-          mix(a[1], b[1], t) * veinMask,
-          mix(a[2], b[2], t) * veinMask,
+          mix(mix(a[0], b[0], t), 236, veinShade) * (1 + (broad - 0.5) * 0.12),
+          mix(mix(a[1], b[1], t), 232, veinShade) * (1 + (broad - 0.5) * 0.12),
+          mix(mix(a[2], b[2], t), 224, veinShade) * (1 + (broad - 0.5) * 0.12),
         ],
-        height: clamp01(0.5 + (broad - 0.5) * 0.48 + (veins < 0.035 ? -0.2 : 0.06) + (speck - 0.5) * 0.16),
-        roughness: clamp01(0.72 + broad * 0.18 + speck * 0.1),
+        height: clamp01(0.5 + (broad - 0.5) * 0.44 + (speck - 0.5) * 0.16 - veinMask * 0.16 + crystal * 0.06 - 0.03),
+        roughness: clamp01(0.64 + broad * 0.2 + veinMask * 0.12 + speck * 0.06),
         metalness: 0,
-        ao: clamp01(0.84 + broad * 0.14) * (veinMask < 1 ? 0.86 : 1),
+        ao: clamp01(0.86 + broad * 0.12) * (1 - veinMask * 0.08),
       };
     }
     case 'metal': {
-      const brush = fbm(u, v, 5, 110, 3, grainSeed);
-      const smudge = fbm(u, v, 4, 4, 4, grainSeed + 7);
-      const scratch = fbm(u + v * 0.08, v, 8, 70, 2, grainSeed + 19);
-      const scratchLine = scratch > 0.78 ? 0.2 : 0;
-      const t = clamp01(brush * 0.5 + smudge * 0.5);
+      const brush = fbm(u, v, 4, 180, 3, grainSeed, 0.6);
+      const crossBrush = fbm(u, v, 140, 4, 2, grainSeed + 3);
+      const smudge = fbm(u, v, 3, 3, 4, grainSeed + 7);
+      const micro = fbm(u, v, 70, 70, 2, grainSeed + 9);
+      const scratchA = fbm(wrap01(u + v), wrap01(v - u), 6, 2, 2, grainSeed + 19);
+      const scratchB = fbm(wrap01(u - v), wrap01(u + v), 80, 4, 2, grainSeed + 23);
+      const scratchLine = Math.max(scratchA, scratchB) > 0.77 ? 1 : 0;
+      const t = clamp01(brush * 0.42 + smudge * 0.4 + crossBrush * 0.18);
+      const shade = 0.86 + t * 0.28 - scratchLine * 0.12;
       return {
-        color: [mix(a[0], b[0], t) * (1 - scratchLine * 0.3), mix(a[1], b[1], t) * (1 - scratchLine * 0.3), mix(a[2], b[2], t) * (1 - scratchLine * 0.3)],
-        height: clamp01(0.5 + (brush - 0.5) * 0.36 + (smudge - 0.5) * 0.14 - scratchLine * 0.4),
-        roughness: clamp01(0.22 + smudge * 0.18 + (1 - brush) * 0.1 - scratchLine * 0.5),
+        color: [mix(a[0], b[0], t) * shade, mix(a[1], b[1], t) * shade, mix(a[2], b[2], t) * shade],
+        height: clamp01(0.5 + (brush - 0.5) * 0.28 + (crossBrush - 0.5) * 0.1 + (micro - 0.5) * 0.08 - scratchLine * 0.3),
+        roughness: clamp01(0.18 + smudge * 0.24 + (1 - brush) * 0.08 - scratchLine * 0.14 + micro * 0.04),
         metalness: 1,
-        ao: clamp01(0.92 + smudge * 0.08),
+        ao: clamp01(0.93 + smudge * 0.07),
       };
     }
     case 'rust': {
-      const broad = fbm(u, v, 5, 5, 5, grainSeed);
+      const broad = fbm(u, v, 4, 4, 5, grainSeed);
       const flake = fbm(u, v, 26, 26, 3, grainSeed + 11, 0.62);
-      const t = clamp01(broad * 0.7 + flake * 0.3);
-      const metal = t > 0.58 ? 0.32 * (1 - (t - 0.58) * 1.6) : 0.32 + t * 0.7;
+      const pitCell = periodicWorley(u * 30, v * 30, 30, 30, grainSeed + 19);
+      const pit = pitCell < 0.18 ? (0.18 - pitCell) / 0.18 : 0;
+      const t = clamp01(broad * 0.68 + flake * 0.32);
+      const metal = clamp01(0.1 + (1 - t) * 0.5 - pit * 0.2);
+      const core = smooth(clamp01((t - 0.42) * 2.6));
       return {
-        color: [mix(a[0], b[0], t * 0.85 + flake * 0.15), mix(a[1], b[1], t), mix(a[2], b[2], t * 0.9)],
-        height: clamp01(0.5 + (broad - 0.5) * 0.5 + (flake - 0.5) * 0.35),
-        roughness: clamp01(0.7 + flake * 0.26),
-        metalness: clamp01(metal),
-        ao: clamp01(0.78 + broad * 0.2),
+        color: [
+          Math.max(0, mix(a[0], b[0], t) * (1.12 - pit * 0.34) + core * 26),
+          Math.max(0, mix(a[1], b[1], t) * (1 - pit * 0.3) + core * 6),
+          Math.max(0, mix(a[2], b[2], t) * (1 - pit * 0.28)),
+        ],
+        height: clamp01(0.5 + (broad - 0.5) * 0.46 + (flake - 0.5) * 0.36 + core * 0.08 - pit * 0.3),
+        roughness: clamp01(0.66 + flake * 0.24 + core * 0.1),
+        metalness: metal,
+        ao: clamp01(0.78 + broad * 0.2) * (1 - pit * 0.2),
       };
     }
     case 'dirt': {
       const broad = fbm(u, v, 4, 4, 5, grainSeed);
       const clump = fbm(u, v, 24, 24, 3, grainSeed + 9, 0.58);
-      const t = clamp01(broad * 0.6 + clump * 0.4);
+      const pebbleCell = periodicWorley(u * 20, v * 20, 20, 20, grainSeed + 27);
+      const pebble = pebbleCell < 0.2 ? (0.2 - pebbleCell) / 0.2 : 0;
+      const t = clamp01(broad * 0.58 + clump * 0.36 + pebble * 0.06);
       return {
-        color: [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
-        height: clamp01(0.5 + (broad - 0.5) * 0.5 + (clump - 0.5) * 0.42),
-        roughness: clamp01(0.86 + clump * 0.11),
+        color: [
+          mix(a[0], b[0], t) * (1 + pebble * 0.22),
+          mix(a[1], b[1], t) * (1 + pebble * 0.18),
+          mix(a[2], b[2], t) * (1 + pebble * 0.12),
+        ],
+        height: clamp01(0.5 + (broad - 0.5) * 0.46 + (clump - 0.5) * 0.4 + pebble * 0.14),
+        roughness: clamp01(0.84 + clump * 0.12),
         metalness: 0,
-        ao: clamp01(0.76 + clump * 0.2),
+        ao: clamp01(0.76 + clump * 0.2) * (1 - pebble * 0.08),
       };
     }
     case 'fabric': {
-      const warp = Math.sin(u * Math.PI * 2 * 32 + Math.sin(v * Math.PI * 2 * 6) * 0.6) * 0.5 + 0.5;
-      const weft = Math.sin(v * Math.PI * 2 * 32 + Math.sin(u * Math.PI * 2 * 6) * 0.6) * 0.5 + 0.5;
-      const weave = ((Math.floor(u * 64) + Math.floor(v * 64)) % 2 === 0 ? warp : weft);
-      const fuzz = fbm(u, v, 36, 36, 3, grainSeed);
+      const threads = 44;
+      const warp = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * threads + Math.sin(v * Math.PI * 2 * 4) * 0.5);
+      const weft = 0.5 + 0.5 * Math.sin(v * Math.PI * 2 * threads + Math.sin(u * Math.PI * 2 * 4) * 0.5);
+      const over = (Math.floor(u * threads) + Math.floor(v * threads)) % 2 === 0;
+      const weave = over ? warp : weft;
+      const twill = 0.5 + 0.5 * Math.sin((u + v) * Math.PI * 2 * 7 + Math.sin(u * Math.PI * 2) * 0.8);
+      const directional = fbm(u, v, 150, 10, 2, grainSeed + 3, 0.55);
+      const fuzz = fbm(u, v, 48, 48, 3, grainSeed);
       const broad = fbm(u, v, 3, 3, 3, grainSeed + 11);
-      const t = clamp01(weave * 0.55 + fuzz * 0.25 + broad * 0.2);
-      const shade = 0.78 + weave * 0.3;
+      const t = clamp01(weave * 0.48 + twill * 0.14 + fuzz * 0.22 + broad * 0.16);
+      const shade = 0.7 + weave * 0.32 + twill * 0.1 + (directional - 0.5) * 0.12;
       return {
         color: [mix(a[0], b[0], t) * shade, mix(a[1], b[1], t) * shade, mix(a[2], b[2], t) * shade],
-        height: clamp01(0.32 + weave * 0.44 + fuzz * 0.2),
-        roughness: clamp01(0.82 + fuzz * 0.16),
+        height: clamp01(0.24 + weave * 0.44 + twill * 0.12 + fuzz * 0.18),
+        roughness: clamp01(0.8 + fuzz * 0.15 + (1 - weave) * 0.04),
         metalness: 0,
-        ao: clamp01(0.68 + weave * 0.32),
+        ao: clamp01(0.62 + weave * 0.34 + twill * 0.06),
       };
     }
     case 'plastic': {
       const broad = fbm(u, v, 3, 3, 3, grainSeed);
       const orangePeel = fbm(u, v, 46, 46, 2, grainSeed + 7);
+      const microScratch = fbm(u, v, 9, 60, 2, grainSeed + 13);
+      const scratchLine = microScratch > 0.8 ? 1 : 0;
       const t = clamp01(broad * 0.65 + orangePeel * 0.35);
       return {
-        color: [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
-        height: clamp01(0.5 + (orangePeel - 0.5) * 0.16 + (broad - 0.5) * 0.1),
-        roughness: clamp01(0.28 + broad * 0.16 + orangePeel * 0.05),
+        color: [
+          mix(a[0], b[0], t) * (1 - scratchLine * 0.06),
+          mix(a[1], b[1], t) * (1 - scratchLine * 0.06),
+          mix(a[2], b[2], t) * (1 - scratchLine * 0.06),
+        ],
+        height: clamp01(0.5 + (orangePeel - 0.5) * 0.16 + (broad - 0.5) * 0.1 - scratchLine * 0.14),
+        roughness: clamp01(0.26 + broad * 0.16 + orangePeel * 0.05 + scratchLine * 0.12),
         metalness: 0,
-        ao: 0.95 + broad * 0.05,
+        ao: clamp01(0.94 + broad * 0.06),
       };
     }
     case 'glass': {
       const smudge = fbm(u, v, 3, 3, 4, grainSeed);
-      const streak = fbm(u + v * 0.3, v, 8, 36, 2, grainSeed + 9);
+      const streak = fbm(u, v, 8, 36, 2, grainSeed + 9);
       const wipe = streak > 0.73 ? 0.35 : 0;
       return {
         color: [mix(a[0], b[0], smudge), mix(a[1], b[1], smudge), mix(a[2], b[2], smudge)],
@@ -432,28 +510,42 @@ function baseSample(type: SurfaceType, u: number, v: number, seed: number, a: Rg
       };
     }
     case 'organic': {
-      const pores = periodicNoise(u * 38, v * 38, 38, 38, grainSeed + 5);
-      const wrinkles = fbm(u, v, 14, 8, 4, grainSeed + 11);
-      const mottle = fbm(u, v, 4, 4, 4, grainSeed + 21);
-      const poreMask = pores > 0.8 ? 0.55 : 1;
-      const t = clamp01(mottle * 0.55 + wrinkles * 0.45);
+      const poreCell = periodicWorley(u * 54, v * 54, 54, 54, grainSeed + 5);
+      const pore = poreCell < 0.14 ? (0.14 - poreCell) / 0.14 : 0;
+      const wrinkles = fbm(u, v, 16, 9, 4, grainSeed + 11, 0.55);
+      const crossWrinkles = fbm(v, u, 9, 16, 4, grainSeed + 12, 0.55);
+      const veinField = Math.abs(fbm(u + wrinkles * 0.1, v, 5, 5, 4, grainSeed + 17) - 0.5);
+      const vein = veinField < 0.02 ? (0.02 - veinField) / 0.02 : 0;
+      const mottle = fbm(u, v, 3, 3, 4, grainSeed + 21);
+      const t = clamp01(mottle * 0.5 + wrinkles * 0.3 + crossWrinkles * 0.2);
+      const shade = 1 - pore * 0.32 + vein * 0.08;
       return {
-        color: [mix(a[0], b[0], t) * poreMask, mix(a[1], b[1], t) * poreMask, mix(a[2], b[2], t) * poreMask],
-        height: clamp01(0.5 + (wrinkles - 0.5) * 0.42 + (pores > 0.8 ? -0.24 : 0.1)),
-        roughness: clamp01(0.42 + wrinkles * 0.26 + mottle * 0.1),
+        color: [
+          mix(a[0], b[0], t) * shade,
+          mix(a[1], b[1], t) * shade * (1 - vein * 0.06),
+          mix(a[2], b[2], t) * shade * (1 - vein * 0.02),
+        ],
+        height: clamp01(0.5 + (wrinkles - 0.5) * 0.34 + (crossWrinkles - 0.5) * 0.16 + vein * 0.12 - pore * 0.3),
+        roughness: clamp01(0.4 + wrinkles * 0.22 + mottle * 0.12 + pore * 0.18),
         metalness: 0,
-        ao: clamp01(0.86 + wrinkles * 0.12) * (pores > 0.8 ? 0.84 : 1),
+        ao: clamp01(0.86 + wrinkles * 0.1) * (1 - pore * 0.18),
       };
     }
     case 'water': {
       const wave = fbm(u, v, 5, 5, 4, grainSeed);
       const ripple = fbm(u + wave * 0.25, v - wave * 0.2, 12, 12, 3, grainSeed + 13);
+      const causticField = Math.abs(fbm(u + wave * 0.3, v + ripple * 0.2, 6, 6, 3, grainSeed + 31) - 0.5);
+      const caustic = causticField < 0.026 ? (0.026 - causticField) / 0.026 : 0;
       const t = clamp01(wave * 0.6 + ripple * 0.4);
       return {
-        color: [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
-        height: clamp01(0.5 + (wave - 0.5) * 0.46 + (ripple - 0.5) * 0.36),
-        roughness: clamp01(0.05 + (1 - wave) * 0.16),
-        metalness: 0.08,
+        color: [
+          mix(a[0], b[0], t) + caustic * 22,
+          mix(a[1], b[1], t) + caustic * 26,
+          mix(a[2], b[2], t) + caustic * 28,
+        ],
+        height: clamp01(0.5 + (wave - 0.5) * 0.46 + (ripple - 0.5) * 0.36 + caustic * 0.04),
+        roughness: clamp01(0.04 + (1 - wave) * 0.15 - caustic * 0.02),
+        metalness: 0.06,
         ao: clamp01(0.9 + t * 0.1),
       };
     }
@@ -471,17 +563,38 @@ function applyLayer(
   const layerSeed = seed + 7919 * (index + 1);
   let mask: number;
   if (layer.type === 'scratches') {
-    const diagonal = fbm(u + v * 0.13, v * 1.9 + u * 0.11, 7 * layer.scale, 64 * layer.scale, 2, layerSeed);
-    const cross = fbm(u - v * 0.09, v - u * 0.05, 54 * layer.scale, 6 * layer.scale, 2, layerSeed + 31);
-    mask = Math.max(diagonal, cross) > 0.74 ? 1 : 0;
+    const diagonal = fbm(wrap01(u + v), wrap01(v - u), 6 * layer.scale, 48 * layer.scale, 2, layerSeed);
+    const cross = fbm(wrap01(u - v), wrap01(u + v), 48 * layer.scale, 6 * layer.scale, 2, layerSeed + 31);
+    const fine = fbm(u, v, 4 * layer.scale, 120 * layer.scale, 2, layerSeed + 53);
+    mask = Math.max(diagonal, cross, fine) > 0.74 ? 1 : 0;
   } else if (layer.type === 'wet') {
     const broad = fbm(u, v, 3, 3, 4, layerSeed);
     mask = smooth(clamp01((broad - (1 - layer.opacity * 0.3)) * 3));
+  } else if (layer.type === 'cracks') {
+    const field = Math.abs(fbm(u, v, 5 * layer.scale, 5 * layer.scale, 4, layerSeed) - 0.5);
+    const gate = smooth(clamp01((fbm(u, v, 3, 3, 3, layerSeed + 17) - 0.38) * 4));
+    const width = 0.008 + layer.opacity * 0.014;
+    mask = field < width ? smooth(1 - field / width) * gate : 0;
+  } else if (layer.type === 'fingerprints') {
+    const gate = smooth(
+      clamp01((fbm(u, v, 4 * layer.scale, 4 * layer.scale, 3, layerSeed) - (1 - layer.opacity * 0.5)) * 5),
+    );
+    const warp = fbm(u, v, 9, 9, 2, layerSeed + 5) * 5;
+    const ridges =
+      0.5 +
+      0.5 * Math.sin((Math.hypot((u - 0.5) * 1.9, (v - 0.5) * 1.15) * 44 * layer.scale + warp) * Math.PI * 2);
+    mask = gate * smooth(clamp01((ridges - 0.3) * 2.4));
+  } else if (layer.type === 'oxidation') {
+    const pattern = fbm(u, v, 6 * layer.scale, 6 * layer.scale, 5, layerSeed);
+    const cells = Math.max(2, Math.round(20 * layer.scale));
+    const pitCell = periodicWorley(u * cells, v * cells, cells, cells, layerSeed + 9);
+    const pit = pitCell < 0.28 ? (0.28 - pitCell) / 0.28 : 0;
+    mask = smooth(clamp01((pattern * 0.84 + pit * 0.16 - layer.threshold) * 7 + layer.opacity * 0.25));
   } else {
     const pattern = fbm(u, v, 8 * layer.scale, 8 * layer.scale, 5, layerSeed);
     const fine = fbm(u, v, 34 * layer.scale, 34 * layer.scale, 2, layerSeed + 3);
     const value = pattern * 0.76 + fine * 0.24;
-    mask = smooth(clamp01((value - layer.threshold) * 7 + layer.opacity * 0.3)) * layer.opacity;
+    mask = smooth(clamp01((value - layer.threshold) * 7 + layer.opacity * 0.3));
   }
   mask = clamp01(mask * layer.opacity);
   if (mask <= 0) return sample;
@@ -498,7 +611,9 @@ function applyLayer(
         ? clamp01(sample.height - mask * 0.25)
         : layer.type === 'wet'
           ? clamp01(sample.height * (1 - mask * 0.25))
-          : clamp01(sample.height + mask * ((layerColor[0] + layerColor[1] + layerColor[2]) / 765 - 0.35) * 0.26),
+          : layer.type === 'cracks'
+            ? clamp01(sample.height - mask * 0.32)
+            : clamp01(sample.height + mask * ((layerColor[0] + layerColor[1] + layerColor[2]) / 765 - 0.35) * 0.26),
     roughness: mix(sample.roughness, layer.roughness, mask),
     metalness: mix(sample.metalness, layer.metalness, mask),
     ao: clamp01(sample.ao * (1 - mask * 0.08)),

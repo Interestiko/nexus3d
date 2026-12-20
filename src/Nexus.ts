@@ -2,6 +2,8 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { AnimationManager } from './animations/AnimationManager.js';
 import type { AnimationManagerApi } from './animations/types.js';
 import { CharacterManager } from './characters/CharacterManager.js';
+import { DecalManager } from './decals/DecalManager.js';
+import type { DecalManagerApi } from './decals/types.js';
 import type { CharacterManagerApi } from './characters/types.js';
 import { EnvironmentManager } from './environments/EnvironmentManager.js';
 import type { EnvironmentManagerApi } from './environments/types.js';
@@ -178,6 +180,8 @@ export class Nexus {
   readonly library: AssetLibraryApi;
   /** Optional external asset generation adapters at `nx.generation`. */
   readonly generation: GenerationManagerApi;
+  /** Projected decals and surface microdetail at `nx.decals`. */
+  readonly decals: DecalManagerApi;
 
   private readonly renderer: WebGPURenderer;
   private readonly options: ResolvedNexusOptions;
@@ -194,6 +198,7 @@ export class Nexus {
   private readonly qualityManager: QualityManager;
   private readonly libraryManager: LibraryManager;
   private readonly generationManager: GenerationManager;
+  private readonly decalManager: DecalManager;
   private readonly toneMappingImpl: ToneMappingController;
   private readonly pipelineImpl: Pipeline;
   private readonly performanceManager: PerformanceManager;
@@ -329,6 +334,12 @@ export class Nexus {
       quality: this.qualityManager,
     });
     this.generation = this.generationManager;
+    this.decalManager = new DecalManager({
+      isEngineDisposed: () => this.disposedFlag,
+      resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      textures: this.textureManager,
+    });
+    this.decals = this.decalManager;
     this.registry = new AssetRegistry({
       textures: () => this.textureManager.list(),
       materials: () => this.materialLibrary.list(),
@@ -707,6 +718,7 @@ export class Nexus {
       this.reportError(error);
     }
     this.generationManager.disposeAll();
+    this.decalManager.disposeAll();
 
     const performanceErrors = this.performanceManager.disposeAll();
     for (const error of performanceErrors) {

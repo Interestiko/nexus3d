@@ -69,12 +69,23 @@ interface GeometryFacts {
   invalidNormals: number;
   missingUv: boolean;
   invalidPositions: boolean;
+  hasTangents: boolean;
+  invalidTangents: number;
 }
 
 function geometryFacts(geometry: BufferGeometry): GeometryFacts {
   const position = geometry.getAttribute('position') as BufferAttribute | undefined;
   if (position === undefined) {
-    return { triangles: 0, degenerate: 0, missingNormals: true, invalidNormals: 0, missingUv: true, invalidPositions: true };
+    return {
+      triangles: 0,
+      degenerate: 0,
+      missingNormals: true,
+      invalidNormals: 0,
+      missingUv: true,
+      invalidPositions: true,
+      hasTangents: false,
+      invalidTangents: 0,
+    };
   }
   const index = geometry.index;
   const triangleCount = Math.floor((index !== null ? index.count : position.count) / 3);
@@ -96,6 +107,18 @@ function geometryFacts(geometry: BufferGeometry): GeometryFacts {
       const nz = normal.getZ(i);
       const lengthSq = nx * nx + ny * ny + nz * nz;
       if (!Number.isFinite(lengthSq) || lengthSq < 0.000001) invalidNormals += 1;
+    }
+  }
+  const tangent = geometry.getAttribute('tangent') as BufferAttribute | undefined;
+  let invalidTangents = 0;
+  if (tangent !== undefined) {
+    for (let i = 0; i < tangent.count; i += 1) {
+      const tx = tangent.getX(i);
+      const ty = tangent.getY(i);
+      const tz = tangent.getZ(i);
+      const tw = tangent.itemSize > 3 ? tangent.getW(i) : 1;
+      const lengthSq = tx * tx + ty * ty + tz * tz;
+      if (!Number.isFinite(lengthSq) || !Number.isFinite(tw) || lengthSq < 0.000001) invalidTangents += 1;
     }
   }
   let degenerate = 0;
@@ -132,6 +155,8 @@ function geometryFacts(geometry: BufferGeometry): GeometryFacts {
     invalidNormals,
     missingUv: uv === undefined,
     invalidPositions,
+    hasTangents: tangent !== undefined,
+    invalidTangents,
   };
 }
 
@@ -409,6 +434,13 @@ export class QualityManager implements QualityValidatorApi {
           suggestion: 'Recompute normals and remove degenerate faces.',
         });
       }
+      if (facts.hasTangents && facts.invalidTangents > 0) {
+        add('invalid-tangents', 'normals', 'warning', `Mesh "${mesh.name || 'unnamed'}" has ${facts.invalidTangents} zero-length or non-finite tangents.`, {
+          path: mesh.name,
+          metric: facts.invalidTangents,
+          suggestion: 'Call computeTangents() after UVs and normals are final, or export tangents from the modeling tool.',
+        });
+      }
       if (facts.missingUv) missingUvMeshes += 1;
       if (facts.degenerate > 0) {
         add('degenerate-triangles', 'geometry', facts.degenerate > Math.max(4, facts.triangles * 0.02) ? 'error' : 'warning', `Mesh "${mesh.name || 'unnamed'}" has ${facts.degenerate} near-zero-area triangles.`, {
@@ -433,6 +465,16 @@ export class QualityManager implements QualityValidatorApi {
           textureIds.set(texture.uuid, texture);
         }
       }
+      const usesNormalMap = usable.some((entry) => {
+        const map = (entry as unknown as { normalMap?: unknown }).normalMap;
+        return map !== null && map !== undefined;
+      });
+      if (usesNormalMap && !facts.hasTangents) {
+        add('missing-tangents', 'normals', 'info', `Mesh "${mesh.name || 'unnamed'}" uses a normal map without a tangent attribute.`, {
+          path: mesh.name,
+          suggestion: 'Run nx.assets.optimize() with tangents enabled for imported meshes that rely on normal maps.',
+        });
+      }
       drawCallCount += usable.length > 1 ? usable.length - 1 : 0;
       const skinned = mesh as SkinnedMesh;
       if (skinned.isSkinnedMesh === true) {
@@ -445,6 +487,34 @@ export class QualityManager implements QualityValidatorApi {
             suggestion: 'Bind the mesh with real bone indices and weights.',
           });
         }
+        if (skin !== undefined && weight !== undefined) {
+          const weightCount = Math.min(skin.count, weight.count);
+          let unweighted = 0;
+          let unnormalized = 0;
+          for (let vertex = 0; vertex < weightCount; vertex += 1) {
+            let sum = 0;
+            for (let channel = 0; channel < weight.itemSize; channel += 1) {
+              const value = (weight.array as ArrayLike<number>)[vertex * weight.itemSize + channel] ?? 0;
+              if (Number.isFinite(value) && value > 0) sum += value;
+            }
+            if (sum < 0.0001) unweighted += 1;
+            else if (Math.abs(sum - 1) > 0.05) unnormalized += 1;
+          }
+          if (unweighted > 0) {
+            add('unweighted-vertices', 'skin', 'error', `Skinned mesh "${mesh.name || 'unnamed'}" has ${unweighted} vertices without any bone weight.`, {
+              path: mesh.name,
+              metric: unweighted,
+              suggestion: 'Assign every vertex to at least one bone and export normalized skin weights.',
+            });
+          }
+          if (unnormalized > 0) {
+            add('unnormalized-weights', 'skin', 'warning', `Skinned mesh "${mesh.name || 'unnamed'}" has ${unnormalized} vertices whose weights do not sum to 1.`, {
+              path: mesh.name,
+              metric: unnormalized,
+              suggestion: 'Normalize skin weights before export or run nx.assets.optimize().',
+            });
+          }
+        }
         const skeleton = skinned.skeleton;
         if (skeleton === undefined || skeleton.bones.length === 0) {
           add('invalid-skeleton', 'skin', 'error', `Skinned mesh "${mesh.name || 'unnamed'}" has no skeleton bones.`, {
@@ -452,7 +522,18 @@ export class QualityManager implements QualityValidatorApi {
             suggestion: 'Create a Skeleton with a valid root bone and bind the mesh to it.',
           });
         } else {
-          for (const bone of skeleton.bones) bones.add(bone.uuid);
+          let nonBones = 0;
+          for (const bone of skeleton.bones) {
+            if ((bone as { isBone?: boolean }).isBone !== true) nonBones += 1;
+            bones.add(bone.uuid);
+          }
+          if (nonBones > 0) {
+            add('invalid-skeleton-bones', 'skin', 'error', `Skinned mesh "${mesh.name || 'unnamed'}" has ${nonBones} skeleton entries that are not Bone objects.`, {
+              path: mesh.name,
+              metric: nonBones,
+              suggestion: 'Build skeletons from THREE.Bone instances so skinning matrices stay valid.',
+            });
+          }
         }
       }
     });

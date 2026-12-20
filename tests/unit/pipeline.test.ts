@@ -215,7 +215,7 @@ describe('Pipeline state', () => {
     const before = pipeline.snapshot();
 
     expectNexusError(
-      () => pipeline.configure({ quality: 'ultra' as never }),
+      () => pipeline.configure({ quality: 'extreme' as never }),
       'INVALID_OPTION',
       'pipeline.quality',
     );

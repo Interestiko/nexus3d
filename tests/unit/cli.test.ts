@@ -608,7 +608,7 @@ describe('CLI doctor and inspect', () => {
     expect(capabilities.proceduralTextureTypes).toEqual(['checker', 'gradient', 'noise', 'normal']);
     expect(capabilities.textureWrapModes).toEqual(['repeat', 'clamp']);
     expect(capabilities.maxProceduralTextureSize).toBe(1024);
-    expect(capabilities.qualityPresets).toEqual(['low', 'medium', 'high']);
+    expect(capabilities.qualityPresets).toEqual(['low', 'medium', 'high', 'ultra', 'cinematic']);
 
     const filtered = await cli(
       ['inspect', 'api', '--entry', 'nexus3d/physics', '--kind', 'function', '--search', 'physics', '--json', '--project', root],

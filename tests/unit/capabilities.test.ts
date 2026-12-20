@@ -111,7 +111,7 @@ describe('nx.capabilities', () => {
     expect(snapshot.shaders.customMaterialTypes).toContain('MeshPhysicalMaterial');
     expect(snapshot.shaders.compileReports.status).toBe('supported');
     expect(snapshot.shaders.compileCache.status).toBe('supported');
-    expect(snapshot.postProcessing.qualityPresets).toEqual(['low', 'medium', 'high']);
+    expect(snapshot.postProcessing.qualityPresets).toEqual(['low', 'medium', 'high', 'ultra', 'cinematic']);
     expect(snapshot.postProcessing.effects.map((effect) => effect.name)).toEqual([
       'ao',
       'ssr',
