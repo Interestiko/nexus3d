@@ -25,6 +25,10 @@ export interface LayeredMaterialOptions {
   normalStrength?: number;
   /** Height and normal detail strength from 0 to 4. Default: 1. */
   detail?: number;
+  /** Surface variant name passed to the surface generator, such as `walnut`, `brushed`, `marble`, or `leather`. */
+  variant?: string;
+  /** Grain, brush, weave, and board direction in texture space. Default: 'vertical'. */
+  direction?: 'vertical' | 'horizontal';
 }
 
 /** Internal resolved layered material description. */
@@ -37,6 +41,8 @@ export interface ResolvedLayeredMaterialOptions {
   readonly repeat: readonly [number, number];
   readonly normalStrength: number;
   readonly detail: number;
+  readonly variant: string | undefined;
+  readonly direction: 'vertical' | 'horizontal' | undefined;
   readonly explicitColor: ColorInput | undefined;
   readonly explicitRoughness: number | undefined;
   readonly explicitMetalness: number | undefined;
@@ -123,6 +129,22 @@ export function resolveLayeredMaterialOptions(
       max: 10,
     }),
     detail: readNumber(record.detail, `${path}.detail`, { fallback: 1, min: 0, max: 4 }),
+    variant:
+      record.variant === undefined
+        ? undefined
+        : typeof record.variant === 'string'
+          ? record.variant
+          : (() => {
+              throw invalid(`${path}.variant`, `${path}.variant must be a string.`, 'Pass a supported surface variant name.');
+            })(),
+    direction:
+      record.direction === undefined
+        ? undefined
+        : record.direction === 'vertical' || record.direction === 'horizontal'
+          ? record.direction
+          : (() => {
+              throw invalid(`${path}.direction`, `${path}.direction must be 'vertical' or 'horizontal'.`, 'Pass a supported surface direction.');
+            })(),
     explicitColor: baseRecord.color as ColorInput | undefined,
     explicitRoughness: baseRecord.roughness as number | undefined,
     explicitMetalness: baseRecord.metalness as number | undefined,

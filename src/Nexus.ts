@@ -42,6 +42,7 @@ import { PerformanceManager } from './performance/PerformanceManager.js';
 import type { PerformanceRendererInfo } from './performance/PerformanceManager.js';
 import type { PerformanceApi } from './performance/types.js';
 import { Pipeline } from './pipeline/Pipeline.js';
+import { QUALITY_PROFILES } from './quality/profiles.js';
 import type { PipelineApi, PipelineState, ResolvedPipelineOptions } from './pipeline/types.js';
 import { AssetRegistry } from './registry/AssetRegistry.js';
 import type { AssetRegistryApi } from './registry/types.js';
@@ -211,6 +212,7 @@ export class Nexus {
   private lastTime: number | null = null;
   private inAnimationLoop = false;
   private elapsed = 0;
+  private animationUpdateBacklog = 0;
   private frame = 0;
   private lastFrameInfo: PerformanceRendererInfo | null = null;
   private fallbackNotified = false;
@@ -247,7 +249,10 @@ export class Nexus {
     if (fallbackReason !== null) {
       this.diagnosticsImpl.recordBackendFallback(fallbackReason);
     }
-    this.textureManager = new TextureManager(() => this.disposedFlag);
+    this.textureManager = new TextureManager(
+      () => this.disposedFlag,
+      () => QUALITY_PROFILES[this.pipelineImpl.snapshot().quality].textureScale,
+    );
     this.textures = this.textureManager;
     this.materialLibrary = new MaterialLibrary(
       renderer,
@@ -317,6 +322,21 @@ export class Nexus {
     this.qualityManager = new QualityManager({
       isEngineDisposed: () => this.disposedFlag,
       resolveScene: (scene) => this.sceneManager.resolveScene(scene),
+      getActiveScene: () => {
+        const active = this.sceneManager.active;
+        return active === null ? null : this.sceneManager.resolveScene(active);
+      },
+      getAllScenes: () =>
+        this.sceneManager.list().flatMap((handle) => {
+          try {
+            return [this.sceneManager.resolveScene(handle)];
+          } catch {
+            return [];
+          }
+        }),
+      applyPipelineQuality: (quality) => {
+        this.pipelineImpl.configure({ quality });
+      },
       materials: this.materialLibrary,
     });
     this.quality = this.qualityManager;
@@ -325,6 +345,7 @@ export class Nexus {
       modeling: this.modelingManager,
       environments: this.environmentManager,
       characters: this.characterManager,
+      assets: this.assetManager,
     });
     this.library = this.libraryManager;
     this.generationManager = new GenerationManager({
@@ -587,7 +608,18 @@ export class Nexus {
     this.renderer.info.reset();
     if (!this.disposedFlag) {
       this.worldManager.update(delta);
-      this.characterManager.update(delta);
+      const interval = QUALITY_PROFILES[this.pipelineImpl.snapshot().quality].animationInterval;
+      if (interval <= 0) {
+        this.animationUpdateBacklog = 0;
+        this.characterManager.update(delta);
+      } else {
+        this.animationUpdateBacklog += delta;
+        if (this.animationUpdateBacklog >= interval) {
+          const step = Math.floor(this.animationUpdateBacklog / interval) * interval;
+          this.animationUpdateBacklog -= step;
+          this.characterManager.update(step);
+        }
+      }
     }
     this.sceneManager.updateLods();
     this.animationManager.update(delta);
@@ -717,6 +749,7 @@ export class Nexus {
     for (const error of modelErrors) {
       this.reportError(error);
     }
+    this.libraryManager.clearCustom();
     this.generationManager.disposeAll();
     this.decalManager.disposeAll();
 

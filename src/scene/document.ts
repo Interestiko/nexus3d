@@ -49,6 +49,12 @@ export interface SceneTextureDocument {
   offset: readonly [number, number];
   /** Wrap mode. */
   wrap: TextureWrap;
+  /** UV rotation around the texture center in degrees. Default: 0 when omitted. */
+  rotation?: number;
+  /** Anisotropic filtering level from 1 to 16. Default: 1 when omitted. */
+  anisotropy?: number;
+  /** True to generate mipmaps. Default: true when omitted. */
+  generateMipmaps?: boolean;
 }
 
 /** One material resource of a scene document. */

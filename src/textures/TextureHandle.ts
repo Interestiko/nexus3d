@@ -13,19 +13,16 @@ import {
   UVMapping,
 } from 'three';
 import { NexusError } from '../core/errors.js';
+import { invalid } from '../core/validation.js';
 import { generateProceduralData } from './procedural.js';
 import type { ResolvedProceduralTextureOptions } from './procedural.js';
-import type { ProceduralTextureType, TextureWrap } from './types.js';
-import type { ResolvedTextureLoadOptions } from './validation.js';
+import type { ProceduralTextureType, TextureSettings } from './types.js';
+import type { ResolvedTextureLoadOptions, TextureTransform } from './validation.js';
+import { readTextureSettings } from './validation.js';
 
+export type { TextureTransform } from './validation.js';
 export type TextureRole = 'color' | 'data';
 type ViewKey = TextureRole | 'environment';
-
-export interface TextureTransform {
-  repeat: readonly [number, number];
-  offset: readonly [number, number];
-  wrap: TextureWrap;
-}
 
 /** Owns the Three.js texture views for one logical texture handle. */
 export class TextureHandle {
@@ -34,7 +31,7 @@ export class TextureHandle {
   readonly source: 'procedural' | 'loaded';
   private readonly widthValue: number;
   private readonly heightValue: number;
-  private readonly transform: TextureTransform;
+  private transform: TextureTransform;
   private readonly proceduralOptions: ResolvedProceduralTextureOptions | null;
   private readonly proceduralType: ProceduralTextureType | null;
   private readonly sourceUrl: string | null;
@@ -107,7 +104,14 @@ export class TextureHandle {
       options.name ?? id,
       options.width,
       options.height,
-      { repeat: options.repeat, offset: options.offset, wrap: options.wrap },
+      {
+        repeat: options.repeat,
+        offset: options.offset,
+        wrap: options.wrap,
+        rotation: options.rotation,
+        anisotropy: options.anisotropy,
+        generateMipmaps: options.generateMipmaps,
+      },
       'procedural',
       options,
       data,
@@ -132,7 +136,14 @@ export class TextureHandle {
       name,
       width,
       height,
-      { repeat: options.repeat, offset: options.offset, wrap: options.wrap },
+      {
+        repeat: options.repeat,
+        offset: options.offset,
+        wrap: options.wrap,
+        rotation: options.rotation,
+        anisotropy: options.anisotropy,
+        generateMipmaps: options.generateMipmaps,
+      },
       'loaded',
       null,
       null,
@@ -151,7 +162,10 @@ export class TextureHandle {
     readonly url: string | null;
     readonly repeat: readonly [number, number];
     readonly offset: readonly [number, number];
-    readonly wrap: TextureWrap;
+    readonly wrap: TextureTransform['wrap'];
+    readonly rotation: number;
+    readonly anisotropy: number;
+    readonly generateMipmaps: boolean;
   } {
     return {
       source: this.source,
@@ -162,6 +176,9 @@ export class TextureHandle {
       repeat: this.transform.repeat,
       offset: this.transform.offset,
       wrap: this.transform.wrap,
+      rotation: this.transform.rotation,
+      anisotropy: this.transform.anisotropy,
+      generateMipmaps: this.transform.generateMipmaps,
     };
   }
 
@@ -180,6 +197,36 @@ export class TextureHandle {
 
   get disposed(): boolean {
     return this.disposedFlag;
+  }
+
+  get settings(): TextureSettings {
+    return {
+      repeat: [this.transform.repeat[0], this.transform.repeat[1]],
+      offset: [this.transform.offset[0], this.transform.offset[1]],
+      rotation: this.transform.rotation,
+      anisotropy: this.transform.anisotropy,
+      generateMipmaps: this.transform.generateMipmaps,
+      wrap: this.transform.wrap,
+    };
+  }
+
+  configure(options: Partial<TextureSettings>): this {
+    this.assertAlive();
+    if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+      throw invalid('texture', 'texture must be an object of texture settings.', 'Pass repeat, offset, rotation, anisotropy, generateMipmaps, or wrap.');
+    }
+    const merged = {
+      repeat: this.transform.repeat,
+      offset: this.transform.offset,
+      wrap: this.transform.wrap,
+      rotation: this.transform.rotation,
+      anisotropy: this.transform.anisotropy,
+      generateMipmaps: this.transform.generateMipmaps,
+      ...options,
+    } as Record<string, unknown>;
+    this.transform = readTextureSettings(merged, 'texture');
+    for (const [key, view] of this.views) this.applyTransform(view, key === 'environment');
+    return this;
   }
 
   /** @internal Returns the native texture configured for a material slot role. */
@@ -229,6 +276,11 @@ export class TextureHandle {
       view.mapping = isEnvironment ? EquirectangularReflectionMapping : UVMapping;
       view.wrapS = wrap;
       view.wrapT = wrap;
+      view.mapping = isEnvironment ? EquirectangularReflectionMapping : UVMapping;
+      view.anisotropy = this.transform.anisotropy;
+      view.generateMipmaps = isEnvironment ? false : this.transform.generateMipmaps;
+      view.minFilter = isEnvironment || !this.transform.generateMipmaps ? LinearFilter : LinearMipmapLinearFilter;
+      view.magFilter = LinearFilter;
     } else {
       if (this.proceduralData === null) {
         throw new Error('Nexus3D texture data is not available.');
@@ -242,8 +294,8 @@ export class TextureHandle {
       );
       texture.name = `${this.name}${this.proceduralType !== null ? `-${this.proceduralType}` : ''}`;
       texture.flipY = false;
-      texture.generateMipmaps = !isEnvironment;
-      texture.minFilter = isEnvironment ? LinearFilter : LinearMipmapLinearFilter;
+      texture.generateMipmaps = isEnvironment ? false : this.transform.generateMipmaps;
+      texture.minFilter = isEnvironment || !this.transform.generateMipmaps ? LinearFilter : LinearMipmapLinearFilter;
       texture.magFilter = LinearFilter;
       texture.colorSpace = colorSpace;
       texture.mapping = isEnvironment ? EquirectangularReflectionMapping : UVMapping;
@@ -252,10 +304,25 @@ export class TextureHandle {
       view = texture;
     }
 
-    view.repeat.set(this.transform.repeat[0], this.transform.repeat[1]);
-    view.offset.set(this.transform.offset[0], this.transform.offset[1]);
+    this.applyTransform(view, isEnvironment);
     view.needsUpdate = true;
     return view;
+  }
+
+  private applyTransform(view: Texture, isEnvironment: boolean): void {
+    view.repeat.set(this.transform.repeat[0], this.transform.repeat[1]);
+    view.offset.set(this.transform.offset[0], this.transform.offset[1]);
+    view.center.set(0.5, 0.5);
+    view.rotation = (this.transform.rotation * Math.PI) / 180;
+    view.wrapS = this.transform.wrap === 'clamp' ? ClampToEdgeWrapping : RepeatWrapping;
+    view.wrapT = view.wrapS;
+    view.anisotropy = this.transform.anisotropy;
+    if (!isEnvironment) {
+      view.generateMipmaps = this.transform.generateMipmaps;
+      view.minFilter = this.transform.generateMipmaps ? LinearMipmapLinearFilter : LinearFilter;
+      view.magFilter = LinearFilter;
+    }
+    view.needsUpdate = true;
   }
 
   private assertAlive(): void {

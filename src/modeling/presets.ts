@@ -378,7 +378,7 @@ const buildDesk: PresetBuilder = (builder, options) => {
     const padD = Math.min(0.36, d * 0.44);
     const padX = 0.06;
     const padZ = d * 0.14;
-    box(k, [padW, 0.006, padD], [padX, h + 0.003, padZ], 'dark', 0.004, undefined, 'writing-pad');
+    box(k, [padW, 0.006, padD], [padX, h + 0.003, padZ], 'leather', 0.004, undefined, 'writing-pad');
     const padY = h + 0.0065;
     const halfW = padW / 2 - 0.016;
     const halfD = padD / 2 - 0.016;
@@ -1556,7 +1556,7 @@ export const PRESET_INFO: Record<ModelPreset, ModelPresetInfo> = {
     description: 'Plank-top desk with a three-drawer pedestal, steel legs, cable grommet, and drawer hardware.',
     tags: ['furniture', 'office', 'wood', 'desk'],
     defaultSize: [1.6, 0.78, 0.8],
-    materialSlots: ['wood', 'dark', 'metal', 'accent'],
+    materialSlots: ['wood', 'leather', 'dark', 'metal', 'accent'],
     variants: ['executive', 'compact'],
   },
   chair: {

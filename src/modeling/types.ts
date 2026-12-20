@@ -10,6 +10,7 @@ export type QualityProfile = 'standard' | 'high' | 'ultra' | 'cinematic';
 export type ModelMaterialKey =
   | 'wood'
   | 'metal'
+  | 'leather'
   | 'dark'
   | 'accent'
   | 'emissive'

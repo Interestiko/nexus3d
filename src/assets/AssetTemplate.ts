@@ -7,7 +7,7 @@ import type { MaterialLibrary } from '../materials/MaterialLibrary.js';
 import type { NexusMaterial } from '../materials/types.js';
 import type { Scene } from '../scene/Scene.js';
 import { AssetInstance } from './AssetInstance.js';
-import type { AssetFormat, AssetStats, NexusAssetInstance } from './types.js';
+import type { AssetFormat, AssetImportWarning, AssetStats, NexusAssetInstance } from './types.js';
 import type { ResolvedAssetInstantiateOptions } from './validation.js';
 
 export interface AssetTemplateContext {
@@ -23,6 +23,9 @@ export interface AssetTemplateInfo {
   readonly bytes: number;
   readonly url: string;
   readonly name: string;
+  readonly extensionsUsed?: readonly string[];
+  readonly extensionsRequired?: readonly string[];
+  readonly warnings?: readonly AssetImportWarning[];
 }
 
 interface NativeResourceSet {
@@ -179,6 +182,9 @@ export class AssetTemplate {
   readonly materials: readonly NexusMaterial[];
   readonly animations: readonly AnimationClip[];
   readonly animationNames: readonly string[];
+  readonly extensionsUsed: readonly string[];
+  readonly extensionsRequired: readonly string[];
+  readonly warnings: readonly AssetImportWarning[];
   readonly root: Group;
   private readonly geometries: Set<BufferGeometry>;
   private readonly textures: Set<Texture>;
@@ -214,6 +220,9 @@ export class AssetTemplate {
     this.passiveMaterials = passiveMaterials;
     this.animations = animations;
     this.animationNames = animationNames;
+    this.extensionsUsed = Object.freeze([...(info.extensionsUsed ?? [])]);
+    this.extensionsRequired = Object.freeze([...(info.extensionsRequired ?? [])]);
+    this.warnings = Object.freeze((info.warnings ?? []).map((warning) => ({ ...warning })));
     this.statsValue = stats;
     this.context = context;
   }

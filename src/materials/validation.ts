@@ -59,6 +59,8 @@ export interface ResolvedMaterialOptions {
   map?: TextureHandle;
   normalMap?: TextureHandle;
   normalScale: readonly [number, number];
+  bumpMap?: TextureHandle;
+  bumpScale: number;
   roughnessMap?: TextureHandle;
   metalnessMap?: TextureHandle;
   emissiveMap?: TextureHandle;
@@ -70,6 +72,18 @@ export interface ResolvedMaterialOptions {
   alphaMap?: TextureHandle;
   transmissionMap?: TextureHandle;
   thicknessMap?: TextureHandle;
+  clearcoatMap?: TextureHandle;
+  clearcoatRoughnessMap?: TextureHandle;
+  clearcoatNormalMap?: TextureHandle;
+  clearcoatNormalScale: readonly [number, number];
+  sheenColorMap?: TextureHandle;
+  sheenRoughnessMap?: TextureHandle;
+  specularIntensityMap?: TextureHandle;
+  specularColorMap?: TextureHandle;
+  iridescenceMap?: TextureHandle;
+  iridescenceThicknessMap?: TextureHandle;
+  anisotropyMap?: TextureHandle;
+  anisotropyRotation: number;
   transmission: number;
   thickness: number;
   ior: number;
@@ -110,11 +124,14 @@ const BASE_MATERIAL: Readonly<ResolvedMaterialOptions> = {
   depthWrite: true,
   side: 'front',
   normalScale: [1, 1],
+  bumpScale: 1,
   displacementScale: 1,
   displacementBias: 0,
   aoMapIntensity: 1,
   transmission: 0,
   thickness: 0,
+  clearcoatNormalScale: [1, 1],
+  anisotropyRotation: 0,
   ior: 1.5,
   attenuationColor: '#ffffff',
   attenuationDistance: Number.POSITIVE_INFINITY,
@@ -262,6 +279,30 @@ const PRESETS: Record<MaterialPreset, PresetDefinition> = {
   },
 };
 
+const MATERIAL_TEXTURE_KEYS = [
+  'map',
+  'normalMap',
+  'bumpMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'displacementMap',
+  'aoMap',
+  'alphaMap',
+  'transmissionMap',
+  'thicknessMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
+] as const;
+
 const PHYSICAL_ONLY_FIELDS = [
   'transmission',
   'thickness',
@@ -277,9 +318,21 @@ const PHYSICAL_ONLY_FIELDS = [
   'specularColor',
   'iridescence',
   'anisotropy',
+  'anisotropyRotation',
   'dispersion',
+  'clearcoatNormalScale',
   'transmissionMap',
   'thicknessMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
 ] as const;
 
 function readTexture(value: unknown, path: string): TextureHandle | undefined {
@@ -439,6 +492,12 @@ export function validateMaterialOptions(
     map: readTexture(record.map, `${path}.map`),
     normalMap: readTexture(record.normalMap, `${path}.normalMap`),
     normalScale: readNormalScale(record.normalScale, `${path}.normalScale`),
+    bumpMap: readTexture(record.bumpMap, `${path}.bumpMap`),
+    bumpScale: readNumber(record.bumpScale, `${path}.bumpScale`, {
+      fallback: base.bumpScale,
+      min: 0,
+      max: 10,
+    }),
     roughnessMap: readTexture(record.roughnessMap, `${path}.roughnessMap`),
     metalnessMap: readTexture(record.metalnessMap, `${path}.metalnessMap`),
     emissiveMap: readTexture(record.emissiveMap, `${path}.emissiveMap`),
@@ -462,6 +521,22 @@ export function validateMaterialOptions(
     alphaMap: readTexture(record.alphaMap, `${path}.alphaMap`),
     transmissionMap: readTexture(record.transmissionMap, `${path}.transmissionMap`),
     thicknessMap: readTexture(record.thicknessMap, `${path}.thicknessMap`),
+    clearcoatMap: readTexture(record.clearcoatMap, `${path}.clearcoatMap`),
+    clearcoatRoughnessMap: readTexture(record.clearcoatRoughnessMap, `${path}.clearcoatRoughnessMap`),
+    clearcoatNormalMap: readTexture(record.clearcoatNormalMap, `${path}.clearcoatNormalMap`),
+    clearcoatNormalScale: readNormalScale(record.clearcoatNormalScale, `${path}.clearcoatNormalScale`),
+    sheenColorMap: readTexture(record.sheenColorMap, `${path}.sheenColorMap`),
+    sheenRoughnessMap: readTexture(record.sheenRoughnessMap, `${path}.sheenRoughnessMap`),
+    specularIntensityMap: readTexture(record.specularIntensityMap, `${path}.specularIntensityMap`),
+    specularColorMap: readTexture(record.specularColorMap, `${path}.specularColorMap`),
+    iridescenceMap: readTexture(record.iridescenceMap, `${path}.iridescenceMap`),
+    iridescenceThicknessMap: readTexture(record.iridescenceThicknessMap, `${path}.iridescenceThicknessMap`),
+    anisotropyMap: readTexture(record.anisotropyMap, `${path}.anisotropyMap`),
+    anisotropyRotation: readNumber(record.anisotropyRotation, `${path}.anisotropyRotation`, {
+      fallback: base.anisotropyRotation,
+      min: -360,
+      max: 360,
+    }),
     transmission: readNumber(record.transmission, `${path}.transmission`, {
       fallback: base.transmission,
       min: 0,
@@ -531,18 +606,7 @@ export function validateMaterialOptions(
   };
 
   // Keep undefined texture fields out of the resolved object so cache keys stay small.
-  for (const key of [
-    'map',
-    'normalMap',
-    'roughnessMap',
-    'metalnessMap',
-    'emissiveMap',
-    'displacementMap',
-    'aoMap',
-    'alphaMap',
-    'transmissionMap',
-    'thicknessMap',
-  ] as const) {
+  for (const key of MATERIAL_TEXTURE_KEYS) {
     if (resolved[key] === undefined) delete resolved[key];
   }
 
@@ -566,6 +630,7 @@ export function materialOptionsFromResolved(resolved: ResolvedMaterialOptions): 
     depthWrite: resolved.depthWrite,
     side: resolved.side,
     normalScale: [resolved.normalScale[0], resolved.normalScale[1]],
+    bumpScale: resolved.bumpScale,
     displacementScale: resolved.displacementScale,
     displacementBias: resolved.displacementBias,
     aoMapIntensity: resolved.aoMapIntensity,
@@ -580,6 +645,8 @@ export function materialOptionsFromResolved(resolved: ResolvedMaterialOptions): 
     }
     options.clearcoat = resolved.clearcoat;
     options.clearcoatRoughness = resolved.clearcoatRoughness;
+    options.clearcoatNormalScale = [resolved.clearcoatNormalScale[0], resolved.clearcoatNormalScale[1]];
+    options.anisotropyRotation = resolved.anisotropyRotation;
     options.sheen = resolved.sheen;
     options.sheenColor = resolved.sheenColor;
     options.sheenRoughness = resolved.sheenRoughness;
@@ -592,18 +659,7 @@ export function materialOptionsFromResolved(resolved: ResolvedMaterialOptions): 
   if (resolved.type === 'subsurface') {
     options.subsurface = { ...resolved.subsurface };
   }
-  for (const key of [
-    'map',
-    'normalMap',
-    'roughnessMap',
-    'metalnessMap',
-    'emissiveMap',
-    'displacementMap',
-    'aoMap',
-    'alphaMap',
-    'transmissionMap',
-    'thicknessMap',
-  ] as const) {
+  for (const key of MATERIAL_TEXTURE_KEYS) {
     const texture = resolved[key];
     if (texture !== undefined) options[key] = texture;
   }
@@ -630,6 +686,8 @@ export function serializeMaterialOptions(options: ResolvedMaterialOptions): stri
     map: textureId(options.map),
     normalMap: textureId(options.normalMap),
     normalScale: options.normalScale,
+    bumpMap: textureId(options.bumpMap),
+    bumpScale: options.bumpScale,
     roughnessMap: textureId(options.roughnessMap),
     metalnessMap: textureId(options.metalnessMap),
     emissiveMap: textureId(options.emissiveMap),
@@ -641,6 +699,18 @@ export function serializeMaterialOptions(options: ResolvedMaterialOptions): stri
     alphaMap: textureId(options.alphaMap),
     transmissionMap: textureId(options.transmissionMap),
     thicknessMap: textureId(options.thicknessMap),
+    clearcoatMap: textureId(options.clearcoatMap),
+    clearcoatRoughnessMap: textureId(options.clearcoatRoughnessMap),
+    clearcoatNormalMap: textureId(options.clearcoatNormalMap),
+    clearcoatNormalScale: options.clearcoatNormalScale,
+    sheenColorMap: textureId(options.sheenColorMap),
+    sheenRoughnessMap: textureId(options.sheenRoughnessMap),
+    specularIntensityMap: textureId(options.specularIntensityMap),
+    specularColorMap: textureId(options.specularColorMap),
+    iridescenceMap: textureId(options.iridescenceMap),
+    iridescenceThicknessMap: textureId(options.iridescenceThicknessMap),
+    anisotropyMap: textureId(options.anisotropyMap),
+    anisotropyRotation: options.anisotropyRotation,
     transmission: options.transmission,
     thickness: options.thickness,
     ior: options.ior,

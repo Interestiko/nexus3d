@@ -14,6 +14,9 @@ export interface ResolvedProceduralTextureOptions {
   repeat: readonly [number, number];
   offset: readonly [number, number];
   wrap: 'repeat' | 'clamp';
+  rotation: number;
+  anisotropy: number;
+  generateMipmaps: boolean;
 }
 
 function colorBytes(value: ColorInput): [number, number, number] {

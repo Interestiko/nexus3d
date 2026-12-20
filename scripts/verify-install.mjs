@@ -948,7 +948,7 @@ async function main() {
         !Array.isArray(mcpSchema.geometryTypes) ||
         mcpSchema.templates?.minimal === undefined ||
         !Array.isArray(mcpSchema.materialTextureSlots) ||
-        mcpSchema.materialTextureSlots.length !== 10
+        mcpSchema.materialTextureSlots.length !== 21
       ) {
         fail(`${app.name} project mcp scene-schema resource is incomplete.`);
       }

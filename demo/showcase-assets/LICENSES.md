@@ -55,6 +55,7 @@ writes binary glTF 2.0 files with an internal GLB writer and no external tools.
 | `models/generated/showcase-bay-shuttle.glb` | 1,640 | 5 | Bay: landing craft on the pad | Faceted hull, wings, canopy, landing skids, engine glow with `KHR_materials_emissive_strength` |
 | `models/generated/showcase-bay-reactor.glb` | 5,408 | 3 | Bay: reactor on the back wall | Ring frame, core, fins, cyan emissive strips, pulses via a point light |
 | `models/generated/showcase-boat.glb` | 244 | 4 | Landscape: sailboat on the lake | Faceted hull, deck, mast, sail, boom |
+| `models/generated/benchmark-technician.glb` | 2,484 | 7 | Visual benchmark: imported character | 19-joint skin, 8 skinned primitives, 1,430 vertices, vertex colors, tangents, 2 morph targets, 4 animation clips; generator `scripts/generate-benchmark-character.mjs` |
 
 ## Procedural geometry and materials (project code)
 

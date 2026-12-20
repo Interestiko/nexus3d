@@ -3,6 +3,9 @@ import type { Object3D } from 'three';
 import { NexusError } from '../core/errors.js';
 import { assertRecord, invalid, readBoolean, readEnum, readNumber } from '../core/readers.js';
 import type { Vec3 } from '../core/types.js';
+import type { QualityPreset } from '../pipeline/types.js';
+import { QUALITY_PROFILE_NAMES, QUALITY_PROFILES } from './profiles.js';
+import type { QualityProfileApplyOptions, QualityProfileApplyReport, QualityProfileSpec } from './profiles.js';
 import { isMaterialHandle } from '../materials/MaterialHandle.js';
 import type { MaterialLibrary } from '../materials/MaterialLibrary.js';
 import type { Scene } from '../scene/Scene.js';
@@ -20,9 +23,13 @@ import type {
 } from './types.js';
 
 /** @internal Dependencies for the quality validator. */
+/** @internal Dependencies for the quality validator. */
 export interface QualityManagerOptions {
   readonly isEngineDisposed: () => boolean;
   readonly resolveScene: (scene: NexusScene) => Scene;
+  readonly getActiveScene?: () => Scene | null;
+  readonly getAllScenes?: () => readonly Scene[];
+  readonly applyPipelineQuality?: (quality: QualityPreset) => void;
   readonly materials: MaterialLibrary;
 }
 
@@ -296,15 +303,108 @@ export class QualityManager implements QualityValidatorApi {
   private readonly isEngineDisposed: () => boolean;
   private readonly resolveScene: (scene: NexusScene) => Scene;
   private readonly materials: MaterialLibrary;
+  private readonly getActiveScene: () => Scene | null;
+  private readonly getAllScenes: () => readonly Scene[];
+  private readonly applyPipelineQuality: (quality: QualityPreset) => void;
 
   constructor(options: QualityManagerOptions) {
     this.isEngineDisposed = options.isEngineDisposed;
     this.resolveScene = options.resolveScene;
     this.materials = options.materials;
+    this.getActiveScene = options.getActiveScene ?? (() => null);
+    this.getAllScenes = options.getAllScenes ?? (() => []);
+    this.applyPipelineQuality = options.applyPipelineQuality ?? (() => undefined);
   }
 
   categories(): readonly AssetCategory[] {
     return CATEGORIES;
+  }
+
+  profiles(): readonly QualityProfileSpec[] {
+    return QUALITY_PROFILE_NAMES.map((name) => ({ ...QUALITY_PROFILES[name] }));
+  }
+
+  applyProfile(profile: QualityPreset, options?: QualityProfileApplyOptions): QualityProfileApplyReport {
+    if (this.isEngineDisposed()) {
+      throw new NexusError('DISPOSED', 'This Nexus3D instance is disposed.', {
+        hint: 'Create a new instance with createNexus().',
+      });
+    }
+    if (typeof profile !== 'string' || !QUALITY_PROFILE_NAMES.includes(profile)) {
+      throw invalid(
+        'quality.applyProfile.profile',
+        `quality.applyProfile.profile must be one of: ${QUALITY_PROFILE_NAMES.join(', ')}.`,
+        'Pass low, medium, high, ultra, or cinematic.',
+      );
+    }
+    const record = options === undefined ? {} : assertRecord(options, 'quality.applyProfile');
+    const spec = QUALITY_PROFILES[profile];
+    const updateShadows = readBoolean(record.shadows, 'quality.applyProfile.shadows', true);
+    const updateLods = readBoolean(record.lods, 'quality.applyProfile.lods', true);
+    let reportScene: Scene | null;
+    let scenes: Scene[];
+    if (record.scene !== undefined) {
+      if (record.scene === null || typeof record.scene !== 'object') {
+        throw invalid('quality.applyProfile.scene', 'quality.applyProfile.scene must be a scene handle from nx.scenes.create().', 'Pass a scene or omit scene to update all live scenes.');
+      }
+      const resolved = this.resolveScene(record.scene as NexusScene);
+      scenes = resolved.disposed ? [] : [resolved];
+      reportScene = resolved.disposed ? null : resolved;
+    } else {
+      const active = this.getActiveScene();
+      scenes = this.getAllScenes().filter((entry) => !entry.disposed);
+      if (active !== null && !active.disposed && !scenes.includes(active)) scenes.push(active);
+      reportScene = active !== null && !active.disposed ? active : scenes[0] ?? null;
+    }
+    this.applyPipelineQuality(profile);
+    let lightsUpdated = 0;
+    let lodsUpdated = 0;
+    for (const scene of scenes) {
+      if (updateShadows) {
+        scene.nativeScene.traverse((object) => {
+          const light = object as unknown as {
+            isLight?: boolean;
+            castShadow?: boolean;
+            shadow?: { mapSize?: { set(x: number, y: number): void }; map?: { dispose(): void } | null };
+          };
+          if (light.isLight !== true || light.castShadow !== true) return;
+          const shadow = light.shadow;
+          if (shadow === undefined || shadow.mapSize === undefined) return;
+          if (shadow.map !== null && shadow.map !== undefined) {
+            try {
+              shadow.map.dispose();
+            } catch {
+              // A shadow map that is already released must not stop the profile change.
+            }
+          }
+          shadow.map = null;
+          shadow.mapSize.set(spec.shadowMapSize, spec.shadowMapSize);
+          lightsUpdated += 1;
+        });
+      }
+      if (updateLods) {
+        for (const lod of scene.lods.list()) {
+          if ((lod as { disposed?: boolean }).disposed === true) continue;
+          lod.setDistanceScale(spec.lodDistanceScale);
+          lodsUpdated += 1;
+        }
+      }
+    }
+    const scene = reportScene;
+    return {
+      profile: spec.profile,
+      pipelineQuality: spec.profile,
+      renderScale: spec.renderScale,
+      bloomResolutionScale: spec.bloomResolutionScale,
+      shadowMapSize: spec.shadowMapSize,
+      lightsUpdated,
+      lodDistanceScale: spec.lodDistanceScale,
+      lodsUpdated,
+      textureScale: spec.textureScale,
+      geometryProfile: spec.geometryProfile,
+      animationInterval: spec.animationInterval,
+      sceneId: scene !== null && !scene.disposed ? scene.id : null,
+    };
   }
 
   validate(options: AssetQualityOptions): QualityReport {

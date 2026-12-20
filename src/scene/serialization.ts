@@ -99,6 +99,32 @@ const MATERIAL_TEXTURE_SLOTS = [
   'alphaMap',
   'transmissionMap',
   'thicknessMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
+  'bumpMap',
+] as const;
+
+const PHYSICAL_TEXTURE_SLOTS = [
+  'transmissionMap',
+  'thicknessMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
 ] as const;
 
 const MATERIAL_COLOR_FIELDS = [
@@ -188,6 +214,9 @@ interface PlanTexture {
   repeat: readonly [number, number];
   offset: readonly [number, number];
   wrap: TextureWrap;
+  rotation: number;
+  anisotropy: number;
+  generateMipmaps: boolean;
 }
 
 interface PlanMaterial {
@@ -644,7 +673,15 @@ export function analyzeSceneDocument(
           integer: true,
         });
         const loadOptions = validateTextureLoadOptions(
-          { name: identity.name, repeat: record.repeat, offset: record.offset, wrap: record.wrap },
+          {
+            name: identity.name,
+            repeat: record.repeat,
+            offset: record.offset,
+            wrap: record.wrap,
+            ...(record.rotation !== undefined ? { rotation: record.rotation } : {}),
+            ...(record.anisotropy !== undefined ? { anisotropy: record.anisotropy } : {}),
+            ...(record.generateMipmaps !== undefined ? { generateMipmaps: record.generateMipmaps } : {}),
+          },
           path,
         );
         let procedural: ProceduralTextureOptions | null = null;
@@ -662,6 +699,15 @@ export function analyzeSceneDocument(
             `${path}.procedural`,
           );
           delete (procedural as { name?: string }).name;
+          procedural = {
+            ...procedural,
+            repeat: loadOptions.repeat,
+            offset: loadOptions.offset,
+            wrap: loadOptions.wrap,
+            rotation: loadOptions.rotation,
+            anisotropy: loadOptions.anisotropy,
+            generateMipmaps: loadOptions.generateMipmaps,
+          };
         } else {
           if (record.procedural !== null) {
             throw invalid(
@@ -691,7 +737,10 @@ export function analyzeSceneDocument(
           repeat: loadOptions.repeat,
           offset: loadOptions.offset,
           wrap: loadOptions.wrap,
-        });
+          rotation: loadOptions.rotation,
+          anisotropy: loadOptions.anisotropy,
+          generateMipmaps: loadOptions.generateMipmaps,
+        } as PlanTexture);
       } catch (error) {
         issues.push(errorFromException(error, 'invalid-field', path));
       }
@@ -771,7 +820,7 @@ export function analyzeSceneDocument(
             }
             const textureId = readString(target, `${path}.textures.${slot}`);
             if (
-              (slot === 'transmissionMap' || slot === 'thicknessMap') &&
+              (PHYSICAL_TEXTURE_SLOTS as readonly string[]).includes(slot) &&
               resolvedOptions.type === 'standard'
             ) {
               throw invalid(
@@ -1419,6 +1468,9 @@ export function buildSceneDocument(scene: Scene): BuildResult {
         repeat: [procedural.repeat[0], procedural.repeat[1]],
         offset: [procedural.offset[0], procedural.offset[1]],
         wrap: procedural.wrap,
+        rotation: procedural.rotation,
+        anisotropy: procedural.anisotropy,
+        generateMipmaps: procedural.generateMipmaps,
       };
       textures.push({
         id,
@@ -1431,6 +1483,9 @@ export function buildSceneDocument(scene: Scene): BuildResult {
         repeat: [info.repeat[0], info.repeat[1]],
         offset: [info.offset[0], info.offset[1]],
         wrap: info.wrap,
+        rotation: info.rotation,
+        anisotropy: info.anisotropy,
+        generateMipmaps: info.generateMipmaps,
       });
     } else {
       if (info.url === null) {
@@ -1454,6 +1509,9 @@ export function buildSceneDocument(scene: Scene): BuildResult {
         repeat: [info.repeat[0], info.repeat[1]],
         offset: [info.offset[0], info.offset[1]],
         wrap: info.wrap,
+        rotation: info.rotation,
+        anisotropy: info.anisotropy,
+        generateMipmaps: info.generateMipmaps,
       });
     }
     return id;
@@ -2072,7 +2130,16 @@ export async function deserializeSceneDocument(
       }
       let handle: NexusTexture;
       if (texture.source === 'procedural' && texture.procedural !== null) {
-        const options = { ...texture.procedural, name: texture.name };
+        const options = {
+          ...texture.procedural,
+          name: texture.name,
+          repeat: texture.repeat,
+          offset: texture.offset,
+          wrap: texture.wrap,
+          rotation: texture.rotation ?? texture.procedural.rotation,
+          anisotropy: texture.anisotropy ?? texture.procedural.anisotropy,
+          generateMipmaps: texture.generateMipmaps ?? texture.procedural.generateMipmaps,
+        };
         handle = textureProvider.create(options);
       } else {
         handle = await textureProvider.load(texture.url ?? '', {
@@ -2080,6 +2147,9 @@ export async function deserializeSceneDocument(
           repeat: texture.repeat,
           offset: texture.offset,
           wrap: texture.wrap,
+          ...(texture.rotation !== undefined ? { rotation: texture.rotation } : {}),
+          ...(texture.anisotropy !== undefined ? { anisotropy: texture.anisotropy } : {}),
+          ...(texture.generateMipmaps !== undefined ? { generateMipmaps: texture.generateMipmaps } : {}),
         });
       }
       createdTextures.push(handle as unknown as { dispose(): void; disposed: boolean });

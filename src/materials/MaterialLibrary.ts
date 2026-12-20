@@ -47,6 +47,7 @@ export interface MaterialCompileContext {
 const MATERIAL_MAP_FIELDS = [
   'map',
   'normalMap',
+  'bumpMap',
   'roughnessMap',
   'metalnessMap',
   'emissiveMap',
@@ -55,6 +56,16 @@ const MATERIAL_MAP_FIELDS = [
   'alphaMap',
   'transmissionMap',
   'thicknessMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
 ] as const;
 
 function materialValidationIssue(error: unknown): MaterialValidationIssue {
@@ -183,6 +194,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
       seed: resolved.seed,
       repeat: resolved.repeat,
       detail: resolved.detail,
+      variant: resolved.variant,
+      direction: resolved.direction,
       layers: resolved.layers,
     });
     try {

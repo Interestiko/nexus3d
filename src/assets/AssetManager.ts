@@ -15,10 +15,11 @@ import { AssetTemplate, collectGltfResources, disposeGltfResources } from './Ass
 import type { AssetTemplateContext, AssetTemplateInfo } from './AssetTemplate.js';
 import { inspectAssetTemplate, optimizeAssetTemplate, validateAssetTemplate } from './AssetTools.js';
 import { invalid } from '../core/readers.js';
-import { inspectGltfBytes, toAssetDownloadError, toAssetParseError } from './gltfInspect.js';
+import { SUPPORTED_GLTF_EXTENSIONS, inspectGltfBytes, toAssetDownloadError, toAssetParseError } from './gltfInspect.js';
 import type { InspectedAsset } from './gltfInspect.js';
 import type {
   AssetDecoderPaths,
+  AssetImportWarning,
   AssetInspection,
   AssetLoadOptions,
   AssetManagerApi,
@@ -188,6 +189,49 @@ function assetNameFromUrl(url: string): string {
     // Fall through to a stable name for data and blob URLs.
   }
   return 'asset';
+}
+
+interface CollectedImportWarnings {
+  readonly extensionsUsed: readonly string[];
+  readonly extensionsRequired: readonly string[];
+  readonly warnings: readonly AssetImportWarning[];
+}
+
+/** Collects non-fatal import warnings for glTF extensions the loader cannot fully preserve. */
+function collectImportWarnings(json: Record<string, unknown>): CollectedImportWarnings {
+  const stringList = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  const extensionsUsed = stringList(json.extensionsUsed);
+  const extensionsRequired = stringList(json.extensionsRequired);
+  const warnings: AssetImportWarning[] = [];
+  for (const extension of extensionsUsed) {
+    if (SUPPORTED_GLTF_EXTENSIONS.includes(extension)) continue;
+    warnings.push({
+      code: 'unsupported-extension',
+      extension,
+      message: `The asset uses glTF extension "${extension}", which this loader does not implement. Data that belongs only to this extension is ignored.`,
+      suggestion: 'Remove the extension or convert the asset to supported glTF features before export.',
+    });
+  }
+  const rawMaterials = Array.isArray(json.materials) ? json.materials : [];
+  rawMaterials.forEach((entry, index) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return;
+    const material = entry as Record<string, unknown>;
+    const extensions = material.extensions;
+    if (extensions === null || typeof extensions !== 'object' || Array.isArray(extensions)) return;
+    const materialName = typeof material.name === 'string' && material.name.length > 0 ? material.name : `materials[${index}]`;
+    for (const extension of Object.keys(extensions as Record<string, unknown>)) {
+      if (SUPPORTED_GLTF_EXTENSIONS.includes(extension)) continue;
+      if (!extension.startsWith('KHR_materials_') && !extension.startsWith('EXT_materials_')) continue;
+      warnings.push({
+        code: 'unsupported-material-extension',
+        extension,
+        message: `Material "${materialName}" uses unsupported material extension "${extension}". Those material properties are not preserved.`,
+        suggestion: 'Bake the material properties into core glTF PBR channels or a supported material extension.',
+      });
+    }
+  });
+  return { extensionsUsed, extensionsRequired, warnings };
 }
 
 function makeAssetError(
@@ -893,6 +937,7 @@ export class AssetManager implements AssetManagerApi {
     const { bytes } = entry.source;
     const url = entry.url;
     const inspected = inspectGltfBytes(bytes, url, getUrlExtension(url));
+    const importInfo = collectImportWarnings(inspected.json);
     const loaders = this.ensureLoaders();
     const loader = new GLTFLoader();
     loader.setDRACOLoader(loaders.draco);
@@ -926,6 +971,9 @@ export class AssetManager implements AssetManagerApi {
         bytes: bytes.byteLength,
         url,
         name: assetNameFromUrl(entry.key),
+        extensionsUsed: importInfo.extensionsUsed,
+        extensionsRequired: importInfo.extensionsRequired,
+        warnings: importInfo.warnings,
       };
       const context: AssetTemplateContext = {
         materialLibrary: this.materialLibrary,

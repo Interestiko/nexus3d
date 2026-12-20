@@ -1,0 +1,264 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --bg: #070a10;
+  --panel: rgba(12, 17, 26, 0.84);
+  --line: rgba(148, 170, 200, 0.2);
+  --text: #e8eef8;
+  --muted: #95a3b8;
+  --accent: #66a8ff;
+  --warm: #ffcc77;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#benchmark-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#benchmark-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px 24px;
+  background: linear-gradient(180deg, rgba(5, 8, 13, 0.86), rgba(5, 8, 13, 0));
+  pointer-events: none;
+  z-index: 5;
+}
+
+#benchmark-brand h1 {
+  margin: 2px 0 2px;
+  font-size: 21px;
+  letter-spacing: 0.02em;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+#benchmark-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+#backend-badge,
+#live-stats {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--text);
+  backdrop-filter: blur(8px);
+}
+
+#backend-badge[data-backend='webgpu'] {
+  color: #8ee6c0;
+  border-color: rgba(142, 230, 192, 0.35);
+}
+
+#backend-badge[data-backend='webgl2'] {
+  color: var(--warm);
+  border-color: rgba(255, 204, 119, 0.35);
+}
+
+.benchmark-links {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.benchmark-links a {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(149, 163, 184, 0.4);
+}
+
+.benchmark-links a:hover {
+  color: var(--text);
+}
+
+#view-tabs {
+  position: fixed;
+  left: 20px;
+  bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: min(72vw, 980px);
+  z-index: 5;
+}
+
+#view-tabs button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+#view-tabs button[aria-pressed='true'] {
+  color: #071018;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+#benchmark-panel {
+  position: fixed;
+  top: 92px;
+  right: 18px;
+  width: 264px;
+  max-height: calc(100vh - 170px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  z-index: 5;
+}
+
+body[data-view='overview'] #benchmark-panel {
+  display: none;
+}
+
+#benchmark-panel h2,
+#benchmark-panel h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+#benchmark-panel h3 {
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+#details-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 11px;
+}
+
+#details-list dt {
+  color: var(--muted);
+}
+
+#details-list dd {
+  margin: 0;
+  text-align: right;
+}
+
+#quality-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#quality-buttons button {
+  flex: 1 1 30%;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(20, 27, 39, 0.8);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+#quality-buttons button[aria-pressed='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(102, 168, 255, 0.2);
+}
+
+#loading,
+#fatal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 13, 0.86);
+  color: var(--text);
+  font-size: 14px;
+  z-index: 20;
+}
+
+#fatal[hidden],
+#loading[hidden] {
+  display: none;
+}
+
+#fatal {
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 24px;
+}
+
+#fatal h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+#fatal-message {
+  max-width: 560px;
+  color: var(--muted);
+  margin: 0;
+}
+
+#fatal button {
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}

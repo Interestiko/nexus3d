@@ -1,5 +1,7 @@
 import type { Vec3 } from '../core/types.js';
 import type { NexusScene } from '../scene/types.js';
+import type { QualityPreset } from '../pipeline/types.js';
+import type { QualityProfileApplyOptions, QualityProfileApplyReport, QualityProfileSpec } from './profiles.js';
 
 /** Asset categories evaluated with different expectations. */
 export type AssetCategory =
@@ -140,4 +142,8 @@ export interface QualityValidatorApi {
   validate(options: AssetQualityOptions): QualityReport;
   /** Returns the supported asset categories. */
   categories(): readonly AssetCategory[];
+  /** Returns every low, medium, high, ultra, and cinematic quality profile with its rendering and asset settings. */
+  profiles(): readonly QualityProfileSpec[];
+  /** Applies one quality profile to the render pipeline, shadow-casting lights, LOD groups, and future texture generation. */
+  applyProfile(profile: QualityPreset, options?: QualityProfileApplyOptions): QualityProfileApplyReport;
 }

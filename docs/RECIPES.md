@@ -567,3 +567,15 @@ Warm up materials and pipeline shaders before the first visible frame:
 5. In this repository, run `npm run build:guide` and `npm run preview:guide`, or `npm run verify`.
 
 The compiled app source lives in [`docs/examples/guide-app/`](examples/guide-app/). The browser test `tests/browser/guide-app.spec.ts` loads the built app, waits for `window.__guideApp.ready`, and checks frames, the animated cube time, the falling physics ball, the backend, and an empty error list.
+
+## 12. Integrate external assets, imported rigs, and quality profiles
+
+1. Author or generate a skinned glTF/GLB file in an external DCC tool or converter. Use `scripts/generate-benchmark-character.mjs` as an original-data example.
+2. Load it with `await nx.assets.load({ url })`, then call `nx.assets.inspect(asset)` and read `asset.warnings`. Fix or accept warnings for unsupported extensions before integration.
+3. Place it with `nx.assets.instantiate(asset, { scene, position })`. For animated rigs, wrap it with `nx.characters.importAsset({ scene, asset, placement })` and drive its clips with `play()`, named layers with `setLayer()`, additive overlays with `setAdditive()`, state changes with `setState()` and `trigger()`, aim with `setLookAt()`, limb placement with `setIk()`, and morph targets with `setMorphTarget()`.
+4. Configure texture sampling with `texture.configure({ rotation, anisotropy, repeat })`. Generate realistic surfaces with `nx.textures.createSurface({ type: 'wood', variant: 'walnut' })` or build a full material with `nx.materials.createLayered({ surface: 'metal', variant: 'brushed', ... })`.
+5. Register external assets in the library with `nx.library.register()`, check them with `nx.library.validate(id)`, inspect dependencies with `nx.library.dependencies(id, { recursive: true })`, and create instances with `nx.library.build()` or `await nx.library.instantiate()`.
+6. Apply a quality profile with `nx.quality.applyProfile('high')`. Use `nx.quality.profiles()` to read the full table. New surface maps scale with the profile, shadow maps are resized, and LOD distances change.
+7. Dispose imported characters, instances, and custom library entries, or dispose the engine, which cleans them up in order.
+
+The complete compiled sample is [professional.ts](examples/professional.ts). The visual benchmark at `/benchmark.html` and its browser suite show the whole workflow in one scene.

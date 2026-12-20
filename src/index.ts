@@ -5,6 +5,7 @@ export type { NexusErrorCode, NexusErrorOptions } from './core/errors.js';
 export { diagnoseError } from './core/diagnostics.js';
 export { validateSceneDocument } from './scene/serialization.js';
 export { LIGHTING_PRESETS, getLightingPreset } from './lighting/presets.js';
+export { QUALITY_PROFILES } from './quality/profiles.js';
 export type { LightingPresetInfo, LightingPresetName } from './lighting/presets.js';
 export type {
   SceneAssetDocument,
@@ -146,6 +147,7 @@ export type {
   ProceduralTextureType,
   NexusTexture,
   TextureLoadOptions,
+  TextureSettings,
   TextureManagerApi,
   TextureManagerSnapshot,
   TextureWrap,
@@ -219,6 +221,8 @@ export type {
   AssetBounds,
   AssetDecoderPaths,
   AssetFormat,
+  AssetImportWarning,
+  AssetImportWarningCode,
   AssetInspection,
   AssetInstantiateOptions,
   AssetLoadOptions,
@@ -226,6 +230,7 @@ export type {
   AssetManagerSnapshot,
   AssetMaterialInfo,
   AssetMeshInfo,
+  AssetMorphTargetInfo,
   AssetNodeInfo,
   AssetOptimizationReport,
   AssetOptimizationTotals,
@@ -368,7 +373,16 @@ export type {
   CharacterTransitionDefinition,
   CreatureOptions,
   CreaturePreset,
+  ImportedCharacterLayerSnapshot,
+  ImportedCharacterOptions,
+  ImportedCharacterSnapshot,
+  ImportedCharacterStateDefinition,
+  ImportedCharacterStateMachineOptions,
+  ImportedCharacterStats,
+  ImportedCharacterTransitionDefinition,
+  ImportedClipPlayOptions,
   NexusCharacter,
+  NexusImportedCharacter,
   NexusRig,
   NexusRigAnimator,
   RigIkTarget,
@@ -430,12 +444,25 @@ export type {
   VisualReviewGuidance,
 } from './quality/types.js';
 export type {
+  QualityProfileApplyOptions,
+  QualityProfileApplyReport,
+  QualityProfileSpec,
+} from './quality/profiles.js';
+export type {
   AssetLibraryApi,
   AssetLibraryBuildOptions,
   AssetLibraryBuildResult,
+  AssetLibraryDependency,
+  AssetLibraryDependencyOptions,
   AssetLibraryEntry,
   AssetLibraryKind,
+  AssetLibraryRegisterOptions,
   AssetLibrarySearch,
+  AssetLibrarySource,
+  AssetLibrarySourceInput,
+  AssetLibraryUpdateOptions,
+  AssetLibraryValidationIssue,
+  AssetLibraryValidationReport,
 } from './library/types.js';
 export type {
   GeneratedAsset,

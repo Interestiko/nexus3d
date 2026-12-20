@@ -602,6 +602,17 @@ export class ModelingManager implements ModelingApi {
           base: { name: 'Nexus brushed steel', metalness: 0.96 },
         });
         break;
+      case 'leather':
+        handle = layered({
+          surface: 'fabric',
+          variant: 'leather',
+          name: 'Nexus leather',
+          seed: 73,
+          repeat: [2, 2],
+          layers: [{ type: 'wear', opacity: 0.22, threshold: 0.64 }],
+          base: { name: 'Nexus leather' },
+        });
+        break;
       case 'dark':
         handle = layered({
           surface: 'metal',

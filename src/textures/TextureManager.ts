@@ -20,6 +20,7 @@ import type { RegistryFailedLoad, RegistryPendingLoad } from '../registry/loadIn
 /** Owns procedural and loaded textures for one engine. */
 export class TextureManager implements TextureManagerApi {
   private readonly isEngineDisposed: () => boolean;
+  private readonly getQualityScale: () => number;
   private readonly handles: TextureHandle[] = [];
   private readonly surfaces: SurfaceHandle[] = [];
   private readonly ownerToken: object = {};
@@ -28,8 +29,9 @@ export class TextureManager implements TextureManagerApi {
   private nextPendingId = 1;
   private disposedFlag = false;
 
-  constructor(isEngineDisposed: () => boolean) {
+  constructor(isEngineDisposed: () => boolean, getQualityScale: () => number = () => 1) {
     this.isEngineDisposed = isEngineDisposed;
+    this.getQualityScale = getQualityScale;
   }
 
   /** @internal Checks whether a texture handle belongs to this manager. */
@@ -48,16 +50,27 @@ export class TextureManager implements TextureManagerApi {
   createSurface(options: SurfaceOptions): NexusSurface {
     this.assertAlive();
     const resolved = validateSurfaceOptions(options);
-    const data = generateSurfaceData(resolved);
-    const transform = { repeat: resolved.repeat, offset: resolved.offset, wrap: resolved.wrap };
+    const scaleValue = this.getQualityScale();
+    const scale = Number.isFinite(scaleValue) ? Math.min(1, Math.max(0.125, scaleValue)) : 1;
+    const width = Math.max(16, Math.round(resolved.width * scale));
+    const height = Math.max(16, Math.round(resolved.height * scale));
+    const data = generateSurfaceData({ ...resolved, width, height });
+    const transform = {
+      repeat: resolved.repeat,
+      offset: resolved.offset,
+      wrap: resolved.wrap,
+      rotation: 0,
+      anisotropy: 1,
+      generateMipmaps: true,
+    };
     const baseName = resolved.name ?? `${resolved.type}-${resolved.seed}`;
     const make = (suffix: string, bytes: Uint8Array): TextureHandle => {
       const handle = TextureHandle.generated(
         createId('texture'),
         `${baseName}:${suffix}`,
         bytes,
-        resolved.width,
-        resolved.height,
+        width,
+        height,
         transform,
         this.ownerToken,
       );
@@ -67,8 +80,8 @@ export class TextureManager implements TextureManagerApi {
     const surface = new SurfaceHandle({
       name: baseName,
       type: resolved.type,
-      width: resolved.width,
-      height: resolved.height,
+      width,
+      height,
       seed: resolved.seed,
       layers: resolved.layers.map((layer) => layer.type),
       map: make('color', data.color),

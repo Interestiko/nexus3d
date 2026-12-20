@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nexus3D Professional Visual Benchmark</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a11'/%3E%3Cpath d='M14 44V20l12 12 12-12v24' fill='none' stroke='%2366a8ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='5' fill='%23ffcc77'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/benchmark.css" />
+  </head>
+  <body data-state="loading">
+    <canvas id="benchmark-canvas" aria-label="Nexus3D professional visual benchmark 3D scene" data-testid="benchmark-canvas"></canvas>
+    <header id="benchmark-top">
+      <div id="benchmark-brand">
+        <p class="eyebrow">Nexus3D · Professional asset benchmark</p>
+        <h1>Realism benchmark</h1>
+        <p id="view-tagline" class="subtitle">Building asset strip…</p>
+      </div>
+      <div id="benchmark-status">
+        <div id="backend-badge" data-backend="unknown">Starting</div>
+        <div id="live-stats" aria-label="Render statistics">Preparing…</div>
+        <nav class="benchmark-links" aria-label="Nexus3D demos">
+          <a href="/index.html">Engine demo</a>
+          <a href="/fidelity.html">Fidelity showcase</a>
+          <a href="/showcase.html">Asset showcase</a>
+        </nav>
+      </div>
+    </header>
+
+    <nav id="view-tabs" role="tablist" aria-label="Benchmark views"></nav>
+
+    <aside id="benchmark-panel" aria-label="Benchmark details">
+      <h2 id="details-title">Scene details</h2>
+      <dl id="details-list"></dl>
+      <div id="quality-section">
+        <h3>Quality profile</h3>
+        <div id="quality-buttons" role="group" aria-label="Quality profiles"></div>
+      </div>
+    </aside>
+
+    <div id="loading" role="status">Building benchmark asset strip…</div>
+    <div id="fatal" hidden>
+      <h2>Benchmark failed to start</h2>
+      <p id="fatal-message"></p>
+      <button type="button" id="fatal-reload">Reload benchmark</button>
+    </div>
+    <script type="module" src="/benchmark.ts"></script>
+  </body>
+</html>

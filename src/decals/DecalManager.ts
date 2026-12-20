@@ -205,6 +205,15 @@ export class DecalManager implements DecalManagerApi {
     const roughness = readNumber(record.roughness, 'decal.roughness', { fallback: 0.75, min: 0, max: 1 });
     const metalness = readNumber(record.metalness, 'decal.metalness', { fallback: 0, min: 0, max: 1 });
     const seed = readNumber(record.seed, 'decal.seed', { fallback: 1, min: 0, max: 2147483647, integer: true });
+    const resolutionValue = record.resolution;
+    let resolution: 128 | 256 | 512 = 128;
+    if (resolutionValue !== undefined) {
+      const candidate = readNumber(resolutionValue, 'decal.resolution', { min: 128, max: 512, integer: true });
+      if (candidate !== 128 && candidate !== 256 && candidate !== 512) {
+        throw invalid('decal.resolution', 'decal.resolution must be 128, 256, or 512.', 'Use 128, 256, or 512 pixels.');
+      }
+      resolution = candidate;
+    }
     const name = readOptionalString(record.name, 'decal.name') ?? (design !== null ? `${design}-${seed}` : 'decal');
 
     // Right-handed projector basis: local X is the decal width, local Y its up axis, local Z the surface normal.
@@ -280,14 +289,14 @@ export class DecalManager implements DecalManagerApi {
     if (record.texture !== undefined) {
       texture = record.texture as NexusTexture;
     } else {
-      const data = generateDecalData({ design: design ?? 'stain', text, seed });
+      const data = generateDecalData({ design: design ?? 'stain', text, seed, resolution });
       texture = TextureHandle.generated(
         createId('texture'),
         `decal-${design ?? 'stain'}-${seed}`,
         data.data,
         data.width,
         data.height,
-        { repeat: [1, 1], offset: [0, 0], wrap: 'clamp' },
+        { repeat: [1, 1], offset: [0, 0], wrap: 'clamp', rotation: 0, anisotropy: 1, generateMipmaps: true },
         this.ownerToken,
       );
       ownsTexture = true;

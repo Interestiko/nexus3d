@@ -1,7 +1,9 @@
 import type { DecalDesign } from './types.js';
 
-/** Edge length in pixels of generated decal textures. */
+/** Default edge length in pixels of generated decal textures. */
 export const DECAL_TEXTURE_SIZE = 128;
+
+const LOGICAL_DECAL_SIZE = 128;
 
 /** Input for one procedural decal texture. */
 export interface DecalTextureRequest {
@@ -11,6 +13,8 @@ export interface DecalTextureRequest {
   readonly text: string;
   /** Deterministic seed. */
   readonly seed: number;
+  /** Output edge length in pixels. One of 128, 256, or 512. Default: 128. */
+  readonly resolution?: number;
 }
 
 /** RGBA bytes of one generated decal texture. Row 0 is the bottom edge (v = 0). */
@@ -134,24 +138,36 @@ function splitLines(text: string, maxChars: number): string[] {
 }
 
 interface Canvas {
+  /** Output edge length in pixels. */
   readonly size: number;
+  /** Logical drawing grid edge length; the grid is scaled to the output size. */
+  readonly logicalSize: number;
   readonly data: Uint8Array;
   put(x: number, y: number, r: number, g: number, b: number, a: number): void;
   fillRect(x: number, y: number, w: number, h: number, r: number, g: number, b: number, a: number): void;
 }
 
-function createCanvas(size: number): Canvas {
+function createCanvas(resolution: number): Canvas {
+  const pixelScale = Math.max(1, Math.round(resolution / LOGICAL_DECAL_SIZE));
+  const size = LOGICAL_DECAL_SIZE * pixelScale;
   const data = new Uint8Array(size * size * 4);
   const put = (x: number, y: number, r: number, g: number, b: number, a: number): void => {
-    if (x < 0 || y < 0 || x >= size || y >= size) return;
-    const offset = (y * size + x) * 4;
-    data[offset] = r;
-    data[offset + 1] = g;
-    data[offset + 2] = b;
-    data[offset + 3] = a;
+    if (x < 0 || y < 0 || x >= LOGICAL_DECAL_SIZE || y >= LOGICAL_DECAL_SIZE) return;
+    const baseX = x * pixelScale;
+    const baseY = y * pixelScale;
+    for (let py = baseY; py < baseY + pixelScale; py += 1) {
+      for (let px = baseX; px < baseX + pixelScale; px += 1) {
+        const offset = (py * size + px) * 4;
+        data[offset] = r;
+        data[offset + 1] = g;
+        data[offset + 2] = b;
+        data[offset + 3] = a;
+      }
+    }
   };
   return {
     size,
+    logicalSize: LOGICAL_DECAL_SIZE,
     data,
     put,
     fillRect(x, y, w, h, r, g, b, a) {
@@ -173,7 +189,7 @@ function drawText(
   a: number,
 ): void {
   const totalCols = text.length * 4 - 1;
-  const startX = Math.floor((canvas.size - totalCols * scale) / 2);
+  const startX = Math.floor((canvas.logicalSize - totalCols * scale) / 2);
   for (let index = 0; index < text.length; index += 1) {
     const glyph = GLYPHS[text[index] ?? ' '] ?? GLYPHS[' '] ?? '00000';
     for (let row = 0; row < 5; row += 1) {
@@ -223,8 +239,8 @@ function drawWarning(canvas: Canvas): void {
   const edge = (a: { x: number; y: number }, b: { x: number; y: number }, px: number, py: number): number =>
     (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
   const length = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(b.x - a.x, b.y - a.y);
-  for (let y = 0; y < canvas.size; y += 1) {
-    for (let x = 0; x < canvas.size; x += 1) {
+  for (let y = 0; y < LOGICAL_DECAL_SIZE; y += 1) {
+    for (let x = 0; x < LOGICAL_DECAL_SIZE; x += 1) {
       const px = x + 0.5;
       const py = y + 0.5;
       const e1 = edge(left, right, px, py);
@@ -263,35 +279,37 @@ function drawLabel(canvas: Canvas, text: string, seed: number): void {
       if (corner) continue;
       const border = x < x0 + 2 || x >= x1 - 2 || y < y0 + 2 || y >= y1 - 2;
       if (border) {
-        canvas.put(x, y, 32, 34, 38, 255);
+        canvas.put(x, y, 30, 32, 36, 255);
       } else if (y >= 78) {
-        canvas.put(x, y, 30, 34, 40, 255);
+        canvas.put(x, y, 26, 30, 36, 255);
       } else {
-        canvas.put(x, y, 232, 228, 216, 255);
+        canvas.put(x, y, 222, 214, 196, 255);
       }
     }
   }
   const clean = text.length > 0 ? text : 'NEXUS LAB';
   const lines = splitLines(clean, 12);
   const header = lines[0] ?? clean;
-  drawText(canvas, header, 91, textScale([header], 100, 2), 238, 236, 228, 255);
+  drawText(canvas, header, 91, textScale([header], 100, 3), 234, 230, 218, 255);
   if (lines.length > 1) {
     const body = lines[1] ?? '';
-    drawText(canvas, body, 68, textScale([body], 100, 2), 36, 38, 42, 255);
+    drawText(canvas, body, 68, textScale([body], 100, 2), 34, 36, 40, 255);
   } else {
     for (let index = 0; index < 22; index += 1) {
       const barWidth = 1 + Math.floor(hash(index, 5, seed) * 3);
       const bx = 18 + index * 4;
       if (bx + barWidth > 110) break;
-      canvas.fillRect(bx, 42, barWidth, 24, 36, 38, 42, 255);
+      canvas.fillRect(bx, 42, barWidth, 24, 34, 36, 40, 255);
     }
   }
 }
 
 /** Generates one RGBA decal texture. Row 0 is the bottom edge (v = 0). */
 export function generateDecalData(request: DecalTextureRequest): DecalTextureData {
-  const size = DECAL_TEXTURE_SIZE;
-  const canvas = createCanvas(size);
+  const requested = request.resolution;
+  const resolution = requested === 256 || requested === 512 ? requested : DECAL_TEXTURE_SIZE;
+  const canvas = createCanvas(resolution);
+  const size = canvas.size;
   const { design, seed } = request;
   const text = normalizeDecalText(request.text);
   if (design === 'warning') {
@@ -306,13 +324,13 @@ export function generateDecalData(request: DecalTextureRequest): DecalTextureDat
     const clean = text.length > 0 ? text : 'NEXUS';
     const lines = splitLines(clean, 12);
     const scale = textScale(lines, 112, 3);
-    drawTextBlock(canvas, lines, size / 2, scale, 255, 255, 255, 255);
+    drawTextBlock(canvas, lines, LOGICAL_DECAL_SIZE / 2, scale, 255, 255, 255, 255);
     return { width: size, height: size, data: canvas.data };
   }
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const u = (x + 0.5) / size;
-      const v = (y + 0.5) / size;
+  for (let y = 0; y < LOGICAL_DECAL_SIZE; y += 1) {
+    for (let x = 0; x < LOGICAL_DECAL_SIZE; x += 1) {
+      const u = (x + 0.5) / LOGICAL_DECAL_SIZE;
+      const v = (y + 0.5) / LOGICAL_DECAL_SIZE;
       let alpha = 0;
       if (design === 'stain') {
         const radius = Math.hypot((u - 0.5) * 2, (v - 0.5) * 2);

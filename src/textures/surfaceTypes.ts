@@ -70,6 +70,10 @@ export interface SurfaceOptions {
   wrap?: TextureWrap;
   /** Height and normal detail strength from 0 to 4. Default: 1. */
   detail?: number;
+  /** Surface variant name, such as `walnut` for wood, `brushed` for metal, or `marble` for stone. Defaults to the first variant of the surface type. */
+  variant?: string;
+  /** Grain, brush, weave, and board direction in texture space. Default: 'vertical'. */
+  direction?: 'vertical' | 'horizontal';
   /** Optional overlay layers applied before normal generation. */
   layers?: readonly SurfaceLayerOptions[];
 }

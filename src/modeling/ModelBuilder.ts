@@ -57,6 +57,7 @@ const FASTENER_KINDS: readonly FastenerKind[] = ['bolt', 'screw', 'rivet', 'nut'
 const MATERIAL_KEYS: readonly ModelMaterialKey[] = [
   'wood',
   'metal',
+  'leather',
   'dark',
   'accent',
   'emissive',

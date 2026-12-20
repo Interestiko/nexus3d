@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 409
+      "exportCount": 434
     },
     {
       "name": "nexus3d/physics",
@@ -1581,6 +1581,67 @@
       "type": "'gltf' | 'glb'"
     },
     {
+      "name": "AssetImportWarning",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One non-fatal warning raised while loading an asset that uses data the loader cannot fully preserve.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "AssetImportWarningCode",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable warning code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable explanation of what is ignored or approximated.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "extension",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "glTF extension name related to this warning.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestion",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Suggested corrective action.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetImportWarningCode",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Stable warning codes reported for imported assets.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "type": "'unsupported-extension' | 'unsupported-material-extension'"
+    },
+    {
       "name": "AssetInspection",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -1758,6 +1819,86 @@
           "summary": "Number of LOD groups currently present in the template.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "uvSets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Largest number of UV sets on any mesh.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total morph targets across all active meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertexColors",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when at least one active mesh has vertex colors.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tangents",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when at least one active mesh has tangents.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "extensionsUsed",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Extension names declared in `extensionsUsed`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "extensionsRequired",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Extension names declared in `extensionsRequired`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "unsupportedExtensions",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Used extensions that the loader does not implement and ignores.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "warnings",
+          "kind": "property",
+          "type": "readonly AssetImportWarning[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Non-fatal import warnings for unsupported glTF data.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -1916,9 +2057,81 @@
           ]
         },
         {
+          "name": "register",
+          "kind": "method",
+          "summary": "Registers a new entry backed by a live asset handle or a glTF/GLB URL.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "AssetLibraryRegisterOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "AssetLibraryEntry"
+              }
+            }
+          ]
+        },
+        {
+          "name": "replace",
+          "kind": "method",
+          "summary": "Updates fields of an existing entry, including built-in entries.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "AssetLibraryUpdateOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "AssetLibraryEntry"
+              }
+            }
+          ]
+        },
+        {
+          "name": "unregister",
+          "kind": "method",
+          "summary": "Removes an entry added with `register()`. Built-in entries cannot be removed.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "void"
+              }
+            }
+          ]
+        },
+        {
           "name": "build",
           "kind": "method",
-          "summary": "Builds a live asset from an entry using the engine subsystems.",
+          "summary": "Builds a live asset from a built-in or live-asset entry synchronously. URL entries require `instantiate()`.",
           "deprecated": false,
           "experimental": false,
           "signatures": [
@@ -1939,6 +2152,84 @@
               ],
               "returns": {
                 "type": "AssetLibraryBuildResult"
+              }
+            }
+          ]
+        },
+        {
+          "name": "instantiate",
+          "kind": "method",
+          "summary": "Builds a live asset from any entry, loading URL-backed entries before instantiating them.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "AssetLibraryBuildOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "Promise<AssetLibraryBuildResult>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "validate",
+          "kind": "method",
+          "summary": "Validates entry metadata, dependencies, and live asset data without throwing for content issues.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "AssetLibraryValidationReport"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dependencies",
+          "kind": "method",
+          "summary": "Resolves entry and capability dependencies of one entry.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "AssetLibraryDependencyOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "readonly AssetLibraryDependency[]"
               }
             }
           ]
@@ -2001,7 +2292,7 @@
       "name": "AssetLibraryBuildOptions",
       "kind": "interface",
       "entryPoint": "nexus3d",
-      "summary": "Options for `nx.library.build()`.",
+      "summary": "Options for `nx.library.build()` and `nx.library.instantiate()`.",
       "deprecated": false,
       "experimental": false,
       "source": "src/library/types.ts",
@@ -2067,6 +2358,16 @@
           "experimental": false
         },
         {
+          "name": "scale",
+          "kind": "property",
+          "type": "number | Vec3 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Uniform or per-axis scale for asset and URL backed entries. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "seed",
           "kind": "property",
           "type": "number | undefined",
@@ -2092,7 +2393,7 @@
       "name": "AssetLibraryBuildResult",
       "kind": "interface",
       "entryPoint": "nexus3d",
-      "summary": "Result of building one library entry.",
+      "summary": "Result of building or instantiating one library entry.",
       "deprecated": false,
       "experimental": false,
       "source": "src/library/types.ts",
@@ -2130,10 +2431,92 @@
         {
           "name": "asset",
           "kind": "property",
-          "type": "NexusCharacter | NexusEnvironment | NexusModelInstance",
+          "type": "NexusAssetInstance | NexusCharacter | NexusEnvironment | NexusModelInstance",
           "readonly": true,
           "optional": false,
-          "summary": "Live asset handle.",
+          "summary": "Live asset handle. Asset-backed entries return a glTF/GLB instance.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetLibraryDependency",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One resolved dependency of a library entry.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "entryId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry that declares the dependency.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependency",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Raw dependency string as stored on the entry.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "\"capability\" | \"entry\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "`entry` for library entry ids; `capability` for palette, rig, or animation capabilities.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "targetEntryId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Resolved entry id when the dependency points to a library entry.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "exists",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when a capability is informational or the target entry exists.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetLibraryDependencyOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.library.dependencies()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "recursive",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Follow entry dependencies recursively. Default: false.",
           "deprecated": false,
           "experimental": false
         }
@@ -2154,7 +2537,7 @@
           "type": "string",
           "readonly": true,
           "optional": false,
-          "summary": "Stable entry id, such as `model/desk` or `creature/hollow-stalker`.",
+          "summary": "Stable entry id, such as `model/desk`, `creature/hollow-stalker`, or `custom/bench`.",
           "deprecated": false,
           "experimental": false
         },
@@ -2247,6 +2630,46 @@
           "summary": "Entry schema version.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "AssetLibrarySource",
+          "readonly": true,
+          "optional": false,
+          "summary": "Source kind: a built-in generator, a registered live asset, or a URL asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "preview",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Preview image URL or data URL, or null when no preview is set.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metadata",
+          "kind": "property",
+          "type": "Readonly<Record<string, unknown>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Free-form integration metadata supplied by external tools.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "license",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "License identifier or notice, or null when unknown.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -2259,6 +2682,157 @@
       "experimental": false,
       "source": "src/library/types.ts",
       "type": "'model' | 'character' | 'creature' | 'environment'"
+    },
+    {
+      "name": "AssetLibraryRegisterOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.library.register()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Unique lowercase entry id, such as `custom/lab-pump`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "kind",
+          "kind": "property",
+          "type": "AssetLibraryKind | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Asset kind. Defaults to `'model'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "AssetLibrarySourceInput",
+          "readonly": false,
+          "optional": false,
+          "summary": "Live loaded asset handle, or a glTF/GLB URL loaded on instantiation.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "category",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Category used for grouping. Default: `'imported'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "description",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "One-sentence description. Defaults to a generated sentence.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tags",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Lowercase search tags. Default: none.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "variants",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Supported configuration variants. Default: none.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "qualityProfiles",
+          "kind": "property",
+          "type": "readonly QualityProfile[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Quality profiles supported by the asset. Default: `['high']`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependencies",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Entry ids or capability names the asset relies on. Default: none.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "version",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Entry version in major.minor.patch form. Default: `'1.0.0'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "preview",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Preview image URL or data URL.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metadata",
+          "kind": "property",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Free-form integration metadata.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "license",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "License identifier or notice.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "AssetLibrarySearch",
@@ -2326,6 +2900,289 @@
           "readonly": false,
           "optional": true,
           "summary": "Free-text query matched against id, name, description, category, and tags.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetLibrarySource",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Where the asset data of a library entry comes from.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "type": "'builtin' | 'asset' | 'url'"
+    },
+    {
+      "name": "AssetLibrarySourceInput",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Source description for a registered entry: a live loaded asset handle or a glTF/GLB URL.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "type": "{ readonly asset: NexusAsset; } | { readonly url: string; readonly format?: 'glb' | 'gltf'; }"
+    },
+    {
+      "name": "AssetLibraryUpdateOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.library.replace()`. Every omitted field keeps its current value.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "source",
+          "kind": "property",
+          "type": "AssetLibrarySourceInput | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "New source asset or URL.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "category",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Category used for grouping.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "description",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "One-sentence description.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tags",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Lowercase search tags.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "variants",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Supported configuration variants.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "qualityProfiles",
+          "kind": "property",
+          "type": "readonly QualityProfile[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Quality profiles supported by the asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "dependencies",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Entry ids or capability names the asset relies on.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "version",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Entry version in major.minor.patch form.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "preview",
+          "kind": "property",
+          "type": "string | null | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Preview image URL, data URL, or null to clear.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "metadata",
+          "kind": "property",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Free-form integration metadata.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "license",
+          "kind": "property",
+          "type": "string | null | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "License identifier, notice, or null to clear.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetLibraryValidationIssue",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One issue found by `nx.library.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "code",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Stable machine-readable issue code.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "severity",
+          "kind": "property",
+          "type": "\"error\" | \"info\" | \"warning\"",
+          "readonly": true,
+          "optional": false,
+          "summary": "Severity. Errors make the entry invalid; warnings reduce the score.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "field",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry field or related path.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "message",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Human-readable explanation.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "suggestion",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Suggested corrective action.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetLibraryValidationReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result of `nx.library.validate()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/library/types.ts",
+      "members": [
+        {
+          "name": "entryId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Validated entry id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "valid",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when no error-severity issue was found.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "score",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Score from 0 to 100: errors cost 20 points, warnings cost 5 points.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "issues",
+          "kind": "property",
+          "type": "readonly AssetLibraryValidationIssue[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Entry metadata issues followed by source asset validation issues.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "asset",
+          "kind": "property",
+          "type": "AssetValidationReport | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Technical validation report of the live asset source, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "inspection",
+          "kind": "property",
+          "type": "AssetInspection | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Inspection summary of the live asset source, or null.",
           "deprecated": false,
           "experimental": false
         }
@@ -2775,7 +3632,7 @@
           "type": "readonly string[]",
           "readonly": true,
           "optional": false,
-          "summary": "Active PBR features: `clearcoat`, `transmission`, `sheen`, `iridescence`, `anisotropy`, `dispersion`, `vertex-colors`, `emissive` (emissive color above black), `base-color-map`, `normal-map`, or `alpha`.",
+          "summary": "Active PBR features: `clearcoat`, `transmission`, `sheen`, `specular`, `iridescence`, `anisotropy`, `dispersion`, `bump`, `vertex-colors`, `emissive` (emissive color above black), `base-color-map`, `normal-map`, `bump-map`, `clearcoat-map`, `transmission-map`, `sheen-map`, `specular-map`, `iridescence-map`, `anisotropy-map`, or `alpha`.",
           "deprecated": false,
           "experimental": false
         }
@@ -2867,6 +3724,107 @@
           "readonly": true,
           "optional": false,
           "summary": "Names of the materials assigned to this mesh.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of morph targets on the geometry.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "uvSets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of UV attribute sets (`uv`, `uv1`, `uv2`, and so on) on the geometry.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertexColors",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the geometry has a `color` vertex color attribute.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tangents",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the geometry has a `tangent` attribute.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "AssetMorphTargetInfo",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One morph target discovered on an asset instance mesh.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/assets/types.ts",
+      "members": [
+        {
+          "name": "mesh",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Mesh name, or the object type when unnamed.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "meshPath",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Mesh path from the instance root, joined with `/`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "target",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Morph target name from the mesh morph target dictionary, or the numeric index as text.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Morph target dictionary index.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current influence weight.",
           "deprecated": false,
           "experimental": false
         }
@@ -5040,9 +5998,31 @@
           ]
         },
         {
+          "name": "importAsset",
+          "kind": "method",
+          "summary": "Wraps a loaded skinned glTF/GLB asset in the character workflow with its own skeleton, clips, layers, IK, look-at, and root motion.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "ImportedCharacterOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
           "name": "list",
           "kind": "method",
-          "summary": "Returns a copy of all live character handles.",
+          "summary": "Returns a copy of all live generated character handles.",
           "deprecated": false,
           "experimental": false,
           "signatures": [
@@ -5050,6 +6030,21 @@
               "parameters": [],
               "returns": {
                 "type": "readonly NexusCharacter[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "listImported",
+          "kind": "method",
+          "summary": "Returns a copy of all live imported character handles.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "readonly NexusImportedCharacter[]"
               }
             }
           ]
@@ -5117,6 +6112,16 @@
           "readonly": true,
           "optional": false,
           "summary": "Total triangles across live characters.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "importedCharacters",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of live imported character handles.",
           "deprecated": false,
           "experimental": false
         }
@@ -6430,6 +7435,16 @@
           "readonly": false,
           "optional": true,
           "summary": "Deterministic seed for procedural designs. Integer 0 to 2147483647. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "resolution",
+          "kind": "property",
+          "type": "128 | 256 | 512 | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Edge length of the generated procedural texture in pixels. One of 128, 256, or 512. Default: 128. Higher values keep small labels and warning text legible.",
           "deprecated": false,
           "experimental": false
         },
@@ -8949,6 +9964,644 @@
       ]
     },
     {
+      "name": "ImportedCharacterLayerSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One active named layer of an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "clip",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Clip name playing on the layer, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current effective weight.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "additive",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the layer uses additive blending.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.characters.importAsset()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "NexusScene",
+          "readonly": false,
+          "optional": false,
+          "summary": "Scene that owns the imported character.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "asset",
+          "kind": "property",
+          "type": "NexusAsset",
+          "readonly": false,
+          "optional": false,
+          "summary": "Loaded glTF/GLB asset handle with at least one skinned mesh.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "placement",
+          "kind": "property",
+          "type": "CharacterPlacement | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Initial placement and shadow options.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rootMotionBone",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional bone name used to accumulate root motion deltas.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animation",
+          "kind": "property",
+          "type": "string | number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Clip name or index to play on creation. Defaults to the first clip when clips exist.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Complete read-only snapshot of one imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unique id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assetId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Source asset id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Scene id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "disposed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True after disposal.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "stats",
+          "kind": "property",
+          "type": "ImportedCharacterStats",
+          "readonly": true,
+          "optional": false,
+          "summary": "Rig and animation facts.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clip",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current base clip name, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "time",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Base clip playhead time in seconds.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "speed",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Global playback speed multiplier.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "paused",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True while clip time is paused.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "additiveLayers",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Names of active additive layers.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "machineState",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current state-machine state, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "layers",
+          "kind": "property",
+          "type": "Readonly<Record<string, ImportedCharacterLayerSnapshot>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active named layers keyed by layer name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "hasLookAt",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True while look-at is active.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "ikTargets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of active IK targets.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rootMotion",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Accumulated root motion in character-local units since the last consume call.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rootMotionBone",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bone name used for root motion, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "readonly AssetMorphTargetInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Morph targets and their current weights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Root position in scene space.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "Vec3",
+          "readonly": true,
+          "optional": false,
+          "summary": "Root rotation in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "Root visibility.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterStateDefinition",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One state of an imported character animation state machine.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "clip",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Clip name from the imported asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "loop",
+          "kind": "property",
+          "type": "CharacterLoopMode | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Loop behavior. Default: `'repeat'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "speed",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Playback speed multiplier. Range 0 to 100. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterStateMachineOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `setStateMachine()` on an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "initial",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Initial state name. It must exist in `states`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "states",
+          "kind": "property",
+          "type": "Readonly<Record<string, ImportedCharacterStateDefinition>>",
+          "readonly": false,
+          "optional": false,
+          "summary": "State definitions keyed by state name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "transitions",
+          "kind": "property",
+          "type": "readonly ImportedCharacterTransitionDefinition[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Allowed transitions and their trigger names.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterStats",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Geometry, rig, and animation facts for one imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "bones",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of unique skeleton bones.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "skinnedMeshes",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of skinned meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertices",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total skinned vertex count.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "triangles",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total skinned triangle count.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "materials",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of distinct materials.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clips",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of animation clips.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Total morph targets across skinned and rigid meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "uvSets",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Largest number of UV sets on any mesh.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "vertexColors",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when any mesh has vertex colors.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "tangents",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when any mesh has tangents.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedCharacterTransitionDefinition",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One transition of an imported character animation state machine.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "from",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Source state name, or `'*'` to match every state.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "to",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Destination state name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "trigger",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Optional trigger name used by `trigger()`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "durationSeconds",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Crossfade duration in seconds. Range 0 to 10. Default: 0.2.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedClipPlayOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for playing a clip or layer on an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "loop",
+          "kind": "property",
+          "type": "CharacterLoopMode | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Playback loop mode. Defaults to `'repeat'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "speed",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Playback speed multiplier. Range 0 to 100. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Blend weight. Range 0 to 1. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fadeSeconds",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Crossfade duration from the previous clip in seconds. Range 0 to 10. Default: 0.2.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "additive",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Play the clip as an additive overlay. Default: false.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "InstanceGroupOptions",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -9391,6 +11044,26 @@
           "readonly": false,
           "optional": true,
           "summary": "Height and normal detail strength from 0 to 4. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "variant",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Surface variant name passed to the surface generator, such as `walnut`, `brushed`, `marble`, or `leather`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "direction",
+          "kind": "property",
+          "type": "\"horizontal\" | \"vertical\" | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Grain, brush, weave, and board direction in texture space. Default: 'vertical'.",
           "deprecated": false,
           "experimental": false
         }
@@ -10460,6 +12133,26 @@
           "experimental": false
         },
         {
+          "name": "bumpMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Bump map for height-based shading without tangent-space normals. Uses the color texture space.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bumpScale",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Bump map depth multiplier. Range 0 to 10. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "roughnessMap",
           "kind": "property",
           "type": "NexusTexture | undefined",
@@ -10566,6 +12259,126 @@
           "readonly": false,
           "optional": true,
           "summary": "Thickness map. Reads the green channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clearcoatMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Clearcoat strength map. Reads the red channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clearcoatRoughnessMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Clearcoat roughness map. Reads the green channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clearcoatNormalMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Clearcoat normal map. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clearcoatNormalScale",
+          "kind": "property",
+          "type": "number | readonly [number, number] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Clearcoat normal strength as one number or [x, y]. Range 0 to 10. Default: [1, 1]. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sheenColorMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Sheen color map. Sampled as sRGB. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sheenRoughnessMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Sheen roughness map. Reads the green channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "specularIntensityMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Specular intensity map. Reads the alpha channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "specularColorMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Specular color map. Sampled as sRGB. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "iridescenceMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Iridescence strength map. Reads the red channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "iridescenceThicknessMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Iridescence thickness map. Reads the green channel. Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropyMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Anisotropy strength and direction map. Reads roughness (G) and direction (B). Sampled as linear data. Needs a physical material.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropyRotation",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Anisotropy direction rotation in degrees. Range -360 to 360. Default: 0. Needs a physical material.",
           "deprecated": false,
           "experimental": false
         },
@@ -11156,7 +12969,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/modeling/types.ts",
-      "type": "'wood' | 'metal' | 'dark' | 'accent' | 'emissive' | 'glass' | 'fabric' | 'stone' | 'plastic' | 'rust' | 'organic'"
+      "type": "'wood' | 'metal' | 'leather' | 'dark' | 'accent' | 'emissive' | 'glass' | 'fabric' | 'stone' | 'plastic' | 'rust' | 'organic'"
     },
     {
       "name": "ModelMaterialPalette",
@@ -12615,6 +14428,16 @@
           "experimental": false
         },
         {
+          "name": "warnings",
+          "kind": "property",
+          "type": "readonly AssetImportWarning[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Non-fatal warnings for unsupported or partially preserved glTF data.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "instantiate",
           "kind": "method",
           "summary": "Creates an independent instance in a scene.",
@@ -12723,6 +14546,16 @@
           "experimental": false
         },
         {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "readonly AssetMorphTargetInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Morph targets discovered on this instance and their current weights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "disposed",
           "kind": "property",
           "type": "boolean",
@@ -12741,6 +14574,40 @@
           "summary": "Name of the selected clip, or null when stopped.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "setMorphTarget",
+          "kind": "method",
+          "summary": "Sets one morph target influence weight from 0 to 1 and returns this handle.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "mesh",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "target",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "weight",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusAssetInstance"
+              }
+            }
+          ]
         },
         {
           "name": "setPosition",
@@ -14381,6 +16248,624 @@
           "summary": "Fired when adaptive quality or dynamic resolution changes a setting.",
           "deprecated": false,
           "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "NexusImportedCharacter",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "A skinned character or creature built from an imported glTF/GLB asset with its own skeleton.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Unique id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Display name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "assetId",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Source asset id.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "object",
+          "kind": "property",
+          "type": "Group<Object3DEventMap>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Native instance root group.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "stats",
+          "kind": "property",
+          "type": "ImportedCharacterStats",
+          "readonly": true,
+          "optional": false,
+          "summary": "Rig and animation facts.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "clipNames",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Names of available animation clips.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "morphTargets",
+          "kind": "property",
+          "type": "readonly AssetMorphTargetInfo[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Morph targets discovered on the imported meshes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "disposed",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True after disposal.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "setPosition",
+          "kind": "method",
+          "summary": "Sets root position and returns this handle for chaining.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "y",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "z",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setRotation",
+          "kind": "method",
+          "summary": "Sets root rotation in degrees and returns this handle for chaining.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "y",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "z",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setScale",
+          "kind": "method",
+          "summary": "Sets root scale and returns this handle for chaining.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "y",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "z",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setVisible",
+          "kind": "method",
+          "summary": "Sets visibility and returns this handle for chaining.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "visible",
+                  "type": "boolean",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setMorphTarget",
+          "kind": "method",
+          "summary": "Sets one morph target influence weight from 0 to 1.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "mesh",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "target",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "weight",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "play",
+          "kind": "method",
+          "summary": "Plays a base clip, optionally crossfading or adding it as an additive overlay.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "clip",
+                  "type": "string | number",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "ImportedClipPlayOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setLayer",
+          "kind": "method",
+          "summary": "Sets, crossfades, or clears a named animation layer. Pass null to clear the layer.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "clip",
+                  "type": "string | number | null",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "ImportedClipPlayOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setAdditive",
+          "kind": "method",
+          "summary": "Sets or clears the additive overlay layer.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "clip",
+                  "type": "string | number | null",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "weight",
+                  "type": "number | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setStateMachine",
+          "kind": "method",
+          "summary": "Installs a state machine over imported clips.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "ImportedCharacterStateMachineOptions",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setState",
+          "kind": "method",
+          "summary": "Selects a state-machine state, or plays a clip directly when no machine is active.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "trigger",
+          "kind": "method",
+          "summary": "Fires a named transition trigger and returns the destination state, or null.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "trigger",
+                  "type": "string",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "string | null"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setLookAt",
+          "kind": "method",
+          "summary": "Aims a bone at a character-local target, or clears look-at with null.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "target",
+                  "type": "Vec3 | null",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "CharacterLookAtOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setIk",
+          "kind": "method",
+          "summary": "Replaces the active two-bone IK target list.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "targets",
+                  "type": "readonly RigIkTarget[]",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setRootMotionBone",
+          "kind": "method",
+          "summary": "Sets or clears the bone used to accumulate root motion deltas.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "bone",
+                  "type": "string | null",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "consumeRootMotion",
+          "kind": "method",
+          "summary": "Returns accumulated root motion in character-local units and resets the accumulator.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "Vec3"
+              }
+            }
+          ]
+        },
+        {
+          "name": "pause",
+          "kind": "method",
+          "summary": "Pauses clip time without clearing the pose.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "resume",
+          "kind": "method",
+          "summary": "Resumes clip time.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setSpeed",
+          "kind": "method",
+          "summary": "Sets the playback speed multiplier for all clips and layers.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "speed",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setTime",
+          "kind": "method",
+          "summary": "Moves the current base clip to an absolute time in seconds and evaluates constraints.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "seconds",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "kind": "method",
+          "summary": "Advances animation, applies look-at and IK, and captures root motion.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "deltaSeconds",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "snapshot",
+          "kind": "method",
+          "summary": "Returns a copy of the imported character state.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "ImportedCharacterSnapshot"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dispose",
+          "kind": "method",
+          "summary": "Stops playback and releases the underlying asset instance.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "void"
+              }
+            }
+          ]
         }
       ]
     },
@@ -17506,6 +19991,16 @@
           "experimental": false
         },
         {
+          "name": "settings",
+          "kind": "property",
+          "type": "TextureSettings",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current UV transform, filtering, and mipmap settings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "disposed",
           "kind": "property",
           "type": "boolean",
@@ -17514,6 +20009,28 @@
           "summary": "True after disposal.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "configure",
+          "kind": "method",
+          "summary": "Updates selected UV transform or filtering settings on every active view and returns this handle.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "Partial<TextureSettings>",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusTexture"
+              }
+            }
+          ]
         },
         {
           "name": "dispose",
@@ -21485,6 +24002,36 @@
           "summary": "Wrap mode. Default: 'repeat'.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "UV rotation around the texture center in degrees. Range -360 to 360. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropy",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Anisotropic filtering level. Range 1 to 16. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "generateMipmaps",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Generate mipmaps for minified sampling. Default: true.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -21497,6 +24044,16 @@
       "experimental": false,
       "source": "src/textures/types.ts",
       "type": "'checker' | 'gradient' | 'noise' | 'normal'"
+    },
+    {
+      "name": "QUALITY_PROFILES",
+      "kind": "const",
+      "entryPoint": "nexus3d",
+      "summary": "Settings for every pipeline quality preset.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/quality/profiles.ts",
+      "type": "Readonly<Record<QualityPreset, QualityProfileSpec>>"
     },
     {
       "name": "QualityIssue",
@@ -21801,6 +24358,269 @@
       "type": "'standard' | 'high' | 'ultra' | 'cinematic'"
     },
     {
+      "name": "QualityProfileApplyOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `nx.quality.applyProfile()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/quality/profiles.ts",
+      "members": [
+        {
+          "name": "scene",
+          "kind": "property",
+          "type": "NexusScene | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Scene whose shadow-casting lights and LOD groups are updated. Defaults to the active scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadows",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Update shadow map sizes on shadow-casting lights. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lods",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Update distance scale on every LOD group. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "QualityProfileApplyReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Measured result of applying one quality profile.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/quality/profiles.ts",
+      "members": [
+        {
+          "name": "profile",
+          "kind": "property",
+          "type": "QualityPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Applied profile name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "pipelineQuality",
+          "kind": "property",
+          "type": "QualityPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Pipeline quality after applying the profile.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "renderScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active render resolution scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bloomResolutionScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active bloom resolution scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowMapSize",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Shadow map edge applied to shadow-casting lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lightsUpdated",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of shadow-casting lights updated.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodDistanceScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "LOD distance multiplier applied.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodsUpdated",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of LOD groups updated.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Scale applied to newly generated surface and layered texture sizes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometryProfile",
+          "kind": "property",
+          "type": "QualityProfile",
+          "readonly": true,
+          "optional": false,
+          "summary": "Recommended modeling quality for assets built under this profile.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animationInterval",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Character animation update interval in seconds. 0 means every frame.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "sceneId",
+          "kind": "property",
+          "type": "string | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Target scene id, or null when no active scene was available.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "QualityProfileSpec",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Complete rendering, asset, and animation settings applied by one quality profile.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/quality/profiles.ts",
+      "members": [
+        {
+          "name": "profile",
+          "kind": "property",
+          "type": "QualityPreset",
+          "readonly": true,
+          "optional": false,
+          "summary": "Pipeline quality preset name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "renderScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Internal render resolution scale relative to the canvas.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bloomResolutionScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bloom buffer resolution scale relative to the render target.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowMapSize",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Square shadow map edge in pixels applied to shadow-casting lights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "textureScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Scale applied to newly generated surface and layered material texture sizes.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lodDistanceScale",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Multiplier for LOD switch distances. Lower values keep high detail at greater distances.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "geometryProfile",
+          "kind": "property",
+          "type": "QualityProfile",
+          "readonly": true,
+          "optional": false,
+          "summary": "Modeling quality profile recommended for assets built under this profile.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animationInterval",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Character animation update interval in seconds. 0 updates every frame.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "QualityReport",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -21923,6 +24743,49 @@
               "parameters": [],
               "returns": {
                 "type": "readonly AssetCategory[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "profiles",
+          "kind": "method",
+          "summary": "Returns every low, medium, high, ultra, and cinematic quality profile with its rendering and asset settings.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "type": "readonly QualityProfileSpec[]"
+              }
+            }
+          ]
+        },
+        {
+          "name": "applyProfile",
+          "kind": "method",
+          "summary": "Applies one quality profile to the render pipeline, shadow-casting lights, LOD groups, and future texture generation.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "profile",
+                  "type": "QualityPreset",
+                  "optional": false,
+                  "rest": false
+                },
+                {
+                  "name": "options",
+                  "type": "QualityProfileApplyOptions | undefined",
+                  "optional": true,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "QualityProfileApplyReport"
               }
             }
           ]
@@ -25489,6 +28352,36 @@
           "summary": "Wrap mode.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "UV rotation around the texture center in degrees. Default: 0 when omitted.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropy",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Anisotropic filtering level from 1 to 16. Default: 1 when omitted.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "generateMipmaps",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "True to generate mipmaps. Default: true when omitted.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -27414,6 +30307,26 @@
           "experimental": false
         },
         {
+          "name": "variant",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Surface variant name, such as `walnut` for wood, `brushed` for metal, or `marble` for stone. Defaults to the first variant of the surface type.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "direction",
+          "kind": "property",
+          "type": "\"horizontal\" | \"vertical\" | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Grain, brush, weave, and board direction in texture space. Default: 'vertical'.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "layers",
           "kind": "property",
           "type": "readonly SurfaceLayerOptions[] | undefined",
@@ -27731,6 +30644,36 @@
           "summary": "Wrap mode. Default: 'repeat'.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "UV rotation around the texture center in degrees. Range -360 to 360. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropy",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Anisotropic filtering level. Range 1 to 16. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "generateMipmaps",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Generate mipmaps for minified sampling. Default: true.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -27893,6 +30836,77 @@
           "readonly": true,
           "optional": false,
           "summary": "Live loaded textures.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "TextureSettings",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "UV transform, sampling, and mipmap settings shared by procedural and loaded textures.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/textures/types.ts",
+      "members": [
+        {
+          "name": "repeat",
+          "kind": "property",
+          "type": "readonly [number, number]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture repeat as [u, v]. Range 0.001 to 100.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "offset",
+          "kind": "property",
+          "type": "readonly [number, number]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Texture offset as [u, v]. Range -100 to 100.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "rotation",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "UV rotation around the texture center in degrees. Range -360 to 360.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "anisotropy",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Anisotropic filtering level. Range 1 to 16.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "generateMipmaps",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True to generate mipmaps for minified sampling.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "wrap",
+          "kind": "property",
+          "type": "TextureWrap",
+          "readonly": false,
+          "optional": false,
+          "summary": "Wrap mode.",
           "deprecated": false,
           "experimental": false
         }

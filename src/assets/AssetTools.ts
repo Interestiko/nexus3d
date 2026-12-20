@@ -6,6 +6,7 @@ import { NexusError } from '../core/errors.js';
 import { assertRecord, readBoolean, readNumber } from '../core/readers.js';
 import { isMaterialHandle } from '../materials/MaterialHandle.js';
 import type { AssetTemplate } from './AssetTemplate.js';
+import { SUPPORTED_GLTF_EXTENSIONS } from './gltfInspect.js';
 import type {
   AssetAnimationInfo,
   AssetBounds,
@@ -103,12 +104,16 @@ function materialFeatures(material: Material): string[] {
     const value = record[key];
     return typeof value === 'number' && Number.isFinite(value) && value > threshold;
   };
-  if (numberAbove('clearcoat')) features.push('clearcoat');
-  if (numberAbove('transmission')) features.push('transmission');
-  if (numberAbove('sheen')) features.push('sheen');
-  if (numberAbove('iridescence')) features.push('iridescence');
-  if (numberAbove('anisotropy')) features.push('anisotropy');
+  if (numberAbove('clearcoat') || isTextureLike(record['clearcoatMap'])) features.push('clearcoat');
+  if (numberAbove('transmission') || isTextureLike(record['transmissionMap'])) features.push('transmission');
+  if (numberAbove('sheen') || isTextureLike(record['sheenColorMap'])) features.push('sheen');
+  if (record['specularIntensity'] !== 1 || isTextureLike(record['specularIntensityMap']) || isTextureLike(record['specularColorMap'])) {
+    features.push('specular');
+  }
+  if (numberAbove('iridescence') || isTextureLike(record['iridescenceMap'])) features.push('iridescence');
+  if (numberAbove('anisotropy') || isTextureLike(record['anisotropyMap'])) features.push('anisotropy');
   if (numberAbove('dispersion')) features.push('dispersion');
+  if (isTextureLike(record['bumpMap'])) features.push('bump');
   if (record['vertexColors'] === true) features.push('vertex-colors');
   // Three.js PBR materials default to emissiveIntensity 1 with a black emissive color, so intensity alone does not emit light.
   const emissive = record['emissive'] as { r?: number; g?: number; b?: number } | null | undefined;
@@ -122,6 +127,18 @@ function materialFeatures(material: Material): string[] {
   }
   if (record['map'] !== null && record['map'] !== undefined) features.push('base-color-map');
   if (record['normalMap'] !== null && record['normalMap'] !== undefined) features.push('normal-map');
+  const mapFeatures: readonly [string, string][] = [
+    ['bumpMap', 'bump-map'],
+    ['clearcoatMap', 'clearcoat-map'],
+    ['transmissionMap', 'transmission-map'],
+    ['sheenColorMap', 'sheen-map'],
+    ['specularIntensityMap', 'specular-map'],
+    ['iridescenceMap', 'iridescence-map'],
+    ['anisotropyMap', 'anisotropy-map'],
+  ];
+  for (const [slot, feature] of mapFeatures) {
+    if (isTextureLike(record[slot])) features.push(feature);
+  }
   if (material.transparent || material.alphaTest > 0 || material.opacity < 1) features.push('alpha');
   return features;
 }
@@ -190,6 +207,10 @@ export function inspectAssetTemplate(template: AssetTemplate): AssetInspection {
   let vertices = 0;
   let drawCalls = 0;
   let lodGroups = 0;
+  let uvSets = 0;
+  let morphTargetsTotal = 0;
+  let anyVertexColors = false;
+  let anyTangents = false;
   for (const item of items) {
     const object = item.object;
     nodes.push({ path: item.path, name: labelOf(object), type: object.type, children: object.children.length });
@@ -201,6 +222,19 @@ export function inspectAssetTemplate(template: AssetTemplate): AssetInspection {
     const attributes = geometry !== undefined && geometry !== null ? Object.keys(geometry.attributes).sort() : [];
     const vertexCount = geometry?.getAttribute('position')?.count ?? 0;
     const triCount = geometry !== undefined && geometry !== null ? triangleCount(geometry) : 0;
+    const meshUvSets = attributes.filter((name) => name === 'uv' || /^uv\d+$/.test(name)).length;
+    const meshVertexColors = attributes.includes('color');
+    const meshTangents = attributes.includes('tangent');
+    let meshMorphTargets = 0;
+    if (geometry !== undefined && geometry !== null) {
+      for (const entry of Object.values(geometry.morphAttributes)) {
+        if (Array.isArray(entry)) meshMorphTargets = Math.max(meshMorphTargets, entry.length);
+      }
+    }
+    uvSets = Math.max(uvSets, meshUvSets);
+    morphTargetsTotal += meshMorphTargets;
+    anyVertexColors = anyVertexColors || meshVertexColors;
+    anyTangents = anyTangents || meshTangents;
     const rawMaterials: Material[] = Array.isArray(mesh.material)
       ? mesh.material.filter((entry): entry is Material => entry !== null && entry !== undefined)
       : mesh.material !== undefined && mesh.material !== null
@@ -216,6 +250,10 @@ export function inspectAssetTemplate(template: AssetTemplate): AssetInspection {
       indexed: geometry !== undefined && geometry !== null && geometry.index !== null,
       attributes,
       materials: rawMaterials.map((material) => material.name.length > 0 ? material.name : 'unnamed'),
+      morphTargets: meshMorphTargets,
+      uvSets: meshUvSets,
+      vertexColors: meshVertexColors,
+      tangents: meshTangents,
     });
     triangles += triCount;
     vertices += vertexCount;
@@ -289,6 +327,14 @@ export function inspectAssetTemplate(template: AssetTemplate): AssetInspection {
     vertices,
     drawCalls,
     lodGroups,
+    uvSets,
+    morphTargets: morphTargetsTotal,
+    vertexColors: anyVertexColors,
+    tangents: anyTangents,
+    extensionsUsed: template.extensionsUsed,
+    extensionsRequired: template.extensionsRequired,
+    unsupportedExtensions: template.extensionsUsed.filter((name) => !SUPPORTED_GLTF_EXTENSIONS.includes(name)),
+    warnings: template.warnings,
   };
 }
 

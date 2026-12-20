@@ -227,7 +227,13 @@ async function main(): Promise<void> {
   });
 
   const statusLine = byId<HTMLParagraphElement>('action-status');
+  let pinnedStatus = false;
   const setStatus = (message: string): void => {
+    pinnedStatus = false;
+    statusLine.textContent = message;
+  };
+  const setCompletedStatus = (message: string): void => {
+    pinnedStatus = true;
     statusLine.textContent = message;
   };
 
@@ -286,20 +292,20 @@ async function main(): Promise<void> {
   const warmUp = async (): Promise<void> => {
     setStatus('Warming up shaders…');
     const report = await nexus.performance.warmUp({ frames: 2 });
-    setStatus(
+    setCompletedStatus(
       `Warm-up: ${report.programsAdded} programs added, ${report.durationMs.toFixed(1)} ms, ${report.frames} frames`,
     );
   };
 
   const trimMemory = (): number => {
     const freed = nexus.performance.trimMemory();
-    setStatus(`Trimmed ${formatBytes(freed)}`);
+    setCompletedStatus(`Trimmed ${formatBytes(freed)}`);
     return freed;
   };
 
   const resetStats = (): void => {
     nexus.performance.resetStats();
-    setStatus('Statistics reset');
+    setCompletedStatus('Statistics reset');
   };
 
   byId<HTMLButtonElement>('toggle-adaptive').addEventListener('click', () => setAdaptive());
@@ -332,7 +338,7 @@ async function main(): Promise<void> {
     const exceeded = Object.entries(payload.violations)
       .filter(([, value]) => value)
       .map(([key]) => key);
-    if (exceeded.length > 0) setStatus(`Budget exceeded: ${exceeded.join(', ')}`);
+    if (exceeded.length > 0 && !pinnedStatus) setStatus(`Budget exceeded: ${exceeded.join(', ')}`);
   });
   nexus.on('qualitychange', (payload) => {
     setStatus(`Quality change: ${payload.action} · ${payload.quality} · scale ${payload.scale.toFixed(2)}`);

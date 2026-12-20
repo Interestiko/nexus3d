@@ -31,6 +31,10 @@ function applyCommonMaps(material: TexturedMaterial, options: ResolvedMaterialOp
     material.normalMap = options.normalMap.getNativeTexture('data');
     material.normalScale.set(options.normalScale[0], options.normalScale[1]);
   }
+  if (options.bumpMap !== undefined) {
+    material.bumpMap = options.bumpMap.getNativeTexture('data');
+  }
+  material.bumpScale = options.bumpScale;
   if (options.roughnessMap !== undefined) {
     material.roughnessMap = options.roughnessMap.getNativeTexture('data');
   }
@@ -64,6 +68,38 @@ function applyPhysicalMaps(
   if (options.thicknessMap !== undefined) {
     material.thicknessMap = options.thicknessMap.getNativeTexture('data');
   }
+  if (options.clearcoatMap !== undefined) {
+    material.clearcoatMap = options.clearcoatMap.getNativeTexture('data');
+  }
+  if (options.clearcoatRoughnessMap !== undefined) {
+    material.clearcoatRoughnessMap = options.clearcoatRoughnessMap.getNativeTexture('data');
+  }
+  if (options.clearcoatNormalMap !== undefined) {
+    material.clearcoatNormalMap = options.clearcoatNormalMap.getNativeTexture('data');
+  }
+  material.clearcoatNormalScale.set(options.clearcoatNormalScale[0], options.clearcoatNormalScale[1]);
+  if (options.sheenColorMap !== undefined) {
+    material.sheenColorMap = options.sheenColorMap.getNativeTexture('color');
+  }
+  if (options.sheenRoughnessMap !== undefined) {
+    material.sheenRoughnessMap = options.sheenRoughnessMap.getNativeTexture('data');
+  }
+  if (options.specularIntensityMap !== undefined) {
+    material.specularIntensityMap = options.specularIntensityMap.getNativeTexture('data');
+  }
+  if (options.specularColorMap !== undefined) {
+    material.specularColorMap = options.specularColorMap.getNativeTexture('color');
+  }
+  if (options.iridescenceMap !== undefined) {
+    material.iridescenceMap = options.iridescenceMap.getNativeTexture('data');
+  }
+  if (options.iridescenceThicknessMap !== undefined) {
+    material.iridescenceThicknessMap = options.iridescenceThicknessMap.getNativeTexture('data');
+  }
+  if (options.anisotropyMap !== undefined) {
+    material.anisotropyMap = options.anisotropyMap.getNativeTexture('data');
+  }
+  material.anisotropyRotation = (options.anisotropyRotation * Math.PI) / 180;
 }
 
 /** Builds a Three.js material for validated Nexus3D material options. */

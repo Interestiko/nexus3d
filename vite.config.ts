@@ -33,6 +33,7 @@ export default defineConfig({
         performance: resolve(demoDir, 'performance.html'),
         final: resolve(demoDir, 'final.html'),
         fidelity: resolve(demoDir, 'fidelity.html'),
+        benchmark: resolve(demoDir, 'benchmark.html'),
       },
     },
   },

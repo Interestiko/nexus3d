@@ -37,6 +37,10 @@ export class AssetHandle implements NexusAsset {
     return this.template.animationNames;
   }
 
+  get warnings(): readonly import('./types.js').AssetImportWarning[] {
+    return this.template.warnings;
+  }
+
   /** @internal Returns the shared template for asset tools. */
   getTemplate(): AssetTemplate {
     return this.template;

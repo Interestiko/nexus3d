@@ -6,6 +6,7 @@ import {
   readNumber,
   readOptionalString,
 } from '../core/validation.js';
+import { readBoolean } from '../core/readers.js';
 import type { ColorInput } from '../core/types.js';
 import {
   MAX_PROCEDURAL_TEXTURE_SIZE,
@@ -13,6 +14,28 @@ import {
   TEXTURE_WRAPS,
 } from './constants.js';
 import type { ProceduralTextureOptions, ProceduralTextureType, TextureWrap } from './types.js';
+
+/** Validated internal UV transform and sampling settings. */
+export interface TextureTransform {
+  repeat: readonly [number, number];
+  offset: readonly [number, number];
+  wrap: TextureWrap;
+  rotation: number;
+  anisotropy: number;
+  generateMipmaps: boolean;
+}
+
+/** Reads UV transform and sampling fields with shared defaults. */
+export function readTextureSettings(record: Record<string, unknown>, path: string): TextureTransform {
+  return {
+    repeat: readVec2(record.repeat, `${path}.repeat`, [1, 1], 0.001, 100),
+    offset: readVec2(record.offset, `${path}.offset`, [0, 0], -100, 100),
+    wrap: readEnum<TextureWrap>(record.wrap, `${path}.wrap`, TEXTURE_WRAPS, 'repeat'),
+    rotation: readNumber(record.rotation, `${path}.rotation`, { fallback: 0, min: -360, max: 360 }),
+    anisotropy: readNumber(record.anisotropy, `${path}.anisotropy`, { fallback: 1, min: 1, max: 16 }),
+    generateMipmaps: readBoolean(record.generateMipmaps, `${path}.generateMipmaps`, true),
+  };
+}
 import type { ResolvedProceduralTextureOptions } from './procedural.js';
 
 export {
@@ -74,6 +97,7 @@ export function validateProceduralTextureOptions(
   const defaultA: ColorInput = type === 'checker' ? '#ffffff' : type === 'gradient' ? '#000000' : '#808080';
   const defaultB: ColorInput = type === 'checker' ? '#000000' : type === 'gradient' ? '#ffffff' : '#808080';
 
+  const settings = readTextureSettings(record, path);
   return {
     type,
     name: readOptionalString(record.name, `${path}.name`),
@@ -91,17 +115,12 @@ export function validateProceduralTextureOptions(
       min: 0,
       max: 10,
     }),
-    repeat: readVec2(record.repeat, `${path}.repeat`, [1, 1], 0.001, 100),
-    offset: readVec2(record.offset, `${path}.offset`, [0, 0], -100, 100),
-    wrap: readEnum<TextureWrap>(record.wrap, `${path}.wrap`, TEXTURE_WRAPS, 'repeat'),
+    ...settings,
   };
 }
 
-export interface ResolvedTextureLoadOptions {
+export interface ResolvedTextureLoadOptions extends TextureTransform {
   name?: string;
-  repeat: readonly [number, number];
-  offset: readonly [number, number];
-  wrap: TextureWrap;
 }
 
 export function validateTextureLoadOptions(
@@ -111,8 +130,6 @@ export function validateTextureLoadOptions(
   const record = options === undefined ? {} : assertRecord(options, path);
   return {
     name: readOptionalString(record.name, `${path}.name`),
-    repeat: readVec2(record.repeat, `${path}.repeat`, [1, 1], 0.001, 100),
-    offset: readVec2(record.offset, `${path}.offset`, [0, 0], -100, 100),
-    wrap: readEnum<TextureWrap>(record.wrap, `${path}.wrap`, TEXTURE_WRAPS, 'repeat'),
+    ...readTextureSettings(record, path),
   };
 }

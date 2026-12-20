@@ -123,6 +123,10 @@ export interface MaterialOptions {
   normalMap?: NexusTexture;
   /** Normal map strength as one number or [x, y]. Range 0 to 10. Default: [1, 1]. */
   normalScale?: number | readonly [number, number];
+  /** Bump map for height-based shading without tangent-space normals. Uses the color texture space. */
+  bumpMap?: NexusTexture;
+  /** Bump map depth multiplier. Range 0 to 10. Default: 1. */
+  bumpScale?: number;
   /** Roughness map. Reads the green channel. Sampled as linear data. */
   roughnessMap?: NexusTexture;
   /** Metalness map. Reads the blue channel. Sampled as linear data. */
@@ -145,6 +149,30 @@ export interface MaterialOptions {
   transmissionMap?: NexusTexture;
   /** Thickness map. Reads the green channel. Sampled as linear data. Needs a physical material. */
   thicknessMap?: NexusTexture;
+  /** Clearcoat strength map. Reads the red channel. Sampled as linear data. Needs a physical material. */
+  clearcoatMap?: NexusTexture;
+  /** Clearcoat roughness map. Reads the green channel. Sampled as linear data. Needs a physical material. */
+  clearcoatRoughnessMap?: NexusTexture;
+  /** Clearcoat normal map. Sampled as linear data. Needs a physical material. */
+  clearcoatNormalMap?: NexusTexture;
+  /** Clearcoat normal strength as one number or [x, y]. Range 0 to 10. Default: [1, 1]. Needs a physical material. */
+  clearcoatNormalScale?: number | readonly [number, number];
+  /** Sheen color map. Sampled as sRGB. Needs a physical material. */
+  sheenColorMap?: NexusTexture;
+  /** Sheen roughness map. Reads the green channel. Sampled as linear data. Needs a physical material. */
+  sheenRoughnessMap?: NexusTexture;
+  /** Specular intensity map. Reads the alpha channel. Sampled as linear data. Needs a physical material. */
+  specularIntensityMap?: NexusTexture;
+  /** Specular color map. Sampled as sRGB. Needs a physical material. */
+  specularColorMap?: NexusTexture;
+  /** Iridescence strength map. Reads the red channel. Sampled as linear data. Needs a physical material. */
+  iridescenceMap?: NexusTexture;
+  /** Iridescence thickness map. Reads the green channel. Sampled as linear data. Needs a physical material. */
+  iridescenceThicknessMap?: NexusTexture;
+  /** Anisotropy strength and direction map. Reads roughness (G) and direction (B). Sampled as linear data. Needs a physical material. */
+  anisotropyMap?: NexusTexture;
+  /** Anisotropy direction rotation in degrees. Range -360 to 360. Default: 0. Needs a physical material. */
+  anisotropyRotation?: number;
 
   /** Transmitted light fraction. Range 0 to 1. Default: 0. Infers a physical material. */
   transmission?: number;

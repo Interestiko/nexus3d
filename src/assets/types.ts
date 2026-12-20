@@ -49,6 +49,37 @@ export interface AssetLoadOptions {
   signal?: AbortSignal;
 }
 
+/** Stable warning codes reported for imported assets. */
+export type AssetImportWarningCode =
+  | 'unsupported-extension'
+  | 'unsupported-material-extension';
+
+/** One non-fatal warning raised while loading an asset that uses data the loader cannot fully preserve. */
+export interface AssetImportWarning {
+  /** Stable warning code. */
+  readonly code: AssetImportWarningCode;
+  /** Human-readable explanation of what is ignored or approximated. */
+  readonly message: string;
+  /** glTF extension name related to this warning. */
+  readonly extension?: string;
+  /** Suggested corrective action. */
+  readonly suggestion: string;
+}
+
+/** One morph target discovered on an asset instance mesh. */
+export interface AssetMorphTargetInfo {
+  /** Mesh name, or the object type when unnamed. */
+  readonly mesh: string;
+  /** Mesh path from the instance root, joined with `/`. */
+  readonly meshPath: string;
+  /** Morph target name from the mesh morph target dictionary, or the numeric index as text. */
+  readonly target: string;
+  /** Morph target dictionary index. */
+  readonly index: number;
+  /** Current influence weight. */
+  readonly weight: number;
+}
+
 /** Static information about a loaded asset template. */
 export interface AssetStats {
   /** Asset container format. */
@@ -119,10 +150,14 @@ export interface NexusAssetInstance {
   readonly materials: readonly NexusMaterial[];
   /** Names of available animation clips. */
   readonly animationNames: readonly string[];
+  /** Morph targets discovered on this instance and their current weights. */
+  readonly morphTargets: readonly AssetMorphTargetInfo[];
   /** True after disposal. */
   readonly disposed: boolean;
   /** Name of the selected clip, or null when stopped. */
   readonly activeAnimation: string | null;
+  /** Sets one morph target influence weight from 0 to 1 and returns this handle. */
+  setMorphTarget(mesh: string, target: string, weight: number): this;
   /** Sets root position and returns this handle for chaining. */
   setPosition(x: number, y: number, z: number): this;
   /** Sets rotation in degrees. */
@@ -159,6 +194,8 @@ export interface NexusAsset {
   readonly materials: readonly NexusMaterial[];
   /** Names of animation clips in the asset. */
   readonly animationNames: readonly string[];
+  /** Non-fatal warnings for unsupported or partially preserved glTF data. */
+  readonly warnings: readonly AssetImportWarning[];
   /** Creates an independent instance in a scene. */
   instantiate(options: AssetInstantiateOptions): NexusAssetInstance;
   /** Releases this load reference. The template is freed when no instances or handles remain. */
@@ -227,6 +264,14 @@ export interface AssetMeshInfo {
   readonly attributes: readonly string[];
   /** Names of the materials assigned to this mesh. */
   readonly materials: readonly string[];
+  /** Number of morph targets on the geometry. */
+  readonly morphTargets: number;
+  /** Number of UV attribute sets (`uv`, `uv1`, `uv2`, and so on) on the geometry. */
+  readonly uvSets: number;
+  /** True when the geometry has a `color` vertex color attribute. */
+  readonly vertexColors: boolean;
+  /** True when the geometry has a `tangent` attribute. */
+  readonly tangents: boolean;
 }
 
 /** One material used by an asset. */
@@ -241,7 +286,7 @@ export interface AssetMaterialInfo {
   readonly doubleSided: boolean;
   /** True when the material is transparent or uses alpha testing. */
   readonly transparent: boolean;
-  /** Active PBR features: `clearcoat`, `transmission`, `sheen`, `iridescence`, `anisotropy`, `dispersion`, `vertex-colors`, `emissive` (emissive color above black), `base-color-map`, `normal-map`, or `alpha`. */
+  /** Active PBR features: `clearcoat`, `transmission`, `sheen`, `specular`, `iridescence`, `anisotropy`, `dispersion`, `bump`, `vertex-colors`, `emissive` (emissive color above black), `base-color-map`, `normal-map`, `bump-map`, `clearcoat-map`, `transmission-map`, `sheen-map`, `specular-map`, `iridescence-map`, `anisotropy-map`, or `alpha`. */
   readonly features: readonly string[];
 }
 
@@ -317,6 +362,22 @@ export interface AssetInspection {
   readonly drawCalls: number;
   /** Number of LOD groups currently present in the template. */
   readonly lodGroups: number;
+  /** Largest number of UV sets on any mesh. */
+  readonly uvSets: number;
+  /** Total morph targets across all active meshes. */
+  readonly morphTargets: number;
+  /** True when at least one active mesh has vertex colors. */
+  readonly vertexColors: boolean;
+  /** True when at least one active mesh has tangents. */
+  readonly tangents: boolean;
+  /** Extension names declared in `extensionsUsed`. */
+  readonly extensionsUsed: readonly string[];
+  /** Extension names declared in `extensionsRequired`. */
+  readonly extensionsRequired: readonly string[];
+  /** Used extensions that the loader does not implement and ignores. */
+  readonly unsupportedExtensions: readonly string[];
+  /** Non-fatal import warnings for unsupported glTF data. */
+  readonly warnings: readonly AssetImportWarning[];
 }
 
 /** Stable issue codes returned by `nx.assets.validate()`. */

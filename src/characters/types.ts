@@ -1,4 +1,5 @@
 import type { Group } from 'three';
+import type { AssetMorphTargetInfo, NexusAsset } from '../assets/types.js';
 import type { ColorInput, Vec3 } from '../core/types.js';
 import type { NexusScene } from '../scene/types.js';
 
@@ -339,6 +340,212 @@ export interface NexusCharacter {
   dispose(): void;
 }
 
+/** Options for `nx.characters.importAsset()`. */
+export interface ImportedCharacterOptions {
+  /** Scene that owns the imported character. */
+  scene: NexusScene;
+  /** Loaded glTF/GLB asset handle with at least one skinned mesh. */
+  asset: NexusAsset;
+  /** Optional display name. */
+  name?: string;
+  /** Initial placement and shadow options. */
+  placement?: CharacterPlacement;
+  /** Optional bone name used to accumulate root motion deltas. */
+  rootMotionBone?: string;
+  /** Clip name or index to play on creation. Defaults to the first clip when clips exist. */
+  animation?: string | number;
+}
+
+/** Options for playing a clip or layer on an imported character. */
+export interface ImportedClipPlayOptions {
+  /** Playback loop mode. Defaults to `'repeat'`. */
+  loop?: CharacterLoopMode;
+  /** Playback speed multiplier. Range 0 to 100. Default: 1. */
+  speed?: number;
+  /** Blend weight. Range 0 to 1. Default: 1. */
+  weight?: number;
+  /** Crossfade duration from the previous clip in seconds. Range 0 to 10. Default: 0.2. */
+  fadeSeconds?: number;
+  /** Play the clip as an additive overlay. Default: false. */
+  additive?: boolean;
+}
+
+/** One state of an imported character animation state machine. */
+export interface ImportedCharacterStateDefinition {
+  /** Clip name from the imported asset. */
+  clip: string;
+  /** Loop behavior. Default: `'repeat'`. */
+  loop?: CharacterLoopMode;
+  /** Playback speed multiplier. Range 0 to 100. Default: 1. */
+  speed?: number;
+}
+
+/** One transition of an imported character animation state machine. */
+export interface ImportedCharacterTransitionDefinition {
+  /** Source state name, or `'*'` to match every state. */
+  from: string | '*';
+  /** Destination state name. */
+  to: string;
+  /** Optional trigger name used by `trigger()`. */
+  trigger?: string;
+  /** Crossfade duration in seconds. Range 0 to 10. Default: 0.2. */
+  durationSeconds?: number;
+}
+
+/** Options for `setStateMachine()` on an imported character. */
+export interface ImportedCharacterStateMachineOptions {
+  /** Initial state name. It must exist in `states`. */
+  initial: string;
+  /** State definitions keyed by state name. */
+  states: Readonly<Record<string, ImportedCharacterStateDefinition>>;
+  /** Allowed transitions and their trigger names. */
+  transitions: readonly ImportedCharacterTransitionDefinition[];
+}
+
+/** Geometry, rig, and animation facts for one imported character. */
+export interface ImportedCharacterStats {
+  /** Number of unique skeleton bones. */
+  readonly bones: number;
+  /** Number of skinned meshes. */
+  readonly skinnedMeshes: number;
+  /** Total skinned vertex count. */
+  readonly vertices: number;
+  /** Total skinned triangle count. */
+  readonly triangles: number;
+  /** Number of distinct materials. */
+  readonly materials: number;
+  /** Number of animation clips. */
+  readonly clips: number;
+  /** Total morph targets across skinned and rigid meshes. */
+  readonly morphTargets: number;
+  /** Largest number of UV sets on any mesh. */
+  readonly uvSets: number;
+  /** True when any mesh has vertex colors. */
+  readonly vertexColors: boolean;
+  /** True when any mesh has tangents. */
+  readonly tangents: boolean;
+}
+
+/** One active named layer of an imported character. */
+export interface ImportedCharacterLayerSnapshot {
+  /** Clip name playing on the layer, or null. */
+  readonly clip: string | null;
+  /** Current effective weight. */
+  readonly weight: number;
+  /** True when the layer uses additive blending. */
+  readonly additive: boolean;
+}
+
+/** Complete read-only snapshot of one imported character. */
+export interface ImportedCharacterSnapshot {
+  /** Unique id. */
+  readonly id: string;
+  /** Display name. */
+  readonly name: string;
+  /** Source asset id. */
+  readonly assetId: string;
+  /** Scene id. */
+  readonly sceneId: string;
+  /** True after disposal. */
+  readonly disposed: boolean;
+  /** Rig and animation facts. */
+  readonly stats: ImportedCharacterStats;
+  /** Current base clip name, or null. */
+  readonly clip: string | null;
+  /** Base clip playhead time in seconds. */
+  readonly time: number;
+  /** Global playback speed multiplier. */
+  readonly speed: number;
+  /** True while clip time is paused. */
+  readonly paused: boolean;
+  /** Names of active additive layers. */
+  readonly additiveLayers: readonly string[];
+  /** Current state-machine state, or null. */
+  readonly machineState: string | null;
+  /** Active named layers keyed by layer name. */
+  readonly layers: Readonly<Record<string, ImportedCharacterLayerSnapshot>>;
+  /** True while look-at is active. */
+  readonly hasLookAt: boolean;
+  /** Number of active IK targets. */
+  readonly ikTargets: number;
+  /** Accumulated root motion in character-local units since the last consume call. */
+  readonly rootMotion: Vec3;
+  /** Bone name used for root motion, or null. */
+  readonly rootMotionBone: string | null;
+  /** Morph targets and their current weights. */
+  readonly morphTargets: readonly AssetMorphTargetInfo[];
+  /** Root position in scene space. */
+  readonly position: Vec3;
+  /** Root rotation in degrees. */
+  readonly rotation: Vec3;
+  /** Root visibility. */
+  readonly visible: boolean;
+}
+
+/** A skinned character or creature built from an imported glTF/GLB asset with its own skeleton. */
+export interface NexusImportedCharacter {
+  /** Unique id. */
+  readonly id: string;
+  /** Display name. */
+  readonly name: string;
+  /** Source asset id. */
+  readonly assetId: string;
+  /** Native instance root group. */
+  readonly object: Group;
+  /** Rig and animation facts. */
+  readonly stats: ImportedCharacterStats;
+  /** Names of available animation clips. */
+  readonly clipNames: readonly string[];
+  /** Morph targets discovered on the imported meshes. */
+  readonly morphTargets: readonly AssetMorphTargetInfo[];
+  /** True after disposal. */
+  readonly disposed: boolean;
+  /** Sets root position and returns this handle for chaining. */
+  setPosition(x: number, y: number, z: number): this;
+  /** Sets root rotation in degrees and returns this handle for chaining. */
+  setRotation(x: number, y: number, z: number): this;
+  /** Sets root scale and returns this handle for chaining. */
+  setScale(x: number, y: number, z: number): this;
+  /** Sets visibility and returns this handle for chaining. */
+  setVisible(visible: boolean): this;
+  /** Sets one morph target influence weight from 0 to 1. */
+  setMorphTarget(mesh: string, target: string, weight: number): this;
+  /** Plays a base clip, optionally crossfading or adding it as an additive overlay. */
+  play(clip: string | number, options?: ImportedClipPlayOptions): this;
+  /** Sets, crossfades, or clears a named animation layer. Pass null to clear the layer. */
+  setLayer(name: string, clip: string | number | null, options?: ImportedClipPlayOptions): this;
+  /** Sets or clears the additive overlay layer. */
+  setAdditive(clip: string | number | null, weight?: number): this;
+  /** Installs a state machine over imported clips. */
+  setStateMachine(options: ImportedCharacterStateMachineOptions): this;
+  /** Selects a state-machine state, or plays a clip directly when no machine is active. */
+  setState(state: string): this;
+  /** Fires a named transition trigger and returns the destination state, or null. */
+  trigger(trigger: string): string | null;
+  /** Aims a bone at a character-local target, or clears look-at with null. */
+  setLookAt(target: Vec3 | null, options?: CharacterLookAtOptions): this;
+  /** Replaces the active two-bone IK target list. */
+  setIk(targets: readonly RigIkTarget[]): this;
+  /** Sets or clears the bone used to accumulate root motion deltas. */
+  setRootMotionBone(bone: string | null): this;
+  /** Returns accumulated root motion in character-local units and resets the accumulator. */
+  consumeRootMotion(): Vec3;
+  /** Pauses clip time without clearing the pose. */
+  pause(): this;
+  /** Resumes clip time. */
+  resume(): this;
+  /** Sets the playback speed multiplier for all clips and layers. */
+  setSpeed(speed: number): this;
+  /** Moves the current base clip to an absolute time in seconds and evaluates constraints. */
+  setTime(seconds: number): this;
+  /** Advances animation, applies look-at and IK, and captures root motion. */
+  update(deltaSeconds: number): this;
+  /** Returns a copy of the imported character state. */
+  snapshot(): ImportedCharacterSnapshot;
+  /** Stops playback and releases the underlying asset instance. */
+  dispose(): void;
+}
+
 /** Counters returned by `nx.characters.snapshot()`. */
 export interface CharacterManagerSnapshot {
   /** Number of live characters. */
@@ -349,6 +556,8 @@ export interface CharacterManagerSnapshot {
   readonly totalBones: number;
   /** Total triangles across live characters. */
   readonly totalTriangles: number;
+  /** Number of live imported character handles. */
+  readonly importedCharacters: number;
 }
 
 /** The character and creature surface at `nx.characters`. */
@@ -357,8 +566,12 @@ export interface CharacterManagerApi {
   createCharacter(options: CharacterOptions): NexusCharacter;
   /** Builds an original skinned creature and attaches it to a scene. */
   createCreature(options: CreatureOptions): NexusCharacter;
-  /** Returns a copy of all live character handles. */
+  /** Wraps a loaded skinned glTF/GLB asset in the character workflow with its own skeleton, clips, layers, IK, look-at, and root motion. */
+  importAsset(options: ImportedCharacterOptions): NexusImportedCharacter;
+  /** Returns a copy of all live generated character handles. */
   list(): readonly NexusCharacter[];
+  /** Returns a copy of all live imported character handles. */
+  listImported(): readonly NexusImportedCharacter[];
   /** Returns character manager counters. */
   snapshot(): CharacterManagerSnapshot;
 }

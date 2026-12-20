@@ -65,7 +65,7 @@ Tone mapping and pipeline settings belong to the **engine**, not one scene. Dese
 
 - Built-in materials store complete option records in `resources.materials` and are recreated through the material library.
 - Custom materials store only `kind`, `type`, and `name`. Their shader internals, uniforms, and GPU state are not stored. Validation reports `custom-material-external` for each custom material when no handle map is supplied, and `missing-external-material` for an object that references one unless `SceneValidateOptions.materials` or `SceneDeserializeOptions.materials` supplies a live handle keyed by document material id. A disposed handle reports `disposed-resource`.
-- The ten built-in material texture slots are `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, and `thicknessMap`. Unknown slot names are rejected.
+- The 21 built-in material texture slots are `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, `thicknessMap`, `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularIntensityMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, and `bumpMap`. Unknown slot names are rejected.
 
 ### Assets
 

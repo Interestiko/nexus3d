@@ -13,6 +13,8 @@ import {
   readVec3,
 } from '../core/readers.js';
 import type { ColorInput, Vec3 } from '../core/types.js';
+import type { AssetInstance } from '../assets/AssetInstance.js';
+import type { NexusAsset, NexusAssetInstance } from '../assets/types.js';
 import type { MaterialLibrary } from '../materials/MaterialLibrary.js';
 import type { SceneAttachment } from '../scene/Scene.js';
 import type { Scene } from '../scene/Scene.js';
@@ -26,7 +28,10 @@ import { buildHumanoid } from './HumanoidBuilder.js';
 import { buildClipLibrary } from './clips.js';
 import type { BuiltCharacterModel } from './modelTypes.js';
 import { RigAnimatorImpl, RigImpl } from './Rig.js';
+import { ImportedCharacter } from './ImportedCharacter.js';
 import type {
+  ImportedCharacterOptions,
+  NexusImportedCharacter,
   CharacterBuild,
   CharacterKind,
   CharacterManagerApi,
@@ -376,6 +381,7 @@ export class CharacterManager implements CharacterManagerApi {
   private readonly resolveScene: (scene: NexusScene) => Scene;
   private readonly materials: MaterialLibrary;
   private readonly characters = new Set<CharacterHandle>();
+  private readonly imported = new Set<ImportedCharacter>();
   private disposedFlag = false;
 
   constructor(options: CharacterManagerOptions) {
@@ -486,8 +492,116 @@ export class CharacterManager implements CharacterManagerApi {
     });
   }
 
+  importAsset(options: ImportedCharacterOptions): NexusImportedCharacter {
+    this.assertAlive();
+    const record = assertRecord(options, 'character.import');
+    const sceneHandle = record.scene;
+    const scene = this.resolveSceneRecord(sceneHandle, 'character.import.scene');
+    const assetValue = record.asset as Partial<NexusAsset> | null | undefined;
+    if (
+      assetValue === null ||
+      assetValue === undefined ||
+      typeof assetValue !== 'object' ||
+      typeof assetValue.instantiate !== 'function' ||
+      typeof assetValue.dispose !== 'function'
+    ) {
+      throw invalid(
+        'character.import.asset',
+        'character.import.asset must be a loaded glTF/GLB asset handle.',
+        'Load a skinned asset with nx.assets.load() and pass it as asset.',
+      );
+    }
+    if (assetValue.disposed === true) {
+      throw invalid('character.import.asset', 'character.import.asset is disposed.', 'Load the asset again before importing it.');
+    }
+    const name = readOptionalString(record.name, 'character.import.name');
+    const placement = resolvePlacement(record.placement, 'character.import.placement');
+    const rootMotionBone = readOptionalString(record.rootMotionBone, 'character.import.rootMotionBone') ?? null;
+    let initialClip: string | number | undefined;
+    if (record.animation !== undefined) {
+      if (typeof record.animation === 'number') {
+        if (!Number.isInteger(record.animation) || record.animation < 0) {
+          throw invalid('character.import.animation', 'character.import.animation must be a non-negative clip index or a clip name.', 'Use a clip name or index.');
+        }
+        initialClip = record.animation;
+      } else if (typeof record.animation === 'string' && record.animation.trim().length > 0) {
+        initialClip = record.animation;
+      } else {
+        throw invalid('character.import.animation', 'character.import.animation must be a non-negative clip index or a clip name.', 'Use a clip name or index.');
+      }
+    }
+    const id = createId('character');
+    const instance: NexusAssetInstance = assetValue.instantiate({
+      scene: sceneHandle as NexusScene,
+      ...(name !== undefined ? { name } : {}),
+      position: placement.position,
+      rotation: placement.rotation,
+      scale: placement.scale,
+      visible: placement.visible,
+      castShadow: placement.castShadow,
+      receiveShadow: placement.receiveShadow,
+    });
+    const internal = instance as unknown as Partial<AssetInstance> & {
+      readonly resolveNativeAnimationClip?: unknown;
+      readonly animationRoot?: unknown;
+    };
+    if (typeof internal.resolveNativeAnimationClip !== 'function' || internal.animationRoot === undefined) {
+      if (!instance.disposed) instance.dispose();
+      throw invalid('character.import.asset', 'character.import.asset is not a glTF asset instance.', 'Load the asset with nx.assets.load() on this engine.');
+    }
+    let handle: ImportedCharacter | null = null;
+    try {
+      handle = new ImportedCharacter({
+        id,
+        name: name ?? id,
+        scene,
+        instance: internal as AssetInstance,
+        rootMotionBone,
+        onDispose: (disposed) => {
+          this.imported.delete(disposed);
+        },
+        isEngineDisposed: this.isEngineDisposed,
+      });
+      if (handle.stats.skinnedMeshes === 0) {
+        handle.dispose();
+        throw invalid(
+          'character.import.asset',
+          'character.import.asset has no skinned meshes.',
+          'Pass a rigged glTF/GLB asset with a skin and skin weights, such as an exported character or creature.',
+        );
+      }
+      if (initialClip !== undefined) {
+        handle.play(initialClip, { fadeSeconds: 0 });
+      } else if (handle.clipNames.length > 0) {
+        handle.play(0, { fadeSeconds: 0 });
+      }
+      handle.update(0);
+    } catch (error) {
+      if (handle !== null && !handle.disposed) {
+        try {
+          handle.dispose();
+        } catch {
+          // Cleanup errors are not more useful than the original failure.
+        }
+      } else if (!instance.disposed) {
+        try {
+          instance.dispose();
+        } catch {
+          // Cleanup errors are not more useful than the original failure.
+        }
+      }
+      throw error;
+    }
+    this.imported.add(handle);
+    return handle;
+  }
+
   list(): readonly NexusCharacter[] {
     return [...this.characters];
+  }
+
+  listImported(): readonly NexusImportedCharacter[] {
+    return [...this.imported];
   }
 
   snapshot(): CharacterManagerSnapshot {
@@ -500,8 +614,15 @@ export class CharacterManager implements CharacterManagerApi {
       totalBones += character.stats.bones;
       totalTriangles += character.stats.triangles;
     }
+    for (const imported of this.imported) {
+      if (imported.disposed) continue;
+      if (imported.snapshot().clip !== null) activeAnimations += 1;
+      totalBones += imported.stats.bones;
+      totalTriangles += imported.stats.triangles;
+    }
     return {
       characters: this.characters.size,
+      importedCharacters: this.imported.size,
       activeAnimations,
       totalBones,
       totalTriangles,
@@ -517,6 +638,14 @@ export class CharacterManager implements CharacterManagerApi {
         character.update(deltaSeconds);
       } catch {
         // A character disposed during the update loop is skipped.
+      }
+    }
+    for (const imported of [...this.imported]) {
+      if (imported.disposed) continue;
+      try {
+        imported.update(deltaSeconds);
+      } catch {
+        // An imported character disposed during the update loop is skipped.
       }
     }
   }
@@ -538,6 +667,18 @@ export class CharacterManager implements CharacterManagerApi {
       }
     }
     this.characters.clear();
+    for (const imported of [...this.imported]) {
+      try {
+        imported.dispose();
+      } catch (error) {
+        errors.push(
+          toNexusError(error, 'RESOURCE_DISPOSE_FAILED', 'An imported character could not be disposed.', {
+            hint: 'Check the imported character state for errors.',
+          }),
+        );
+      }
+    }
+    this.imported.clear();
     return errors;
   }
 

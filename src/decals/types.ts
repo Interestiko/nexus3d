@@ -57,6 +57,8 @@ export interface DecalOptions {
   metalness?: number;
   /** Deterministic seed for procedural designs. Integer 0 to 2147483647. Default: 1. */
   seed?: number;
+  /** Edge length of the generated procedural texture in pixels. One of 128, 256, or 512. Default: 128. Higher values keep small labels and warning text legible. */
+  resolution?: 128 | 256 | 512;
   /** Optional display name. */
   name?: string;
 }

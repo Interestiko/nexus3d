@@ -20,7 +20,7 @@ Three material models:
 
 Fourteen presets: `standard`, `matte`, `metal`, `plastic`, `glass`, `emissive`, `subsurface`, `rusty-metal`, `wet-concrete`, `weathered-wood`, `polished-glass`, `rough-stone`, `painted-plastic`, and `brushed-steel`. A preset supplies base values before explicit fields are applied. `nx.materials.presets()` returns the catalog with descriptions and tags, and `nexus3d_get_capabilities` or the `nexus3d://catalog/materials` resource returns the same catalog.
 
-Texture slots for built-in materials: `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, and `thicknessMap`. All maps accept `NexusTexture` handles from the same engine.
+Texture slots for built-in materials: `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, `thicknessMap`, `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularIntensityMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, and `bumpMap`. All maps accept `NexusTexture` handles from the same engine.
 
 `nx.materials.validate(options?)` checks built-in material options and texture ownership without compiling shaders. It does not test backend shader support; use `nx.materials.compile()` for that.
 

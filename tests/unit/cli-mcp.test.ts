@@ -1016,6 +1016,17 @@ describe('MCP resources', () => {
       'alphaMap',
       'transmissionMap',
       'thicknessMap',
+      'clearcoatMap',
+      'clearcoatRoughnessMap',
+      'clearcoatNormalMap',
+      'sheenColorMap',
+      'sheenRoughnessMap',
+      'specularIntensityMap',
+      'specularColorMap',
+      'iridescenceMap',
+      'iridescenceThicknessMap',
+      'anisotropyMap',
+      'bumpMap',
     ]);
     const lightTypeFields = asRecord(schemaPayload.lightTypeFields);
     expect(asStringArray(lightTypeFields.ambient)).toContain('intensity');

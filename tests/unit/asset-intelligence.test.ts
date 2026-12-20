@@ -85,6 +85,7 @@ function makeFakeAsset(id: string, url: string): NexusAsset {
     },
     materials: [],
     animationNames: [],
+    warnings: [],
     instantiate: () => {
       throw new Error('not used');
     },
