@@ -496,7 +496,7 @@ export function stepAndDispose(nx: Nexus): Promise<void> {
 
 ### Build detailed models, characters, creatures, and interiors
 
-Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayered()` for materials built from them. Use `nx.modeling.create()` for custom parts and detail helpers, or `nx.modeling.build()` for one of 14 presets at `standard`, `high`, `ultra`, or `cinematic` quality. Instantiate models into a scene with `model.instantiate({ scene, position, rotation, scale })`. Generated models, environments, characters, and surface maps are runtime resources; dispose their handles and do not expect scene documents to save them. See [API.md](docs/API.md#high-fidelity-modeling-characters-surfaces-and-environments) for every option.
+Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayered()` for materials built from them. Use `nx.modeling.create()` for custom parts and detail helpers, or `nx.modeling.build()` for one of 17 presets at `standard`, `high`, `ultra`, or `cinematic` quality. Instantiate models into a scene with `model.instantiate({ scene, position, rotation, scale })`. Generated models, environments, characters, and surface maps are runtime resources; dispose their handles and do not expect scene documents to save them. See [API.md](docs/API.md#high-fidelity-modeling-characters-surfaces-and-environments) for every option.
 
 ```ts
 // docs/examples/fidelity.ts excerpt
@@ -518,7 +518,15 @@ Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayer
     base: { type: 'physical', metalness: 0.85, clearcoat: 0.25 },
   };
   const paletteMaterial = nx.materials.createLayered(layeredOptions);
-  const palette: ModelMaterialPalette = { accent: paletteMaterial };
+  const parallaxMaterial = nx.materials.create({
+    name: 'Parallax surface steel',
+    heightMap: surface.heightMap,
+    parallaxScale: 0.03,
+    envMapIntensity: 1,
+    metalness: 0.8,
+    roughness: 0.35,
+  });
+  const palette: ModelMaterialPalette = { accent: paletteMaterial, metal: parallaxMaterial };
 ```
 
 `nx.characters.createCharacter()` and `nx.characters.createCreature()` create skinned rigs that update automatically in `renderFrame(dt)` and the live loop. Switch clips with `character.play(state, { fadeSeconds })`, drive state machines with `setStateMachine()`, aim a joint with `setLookAt()`, and place two-bone IK targets with `setIk()`. `nx.environments.build()` assembles full interiors. Validate any scene with `nx.quality.validate({ scene, category })`, find reusable assets with `nx.library.list({ query })`, and use `nx.generation` only for optional adapter imports or the built-in deterministic `local-library` matcher; it is not an AI generator.
@@ -527,6 +535,12 @@ Use `nx.textures.createSurface()` for PBR map sets and `nx.materials.createLayer
 // docs/examples/fidelity.ts excerpt
   const desk: NexusModel = nx.modeling.build('desk', presetOptions);
   const deskInstance: NexusModelInstance = desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+  const windowModel: NexusModel = nx.modeling.build('window', { variant: 'sliding', quality: 'high', palette });
+  const windowInstance: NexusModelInstance = windowModel.instantiate({ scene, position: [-3.2, 0, -2.4] });
+  const vehicleModel: NexusModel = nx.modeling.build('vehicle', { variant: 'van', quality: 'standard', palette });
+  const electronicsModel: NexusModel = nx.modeling.build('electronics', { variant: 'workstation', quality: 'high', palette });
+  void vehicleModel;
+  void electronicsModel;
 
   // Projected decal: a printed label or procedural stain that clips onto the target surface.
   const decalDesign: DecalDesign = 'label';

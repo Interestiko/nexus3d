@@ -102,6 +102,8 @@ export interface MaterialOptions {
   metalness?: number;
   /** Roughness. Range 0 to 1. Default: 0.5. */
   roughness?: number;
+  /** Environment lighting intensity multiplier for this material. Range 0 to 20. Default: 1. */
+  envMapIntensity?: number;
   /** Emissive color. Default: '#000000'. */
   emissive?: ColorInput;
   /** Emissive intensity. Range 0 to 10. Default: 1. */
@@ -127,6 +129,10 @@ export interface MaterialOptions {
   bumpMap?: NexusTexture;
   /** Bump map depth multiplier. Range 0 to 10. Default: 1. */
   bumpScale?: number;
+  /** Linear height map used for parallax UV offset. Reads the red channel. Sampled as linear data. */
+  heightMap?: NexusTexture;
+  /** Parallax offset strength when `heightMap` is set. Range 0 to 0.25. Default: 0.02. A value of 0 disables the offset. */
+  parallaxScale?: number;
   /** Roughness map. Reads the green channel. Sampled as linear data. */
   roughnessMap?: NexusTexture;
   /** Metalness map. Reads the blue channel. Sampled as linear data. */

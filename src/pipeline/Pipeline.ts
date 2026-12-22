@@ -28,10 +28,11 @@ import {
   createAnalyticFogNode,
   createBloomFallbackNode,
   createColorGradingNode,
+  createContactShadowsNode,
   createDepthOfFieldFallbackNode,
   createVolumetricFogNode,
 } from './effects.js';
-import type { FogNode } from './effects.js';
+import type { ContactShadowsNode, FogNode } from './effects.js';
 import { QUALITY_PRESETS } from './quality.js';
 import type {
   EffectCost,
@@ -53,6 +54,7 @@ const ALL_EFFECTS: readonly EffectName[] = [
   'ao',
   'ssr',
   'gi',
+  'contactShadows',
   'fog',
   'bloom',
   'dof',
@@ -69,6 +71,7 @@ const FALLBACK_NAMES: Readonly<Record<EffectName, string>> = {
   ao: 'ssao',
   ssr: 'environment-only',
   gi: 'environment-only',
+  contactShadows: 'disabled',
   fog: 'analytic',
   bloom: 'glow',
   dof: 'blur',
@@ -88,6 +91,7 @@ interface PipelineChain {
   readonly passNode: PassNodeType;
   readonly disposables: DisposableNode[];
   readonly fogNode: FogNode | null;
+  readonly contactShadowsNode: ContactShadowsNode | null;
 }
 
 /** Adapter that lets the pipeline inspect and pause the host engine during measurement. */
@@ -107,6 +111,7 @@ function cloneConfig(options: ResolvedPipelineOptions): ResolvedPipelineOptions 
     ao: { ...options.ao },
     ssr: { ...options.ssr },
     gi: { ...options.gi },
+    contactShadows: { ...options.contactShadows },
     fog: { ...options.fog },
     dof: { ...options.dof },
     colorGrading: { ...options.colorGrading },
@@ -120,6 +125,7 @@ function withAllFallbacks(options: ResolvedPipelineOptions): ResolvedPipelineOpt
   next.ao.fallback = true;
   next.ssr.fallback = true;
   next.gi.fallback = true;
+  next.contactShadows.fallback = true;
   next.fog.fallback = true;
   next.dof.fallback = true;
   next.colorGrading.fallback = true;
@@ -192,6 +198,11 @@ export class Pipeline implements PipelineApi {
         ...this.config.gi,
         fallbackActive:
           this.config.gi.enabled && (this.config.gi.fallback || auto || giUnsupported),
+      },
+      contactShadows: {
+        ...this.config.contactShadows,
+        fallbackActive:
+          this.config.contactShadows.enabled && (this.config.contactShadows.fallback || auto),
       },
       fog: {
         ...this.config.fog,
@@ -546,6 +557,7 @@ export class Pipeline implements PipelineApi {
     if (this.chain === null) return;
     try {
       this.chain.fogNode?.update(scene);
+      this.chain.contactShadowsNode?.update(scene);
       this.chain.pipeline.render();
     } catch (error) {
       if (this.autoFallback || this.lastCamera === null) throw error;
@@ -553,6 +565,7 @@ export class Pipeline implements PipelineApi {
       this.disposeChain();
       this.chain = this.createChain(scene, this.lastCamera, this.effectiveConfig());
       this.chain.fogNode?.update(scene);
+      this.chain.contactShadowsNode?.update(scene);
       this.chain.pipeline.render();
     }
   }
@@ -574,6 +587,7 @@ export class Pipeline implements PipelineApi {
       const aoActive = config.ao.enabled;
       const ssrActive = config.ssr.enabled && !config.ssr.fallback;
       const giActive = config.gi.enabled && !config.gi.fallback && this.supportsGi();
+      const contactShadowsActive = config.contactShadows.enabled && !config.contactShadows.fallback;
       const fogActive = config.fog.enabled;
       const dofActive = config.dof.enabled;
       const bloomActive = config.bloom.enabled;
@@ -581,7 +595,7 @@ export class Pipeline implements PipelineApi {
       const aaActive = config.antiAliasing.enabled;
 
       const needsNormal = aoActive || ssrActive || giActive;
-      const needsDepth = needsNormal || fogActive || dofActive;
+      const needsDepth = needsNormal || contactShadowsActive || fogActive || dofActive;
 
       if (needsNormal) {
         scenePass.setMRT(mrt({ output, normal: normalView }));
@@ -672,6 +686,16 @@ export class Pipeline implements PipelineApi {
         disposables.push(ssgiNode as unknown as DisposableNode);
         const indirect = ssgiNode.getGINode().sample(screenUV).rgb as Node<'vec3'>;
         color = vec4(color.rgb.add(indirect), color.a) as Node<'vec4'>;
+      }
+
+      // 3b. Contact shadows along the first directional light, with a disabled fallback.
+      let contactShadowsNode: ContactShadowsNode | null = null;
+      if (contactShadowsActive) {
+        if (depthNode === null) {
+          throw new Error('Contact shadows need a depth texture.');
+        }
+        contactShadowsNode = createContactShadowsNode(color, depthNode, camera, config.contactShadows);
+        color = contactShadowsNode.node;
       }
 
       // 4. Volumetric fog, with a single-tap analytic fog fallback.
@@ -767,6 +791,7 @@ export class Pipeline implements PipelineApi {
         passNode: scenePass,
         disposables,
         fogNode,
+        contactShadowsNode,
       };
     } catch (error) {
       for (const node of disposables.reverse()) disposeNode(node);

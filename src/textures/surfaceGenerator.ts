@@ -325,6 +325,7 @@ export interface SurfaceMapData {
   readonly roughness: Uint8Array;
   readonly metalness: Uint8Array;
   readonly ao: Uint8Array;
+  readonly heightData: Uint8Array;
 }
 
 type Rgb = readonly [number, number, number];
@@ -1003,6 +1004,7 @@ export function generateSurfaceData(options: ResolvedSurfaceOptions): SurfaceMap
   const roughness = new Uint8Array(pixels * 4);
   const metalness = new Uint8Array(pixels * 4);
   const ao = new Uint8Array(pixels * 4);
+  const heightData = new Uint8Array(pixels * 4);
   const heights = new Float32Array(pixels);
   const rgbA = colorRgb(options.colorA);
   const rgbB = colorRgb(options.colorB);
@@ -1065,10 +1067,15 @@ export function generateSurfaceData(options: ResolvedSurfaceOptions): SurfaceMap
       normal[offset + 1] = Math.round((ny / length * 0.5 + 0.5) * 255);
       normal[offset + 2] = Math.round((nz / length * 0.5 + 0.5) * 255);
       normal[offset + 3] = 255;
+      const heightByte = Math.round(clamp01(heights[y * width + x] ?? 0.5) * 255);
+      heightData[offset] = heightByte;
+      heightData[offset + 1] = heightByte;
+      heightData[offset + 2] = heightByte;
+      heightData[offset + 3] = 255;
     }
   }
 
-  return { width, height, color, normal, roughness, metalness, ao };
+  return { width, height, color, normal, roughness, metalness, ao, heightData };
 }
 
 /** Returns the default surface families accepted by `nx.textures.createSurface()`. */

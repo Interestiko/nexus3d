@@ -214,6 +214,7 @@ const FALLBACK_EFFECTS: readonly Exclude<EffectName, 'particles'>[] = [
   'ao',
   'ssr',
   'gi',
+  'contactShadows',
   'fog',
   'bloom',
   'dof',

@@ -39,7 +39,10 @@ export type ModelPreset =
   | 'server-rack'
   | 'console'
   | 'crate'
-  | 'pipe-run';
+  | 'pipe-run'
+  | 'window'
+  | 'vehicle'
+  | 'electronics';
 
 /** Asset library category of a model preset. */
 export type ModelPresetCategory =
@@ -48,7 +51,8 @@ export type ModelPresetCategory =
   | 'electronics'
   | 'laboratory'
   | 'architecture'
-  | 'storage';
+  | 'storage'
+  | 'vehicle';
 
 /** Descriptive catalog entry for one model preset. */
 export interface ModelPresetInfo {

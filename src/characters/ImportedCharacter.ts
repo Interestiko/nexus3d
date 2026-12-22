@@ -28,15 +28,99 @@ import type { Scene } from '../scene/Scene.js';
 import type {
   CharacterLoopMode,
   CharacterLookAtOptions,
+  ImportedAnimationEvent,
+  ImportedAnimationEventCallback,
+  ImportedBlendTreeOptions,
   ImportedCharacterSnapshot,
   ImportedCharacterStateMachineOptions,
   ImportedCharacterStats,
   ImportedClipPlayOptions,
+  ImportedFootPlacementOptions,
+  ImportedSecondaryMotionOptions,
   NexusImportedCharacter,
   RigIkTarget,
 } from './types.js';
 
 const LOOP_MODES: readonly CharacterLoopMode[] = ['once', 'repeat', 'pingpong'];
+const X_AXIS = new Vector3(1, 0, 0);
+const Z_AXIS = new Vector3(0, 0, 1);
+const SWAY_KEYWORDS = ['hair', 'cape', 'cloth', 'tail', 'skirt', 'ear', 'cable', 'chain', 'plume', 'tentacle', 'feather', 'scarf'];
+
+/** Splits a bone name into lowercase tokens on separators, camelCase, and acronym boundaries. */
+function swayNameTokens(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((token) => token.length > 0)
+    .map((token) => token.toLowerCase());
+}
+
+/** True when a whole bone-name token matches a secondary-motion keyword. */
+function isSwayBoneName(name: string): boolean {
+  const tokens = swayNameTokens(name);
+  return SWAY_KEYWORDS.some((keyword) => tokens.includes(keyword));
+}
+
+interface SwayState {
+  angleX: number;
+  angleZ: number;
+  velocityX: number;
+  velocityZ: number;
+}
+
+interface ResolvedBlendEntry {
+  readonly clip: AnimationClip;
+  readonly clipName: string;
+  readonly threshold: number;
+  readonly action: AnimationAction;
+  readonly duration: number;
+}
+
+interface ResolvedBlendTree {
+  readonly parameter: string;
+  readonly value: number;
+  readonly speed: number;
+  readonly entries: readonly ResolvedBlendEntry[];
+}
+
+interface ResolvedFootPlacement {
+  readonly enabled: boolean;
+  readonly feet: readonly Bone[];
+  readonly footNames: readonly string[];
+  readonly groundHeight: number;
+  readonly maxStep: number;
+  readonly weight: number;
+}
+
+interface ResolvedSwayChain {
+  readonly baseName: string;
+  readonly bones: readonly Bone[];
+  readonly restQuaternions: readonly Quaternion[];
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly maxAngleRad: number;
+  readonly weight: number;
+  readonly state: SwayState;
+  readonly anchor: Vector3;
+  initialized: boolean;
+}
+
+interface ResolvedSecondaryMotion {
+  readonly enabled: boolean;
+  readonly intensity: number;
+  readonly gravityDeg: number;
+  readonly chains: readonly ResolvedSwayChain[];
+}
+
+interface SwayChainSpec {
+  readonly bone: Bone;
+  readonly chainLength: number;
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly maxAngle: number;
+  readonly weight: number;
+}
 const THREE_LOOPS = {
   once: LoopOnce,
   repeat: LoopRepeat,
@@ -58,6 +142,7 @@ interface LayerState {
   readonly speed: number;
   readonly weight: number;
   readonly clipName: string;
+  readonly loop: CharacterLoopMode;
 }
 
 interface PendingActionCleanup {
@@ -167,6 +252,13 @@ export class ImportedCharacter implements NexusImportedCharacter {
   private baseClip: AnimationClip | null = null;
   private baseClipName: string | null = null;
   private baseSpeed = 1;
+  private baseLoop: CharacterLoopMode = 'repeat';
+  private blendTree: ResolvedBlendTree | null = null;
+  private animationEvents: readonly ImportedAnimationEvent[] = [];
+  private animationEventListener: ImportedAnimationEventCallback | null = null;
+  private readonly previousEventPhases = new Map<string, number>();
+  private footPlacement: ResolvedFootPlacement | null = null;
+  private secondaryMotion: ResolvedSecondaryMotion | null = null;
   private playbackSpeed = 1;
   private pausedFlag = false;
   private machine: ResolvedImportedMachine | null = null;
@@ -349,6 +441,7 @@ export class ImportedCharacter implements NexusImportedCharacter {
       if (existing !== undefined) {
         this.releaseAction(existing.action, existing.clip);
         this.layers.delete(name);
+        this.seedEventPhases();
       }
       return this;
     }
@@ -396,7 +489,9 @@ export class ImportedCharacter implements NexusImportedCharacter {
       speed: resolved.speed,
       weight,
       clipName: clipInfo.name,
+      loop,
     });
+    this.seedEventPhases();
     return this;
   }
 
@@ -511,6 +606,259 @@ export class ImportedCharacter implements NexusImportedCharacter {
     return transition.to;
   }
 
+  setBlendTree(options: ImportedBlendTreeOptions | null): this {
+    this.assertAlive();
+    if (options === null || options === undefined) {
+      this.clearBlendTree();
+      this.applyConstraints();
+      return this;
+    }
+    const record = assertRecord(options, 'character.import.blendTree');
+    const parameter = readOptionalString(record.parameter, 'character.import.blendTree.parameter') ?? 'speed';
+    const value = readNumber(record.value, 'character.import.blendTree.value', { fallback: 0, min: -1000, max: 1000 });
+    const speed = readNumber(record.speed, 'character.import.blendTree.speed', { fallback: 1, min: 0, max: 100 });
+    if (!Array.isArray(record.entries) || record.entries.length === 0) {
+      throw invalid(
+        'character.import.blendTree.entries',
+        'character.import.blendTree.entries must be a non-empty array.',
+        'Pass ordered clip entries with ascending thresholds.',
+      );
+    }
+    const resolvedEntries: { clip: AnimationClip; clipName: string; threshold: number }[] = [];
+    const usedClips = new Set<string>();
+    let previousThreshold = -Infinity;
+    record.entries.forEach((entry, index) => {
+      const path = `character.import.blendTree.entries[${index}]`;
+      const entryRecord = assertRecord(entry, path);
+      const clipName = readOptionalString(entryRecord.clip, `${path}.clip`);
+      if (clipName === undefined) {
+        throw invalid(`${path}.clip`, `${path}.clip must be a non-empty clip name.`, `Use one of: ${this.clipNames.join(', ') || '(none)'}.`);
+      }
+      const clipInfo = this.resolveClip(clipName, `${path}.clip`);
+      const threshold = readNumber(entryRecord.threshold, `${path}.threshold`, { min: -1000, max: 1000 });
+      if (threshold <= previousThreshold) {
+        throw invalid(`${path}.threshold`, `${path}.threshold must be greater than the previous threshold.`, 'Sort entries by ascending threshold.');
+      }
+      if (usedClips.has(clipInfo.name)) {
+        throw invalid(`${path}.clip`, `Clip "${clipInfo.name}" is listed more than once in the blend tree.`, 'Use each clip once.');
+      }
+      usedClips.add(clipInfo.name);
+      resolvedEntries.push({ clip: clipInfo.clip.clone(), clipName: clipInfo.name, threshold });
+      previousThreshold = threshold;
+    });
+    this.restoreSecondaryRest();
+    this.mixer.update(0);
+    this.clearBlendTree();
+    if (this.baseAction !== null && this.baseClip !== null) {
+      this.releaseAction(this.baseAction, this.baseClip);
+    }
+    this.baseAction = null;
+    this.baseClip = null;
+    this.baseClipName = null;
+    this.baseSpeed = 1;
+    this.machine = null;
+    this.machineState = null;
+    const entries: ResolvedBlendEntry[] = [];
+    for (const entry of resolvedEntries) {
+      const action = this.mixer.clipAction(entry.clip);
+      action.reset();
+      action.setLoop(LoopRepeat, Infinity);
+      action.clampWhenFinished = false;
+      action.setEffectiveTimeScale(speed * this.playbackSpeed);
+      action.setEffectiveWeight(0);
+      action.enabled = true;
+      action.play();
+      entries.push({
+        clip: entry.clip,
+        clipName: entry.clipName,
+        threshold: entry.threshold,
+        action,
+        duration: Math.max(1e-4, entry.clip.duration),
+      });
+    }
+    this.blendTree = { parameter, value, speed, entries };
+    this.applyBlendWeights();
+    this.syncBlendTimes();
+    this.mixer.update(0);
+    this.seedEventPhases();
+    this.applyConstraints();
+    return this;
+  }
+
+  setBlendParameter(value: number): this {
+    this.assertAlive();
+    if (this.blendTree === null) {
+      throw invalid(
+        'character.import.blendParameter',
+        'No blend tree is active on this imported character.',
+        'Call setBlendTree() before setBlendParameter().',
+      );
+    }
+    const next = readNumber(value, 'character.import.blendParameter.value', { min: -1000, max: 1000 });
+    this.blendTree = { ...this.blendTree, value: next };
+    this.applyBlendWeights();
+    this.syncBlendTimes();
+    this.mixer.update(0);
+    this.applyConstraints();
+    return this;
+  }
+
+  setAnimationEvents(events: readonly ImportedAnimationEvent[]): this {
+    this.assertAlive();
+    if (!Array.isArray(events)) {
+      throw invalid('character.import.animationEvents', 'character.import.animationEvents must be an array.', 'Pass clip event definitions.');
+    }
+    const resolved: ImportedAnimationEvent[] = [];
+    events.forEach((entry, index) => {
+      const path = `character.import.animationEvents[${index}]`;
+      const record = assertRecord(entry, path);
+      const clip = readOptionalString(record.clip, `${path}.clip`);
+      if (clip === undefined) {
+        throw invalid(`${path}.clip`, `${path}.clip must be a non-empty clip name.`, `Use one of: ${this.clipNames.join(', ') || '(none)'}.`);
+      }
+      this.resolveClip(clip, `${path}.clip`);
+      const name = readOptionalString(record.name, `${path}.name`);
+      if (name === undefined) {
+        throw invalid(`${path}.name`, `${path}.name must be a non-empty event name.`, 'Pass a short event name such as "footstep".');
+      }
+      const normalizedTime = readNumber(record.normalizedTime, `${path}.normalizedTime`, { min: 0, max: 1 });
+      const payload = readOptionalString(record.payload, `${path}.payload`);
+      resolved.push({
+        clip,
+        name,
+        normalizedTime,
+        ...(payload !== undefined ? { payload } : {}),
+      });
+    });
+    this.animationEvents = resolved;
+    this.seedEventPhases();
+    return this;
+  }
+
+  onAnimationEvent(callback: ImportedAnimationEventCallback | null): this {
+    this.assertAlive();
+    if (callback === null || callback === undefined) {
+      this.animationEventListener = null;
+      return this;
+    }
+    if (typeof callback !== 'function') {
+      throw invalid('character.import.animationEvent', 'character.import.animationEvent must be a function or null.', 'Pass an event callback or null.');
+    }
+    this.animationEventListener = callback;
+    this.seedEventPhases();
+    return this;
+  }
+
+  setFootPlacement(options: ImportedFootPlacementOptions | null): this {
+    this.assertAlive();
+    if (options === null || options === undefined) {
+      this.footPlacement = null;
+      this.mixer.update(0);
+      this.applyConstraints();
+      return this;
+    }
+    const record = assertRecord(options, 'character.import.footPlacement');
+    const enabled = readBoolean(record.enabled, 'character.import.footPlacement.enabled', true);
+    const groundHeight = readNumber(record.groundHeight, 'character.import.footPlacement.groundHeight', { fallback: 0, min: -1000, max: 1000 });
+    const maxStep = readNumber(record.maxStep, 'character.import.footPlacement.maxStep', { fallback: 0.5, min: 0, max: 5 });
+    const weight = readNumber(record.weight, 'character.import.footPlacement.weight', { fallback: 1, min: 0, max: 1 });
+    let feet: Bone[];
+    if (record.feet === undefined) {
+      feet = this.detectFootBones();
+    } else {
+      if (!Array.isArray(record.feet)) {
+        throw invalid('character.import.footPlacement.feet', 'character.import.footPlacement.feet must be an array of bone names.', 'Pass foot or ankle bone names.');
+      }
+      if (record.feet.length > 8) {
+        throw invalid('character.import.footPlacement.feet', 'character.import.footPlacement.feet can contain at most 8 bones.', 'Remove extra foot bones.');
+      }
+      feet = record.feet.map((name, index) => {
+        const path = `character.import.footPlacement.feet[${index}]`;
+        if (typeof name !== 'string' || name.trim().length === 0) {
+          throw invalid(path, `${path} must be a non-empty bone name.`, 'Use a bone name from the imported skeleton.');
+        }
+        return this.resolveBone(name, path);
+      });
+    }
+    this.footPlacement = { enabled, feet, footNames: feet.map((bone) => bone.name), groundHeight, maxStep, weight };
+    this.mixer.update(0);
+    this.applyConstraints();
+    return this;
+  }
+
+  setSecondaryMotion(options: ImportedSecondaryMotionOptions | null): this {
+    this.assertAlive();
+    if (options === null || options === undefined) {
+      this.restoreSecondaryRest();
+      this.secondaryMotion = null;
+      this.mixer.update(0);
+      this.applyConstraints();
+      return this;
+    }
+    const record = assertRecord(options, 'character.import.secondaryMotion');
+    const enabled = readBoolean(record.enabled, 'character.import.secondaryMotion.enabled', true);
+    const stiffnessScale = readNumber(record.stiffness, 'character.import.secondaryMotion.stiffness', { fallback: 1, min: 0, max: 1 });
+    const dampingScale = readNumber(record.damping, 'character.import.secondaryMotion.damping', { fallback: 1, min: 0, max: 1 });
+    const intensity = readNumber(record.intensity, 'character.import.secondaryMotion.intensity', { fallback: 1, min: 0, max: 5 });
+    const gravityDeg = readNumber(record.gravity, 'character.import.secondaryMotion.gravity', { fallback: 6, min: 0, max: 45 });
+    const specs: SwayChainSpec[] = [];
+    if (record.chains === undefined) {
+      specs.push(...this.autoSwayChainSpecs());
+    } else {
+      if (!Array.isArray(record.chains)) {
+        throw invalid('character.import.secondaryMotion.chains', 'character.import.secondaryMotion.chains must be an array of chain definitions.', 'Pass chain definitions or omit chains.');
+      }
+      if (record.chains.length > 16) {
+        throw invalid('character.import.secondaryMotion.chains', 'character.import.secondaryMotion.chains can contain at most 16 chains.', 'Remove extra chains.');
+      }
+      record.chains.forEach((entry, index) => {
+        const path = `character.import.secondaryMotion.chains[${index}]`;
+        const chainRecord = assertRecord(entry, path);
+        const boneName = readOptionalString(chainRecord.bone, `${path}.bone`);
+        if (boneName === undefined) {
+          throw invalid(`${path}.bone`, `${path}.bone must be a non-empty bone name.`, 'Pass the base bone name of the chain.');
+        }
+        const bone = this.resolveBone(boneName, `${path}.bone`);
+        const chainLength = readNumber(chainRecord.chainLength, `${path}.chainLength`, { fallback: 2, min: 1, max: 8, integer: true });
+        const stiffness = readNumber(chainRecord.stiffness, `${path}.stiffness`, { fallback: 0.35, min: 0, max: 1 });
+        const damping = readNumber(chainRecord.damping, `${path}.damping`, { fallback: 0.2, min: 0, max: 1 });
+        const maxAngle = readNumber(chainRecord.maxAngle, `${path}.maxAngle`, { fallback: 20, min: 0, max: 90 });
+        const weight = readNumber(chainRecord.weight, `${path}.weight`, { fallback: 1, min: 0, max: 1 });
+        specs.push({ bone, chainLength, stiffness, damping, maxAngle, weight });
+      });
+    }
+    this.restoreSecondaryRest();
+    this.secondaryMotion = null;
+    this.mixer.update(0);
+    const chains: ResolvedSwayChain[] = [];
+    for (const spec of specs.slice(0, 16)) {
+      const bones: Bone[] = [spec.bone];
+      let current: Object3D = spec.bone;
+      while (bones.length <= spec.chainLength) {
+        const next = current.children.find((child): child is Bone => child instanceof Bone);
+        if (next === undefined) break;
+        bones.push(next);
+        current = next;
+      }
+      chains.push({
+        baseName: spec.bone.name,
+        bones,
+        restQuaternions: bones.map((bone) => bone.quaternion.clone()),
+        stiffness: clamp(spec.stiffness * stiffnessScale, 0, 1),
+        damping: clamp(spec.damping * dampingScale, 0, 1),
+        maxAngleRad: (spec.maxAngle * Math.PI) / 180,
+        weight: spec.weight,
+        state: { angleX: 0, angleZ: 0, velocityX: 0, velocityZ: 0 },
+        anchor: new Vector3(),
+        initialized: false,
+      });
+    }
+    this.secondaryMotion = { enabled, intensity, gravityDeg, chains };
+    this.rootObject.updateMatrixWorld(true);
+    this.applyConstraints();
+    return this;
+  }
+
   setLookAt(target: Vec3 | null, options?: CharacterLookAtOptions): this {
     this.assertAlive();
     const record = options === undefined ? {} : assertRecord(options, 'character.import.lookAt');
@@ -595,6 +943,11 @@ export class ImportedCharacter implements NexusImportedCharacter {
     this.playbackSpeed = value;
     if (this.baseAction !== null) this.baseAction.setEffectiveTimeScale(this.baseSpeed * value);
     for (const layer of this.layers.values()) layer.action.setEffectiveTimeScale(layer.speed * value);
+    if (this.blendTree !== null) {
+      for (const entry of this.blendTree.entries) {
+        entry.action.setEffectiveTimeScale(this.blendTree.speed * value);
+      }
+    }
     return this;
   }
 
@@ -609,20 +962,41 @@ export class ImportedCharacter implements NexusImportedCharacter {
       const duration = layer.clip.duration;
       layer.action.time = duration > 0 ? Math.min(value, duration) : 0;
     }
+    if (this.blendTree !== null) {
+      const mix = this.blendMix(this.blendTree);
+      const primary = mix.primary;
+      const clamped = Math.min(value, primary.duration);
+      primary.action.time = clamped;
+      this.syncBlendTimes(clamped / primary.duration);
+    }
+    this.restoreSecondaryRest();
     this.mixer.update(0);
     this.applyConstraints();
     this.syncRootMotion();
+    this.seedEventPhases();
+    if (this.secondaryMotion !== null) {
+      for (const chain of this.secondaryMotion.chains) {
+        chain.initialized = false;
+        chain.state.velocityX = 0;
+        chain.state.velocityZ = 0;
+      }
+    }
     return this;
   }
 
   update(deltaSeconds: number): this {
     this.assertAlive();
     const delta = readNumber(deltaSeconds, 'character.import.update.deltaSeconds', { min: 0, max: 3600 });
+    const secondary = this.secondaryMotion;
     if (!this.pausedFlag) {
+      if (secondary !== null) this.restoreSecondaryRest();
       this.mixer.update(delta);
       this.flushCleanup(delta);
+      this.syncBlendTimes();
+      this.fireAnimationEvents();
     }
     this.applyConstraints();
+    if (!this.pausedFlag && secondary !== null && secondary.enabled) this.applySecondaryMotion(delta, secondary);
     this.captureRootMotion();
     return this;
   }
@@ -657,6 +1031,36 @@ export class ImportedCharacter implements NexusImportedCharacter {
       rootMotion: [this.rootMotion.x, this.rootMotion.y, this.rootMotion.z],
       rootMotionBone: this.rootMotionBoneName,
       morphTargets: this.instance.morphTargets,
+      blendTree: this.blendTreeSnapshot(),
+      animationEvents: this.animationEvents.map((event) => ({ ...event })),
+      footPlacement:
+        this.footPlacement === null
+          ? null
+          : {
+              enabled: this.footPlacement.enabled,
+              feet: this.footPlacement.footNames.slice(),
+              groundHeight: this.footPlacement.groundHeight,
+              maxStep: this.footPlacement.maxStep,
+              weight: this.footPlacement.weight,
+            },
+      secondaryMotion:
+        this.secondaryMotion === null
+          ? null
+          : {
+              enabled: this.secondaryMotion.enabled,
+              intensity: this.secondaryMotion.intensity,
+              gravity: this.secondaryMotion.gravityDeg,
+              chains: this.secondaryMotion.chains.map((chain) => ({
+                bone: chain.baseName,
+                bones: chain.bones.map((bone) => bone.name),
+                angleX: MathUtils.radToDeg(chain.state.angleX),
+                angleZ: MathUtils.radToDeg(chain.state.angleZ),
+                maxAngle: MathUtils.radToDeg(chain.maxAngleRad),
+                weight: chain.weight,
+                stiffness: chain.stiffness,
+                damping: chain.damping,
+              })),
+            },
       position: [this.object.position.x, this.object.position.y, this.object.position.z],
       rotation: [
         MathUtils.radToDeg(this.object.rotation.x),
@@ -679,6 +1083,12 @@ export class ImportedCharacter implements NexusImportedCharacter {
     }
     this.baseAction = null;
     this.baseClip = null;
+    this.blendTree = null;
+    this.animationEvents = [];
+    this.animationEventListener = null;
+    this.previousEventPhases.clear();
+    this.footPlacement = null;
+    this.secondaryMotion = null;
     this.pendingCleanup.length = 0;
     this.layers.clear();
     this.additiveCache.clear();
@@ -694,6 +1104,7 @@ export class ImportedCharacter implements NexusImportedCharacter {
     path: string,
   ): void {
     const clipInfo = this.resolveClip(selector, path);
+    this.clearBlendTree();
     const baseClip = clipInfo.clip.clone();
     const action = this.mixer.clipAction(baseClip);
     const loop = options.loop ?? 'repeat';
@@ -719,6 +1130,8 @@ export class ImportedCharacter implements NexusImportedCharacter {
     this.baseAction = action;
     this.baseClip = baseClip;
     this.baseClipName = clipInfo.name;
+    this.baseLoop = loop;
+    this.seedEventPhases();
   }
 
   private resolveClip(
@@ -762,8 +1175,222 @@ export class ImportedCharacter implements NexusImportedCharacter {
     );
   }
 
+  private blendMix(tree: ResolvedBlendTree): { readonly primary: ResolvedBlendEntry; readonly secondary: ResolvedBlendEntry | null; readonly blend: number } {
+    const entries = tree.entries;
+    const first = entries[0] as ResolvedBlendEntry;
+    const last = entries[entries.length - 1] as ResolvedBlendEntry;
+    if (entries.length === 1 || tree.value <= first.threshold) return { primary: first, secondary: null, blend: 0 };
+    if (tree.value >= last.threshold) return { primary: last, secondary: null, blend: 0 };
+    for (let index = 0; index < entries.length - 1; index += 1) {
+      const lower = entries[index] as ResolvedBlendEntry;
+      const upper = entries[index + 1] as ResolvedBlendEntry;
+      if (tree.value >= lower.threshold && tree.value < upper.threshold) {
+        return { primary: lower, secondary: upper, blend: (tree.value - lower.threshold) / (upper.threshold - lower.threshold) };
+      }
+    }
+    return { primary: last, secondary: null, blend: 0 };
+  }
+
+  private blendTreeSnapshot(): ImportedCharacterSnapshot['blendTree'] {
+    const tree = this.blendTree;
+    if (tree === null) return null;
+    const mix = this.blendMix(tree);
+    const weights: Record<string, number> = {};
+    for (const entry of tree.entries) weights[entry.clipName] = 0;
+    weights[mix.primary.clipName] = 1 - mix.blend;
+    if (mix.secondary !== null) weights[mix.secondary.clipName] = mix.blend;
+    return {
+      parameter: tree.parameter,
+      value: tree.value,
+      entries: tree.entries.map((entry) => ({ clip: entry.clipName, threshold: entry.threshold })),
+      weights,
+    };
+  }
+
+  private applyBlendWeights(): void {
+    if (this.blendTree === null) return;
+    const mix = this.blendMix(this.blendTree);
+    for (const entry of this.blendTree.entries) entry.action.setEffectiveWeight(0);
+    mix.primary.action.setEffectiveWeight(1 - mix.blend);
+    if (mix.secondary !== null) mix.secondary.action.setEffectiveWeight(mix.blend);
+  }
+
+  private syncBlendTimes(phaseOverride?: number): void {
+    const tree = this.blendTree;
+    if (tree === null) return;
+    const mix = this.blendMix(tree);
+    const primary = mix.primary;
+    const phase =
+      phaseOverride ??
+      (((primary.action.time % primary.duration) + primary.duration) % primary.duration) / primary.duration;
+    for (const entry of tree.entries) {
+      if (entry === primary) continue;
+      entry.action.time = clamp(phase, 0, 1) * entry.duration;
+    }
+  }
+
+  private clearBlendTree(): void {
+    if (this.blendTree === null) return;
+    for (const entry of this.blendTree.entries) this.releaseAction(entry.action, entry.clip);
+    this.blendTree = null;
+  }
+
+  private activeClipPhases(): Map<string, number> {
+    const phases = new Map<string, number>();
+    if (this.baseAction !== null && this.baseClip !== null && this.baseClipName !== null) {
+      const duration = this.baseClip.duration;
+      phases.set(this.baseClipName, duration > 0 ? clamp(this.baseAction.time / duration, 0, 1) : 0);
+    }
+    for (const layer of this.layers.values()) {
+      const duration = layer.clip.duration;
+      phases.set(layer.clipName, duration > 0 ? clamp(layer.action.time / duration, 0, 1) : 0);
+    }
+    if (this.blendTree !== null) {
+      const mix = this.blendMix(this.blendTree);
+      const primary = mix.primary;
+      const phase = (((primary.action.time % primary.duration) + primary.duration) % primary.duration) / primary.duration;
+      for (const entry of this.blendTree.entries) phases.set(entry.clipName, phase);
+    }
+    return phases;
+  }
+
+  private seedEventPhases(): void {
+    this.previousEventPhases.clear();
+    for (const [clipName, phase] of this.activeClipPhases()) this.previousEventPhases.set(clipName, phase);
+  }
+
+  private loopForClip(clipName: string): CharacterLoopMode {
+    if (this.baseClipName === clipName) return this.baseLoop;
+    for (const layer of this.layers.values()) {
+      if (layer.clipName === clipName) return layer.loop;
+    }
+    return 'repeat';
+  }
+
+  private fireAnimationEvents(): void {
+    const listener = this.animationEventListener;
+    if (listener === null || this.animationEvents.length === 0) {
+      this.seedEventPhases();
+      return;
+    }
+    const current = this.activeClipPhases();
+    const fired: ImportedAnimationEvent[] = [];
+    for (const [clipName, phase] of current) {
+      const previous = this.previousEventPhases.get(clipName);
+      if (previous === undefined || Math.abs(phase - previous) < 1e-9) continue;
+      const loop = this.loopForClip(clipName);
+      for (const event of this.animationEvents) {
+        if (event.clip !== clipName) continue;
+        const t = event.normalizedTime;
+        let crossed = false;
+        if (phase > previous) crossed = t > previous && t <= phase;
+        else if (loop === 'repeat') crossed = t > previous || t <= phase;
+        if (crossed) fired.push(event);
+      }
+    }
+    this.previousEventPhases.clear();
+    for (const [clipName, phase] of current) this.previousEventPhases.set(clipName, phase);
+    for (const event of fired) listener(event);
+  }
+
+  private detectFootBones(): Bone[] {
+    const found: Bone[] = [];
+    for (const [lower, bone] of this.bonesByLowerName) {
+      if (lower.includes('foot') || lower.includes('ankle')) found.push(bone);
+    }
+    return found.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private applyFootPlacement(): void {
+    const placement = this.footPlacement;
+    if (placement === null || placement.feet.length === 0) return;
+    this.rootObject.updateMatrixWorld(true);
+    for (const foot of placement.feet) {
+      const world = foot.getWorldPosition(new Vector3());
+      const local = this.rootObject.worldToLocal(world);
+      if (local.y >= placement.groundHeight) continue;
+      const lift = Math.min(placement.maxStep, placement.groundHeight - local.y) * placement.weight;
+      if (lift <= 1e-6) continue;
+      this.solveTwoBone({ tip: foot, target: [local.x, local.y + lift, local.z], weight: 1 });
+    }
+  }
+
+  private autoSwayChainSpecs(): SwayChainSpec[] {
+    const specs: SwayChainSpec[] = [];
+    for (const bone of this.bonesByLowerName.values()) {
+      if (!isSwayBoneName(bone.name)) continue;
+      const parent = bone.parent;
+      if (parent instanceof Bone && isSwayBoneName(parent.name)) continue;
+      specs.push({ bone, chainLength: 2, stiffness: 0.35, damping: 0.2, maxAngle: 20, weight: 1 });
+      if (specs.length >= 16) break;
+    }
+    return specs;
+  }
+
+  private restoreSecondaryRest(): void {
+    const motion = this.secondaryMotion;
+    if (motion === null) return;
+    for (const chain of motion.chains) {
+      for (let index = 0; index < chain.bones.length; index += 1) {
+        const bone = chain.bones[index] as Bone;
+        const rest = chain.restQuaternions[index] as Quaternion;
+        bone.quaternion.copy(rest);
+      }
+    }
+  }
+
+  private applySecondaryMotion(delta: number, motion: ResolvedSecondaryMotion): void {
+    if (motion.chains.length === 0) return;
+    this.rootObject.updateMatrixWorld(true);
+    const dt = clamp(delta, 0, 0.1);
+    for (const chain of motion.chains) {
+      const baseBone = chain.bones[0] as Bone;
+      const world = baseBone.getWorldPosition(new Vector3());
+      if (!chain.initialized) {
+        chain.anchor.copy(world);
+        chain.initialized = true;
+      }
+      let velocityX = 0;
+      let velocityZ = 0;
+      if (dt > 1e-5) {
+        velocityX = (world.x - chain.anchor.x) / dt;
+        velocityZ = (world.z - chain.anchor.z) / dt;
+      }
+      chain.anchor.copy(world);
+      const maxAngle = chain.maxAngleRad;
+      const targetX = clamp(-velocityZ * 0.05 * motion.intensity, -maxAngle, maxAngle);
+      const targetZ = clamp(velocityX * 0.05 * motion.intensity, -maxAngle, maxAngle);
+      const omega = 4 + chain.stiffness * 16;
+      const damping = Math.max(0.1, chain.damping) * 2 * omega * 1.5;
+      const steps = dt > 1e-5 ? Math.max(1, Math.ceil(dt / (1 / 60))) : 0;
+      const step = steps > 0 ? dt / steps : 0;
+      for (let index = 0; index < steps; index += 1) {
+        const accelX = (targetX - chain.state.angleX) * omega * omega - chain.state.velocityX * damping;
+        const accelZ = (targetZ - chain.state.angleZ) * omega * omega - chain.state.velocityZ * damping;
+        chain.state.velocityX += accelX * step;
+        chain.state.velocityZ += accelZ * step;
+        chain.state.angleX = clamp(chain.state.angleX + chain.state.velocityX * step, -maxAngle, maxAngle);
+        chain.state.angleZ = clamp(chain.state.angleZ + chain.state.velocityZ * step, -maxAngle, maxAngle);
+      }
+      const gravityRad = (motion.gravityDeg * Math.PI) / 180;
+      const count = chain.bones.length;
+      for (let index = 0; index < count; index += 1) {
+        const bone = chain.bones[index] as Bone;
+        const fraction = ((index + 1) / count) * chain.weight;
+        const rotX = (chain.state.angleX + gravityRad) * fraction;
+        const rotZ = chain.state.angleZ * fraction;
+        if (Math.abs(rotX) < 1e-7 && Math.abs(rotZ) < 1e-7) continue;
+        const offset = new Quaternion().setFromAxisAngle(X_AXIS, rotX);
+        offset.multiply(new Quaternion().setFromAxisAngle(Z_AXIS, rotZ));
+        bone.quaternion.multiply(offset);
+      }
+    }
+    this.rootObject.updateMatrixWorld(true);
+  }
+
   private applyConstraints(): void {
     this.rootObject.updateMatrixWorld(true);
+    if (this.footPlacement !== null && this.footPlacement.enabled) this.applyFootPlacement();
     if (this.lookAt !== null) this.applyLookAt(this.lookAt);
     for (const target of this.ikTargets) this.solveTwoBone(target);
     this.rootObject.updateMatrixWorld(true);

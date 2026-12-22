@@ -67,6 +67,7 @@ const effectButtons: Record<PipelineToggleName, HTMLButtonElement> = {
   ao: required<HTMLButtonElement>('#ao-button'),
   ssr: required<HTMLButtonElement>('#ssr-button'),
   gi: required<HTMLButtonElement>('#gi-button'),
+  contactShadows: required<HTMLButtonElement>('#contact-shadows-button'),
   fog: required<HTMLButtonElement>('#fog-button'),
   dof: required<HTMLButtonElement>('#dof-button'),
   colorGrading: required<HTMLButtonElement>('#grading-button'),

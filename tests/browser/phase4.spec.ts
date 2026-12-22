@@ -120,6 +120,7 @@ const EFFECT_ORDER: EffectName[] = [
   'ao',
   'ssr',
   'gi',
+  'contactShadows',
   'fog',
   'bloom',
   'dof',
@@ -132,6 +133,7 @@ const EFFECT_CONFIGS: Record<string, Record<string, unknown>> = {
   ao: { radius: 0.55, thickness: 1.2, intensity: 2.2, samples: 16, resolutionScale: 1 },
   ssr: { intensity: 2, maxDistance: 14, thickness: 0.6, quality: 1, resolutionScale: 1 },
   gi: { intensity: 4, radius: 8, thickness: 1, slices: 2, steps: 12, resolutionScale: 1 },
+  contactShadows: { intensity: 1.2, maxDistance: 0.8, thickness: 0.4, steps: 10 },
   fog: {
     density: 0.22,
     color: '#9db7d9',
@@ -158,6 +160,7 @@ async function setupScene(page: Page): Promise<void> {
       ao: false,
       ssr: false,
       gi: false,
+      contactShadows: false,
       fog: false,
       dof: false,
       colorGrading: false,
@@ -294,6 +297,7 @@ const ALL_OFF = {
   ao: false,
   ssr: false,
   gi: false,
+  contactShadows: false,
   fog: false,
   dof: false,
   colorGrading: false,
@@ -369,8 +373,14 @@ for (const requestedBackend of ['webgpu', 'webgl2'] as const) {
         effect === 'antiAliasing' ? 150 : 300,
       );
       expect(primaryDiff.maxChannelDifference, `${effect}: on/off max difference`).toBeGreaterThan(5);
+      if (effect === 'contactShadows') {
+        // Contact shadows darken occluded contact regions instead of only changing pixels.
+        expect(imageStats(primary).meanLuma, 'contactShadows: primary darkens the image').toBeLessThan(
+          offStats.meanLuma,
+        );
+      }
 
-      if (effect === 'ssr' || effect === 'gi') {
+      if (effect === 'ssr' || effect === 'gi' || effect === 'contactShadows') {
         // These fallbacks deliberately leave environment lighting only.
         expect(fallbackVsOff.changedPixels, `${effect}: fallback equals off`).toBeLessThan(80);
         expect(primaryVsFallback.changedPixels, `${effect}: fallback differs from primary`).toBeGreaterThan(300);
@@ -445,6 +455,7 @@ for (const requestedBackend of ['webgpu', 'webgl2'] as const) {
         ao: { enabled: true, fallback: false },
         ssr: { enabled: true, fallback: false },
         gi: { enabled: true, fallback: false },
+        contactShadows: { enabled: true, fallback: false },
         fog: { enabled: true, fallback: false },
         bloom: { enabled: true, fallback: false },
         dof: { enabled: true, fallback: false },
@@ -495,6 +506,7 @@ for (const requestedBackend of ['webgpu', 'webgl2'] as const) {
       ao: 'ssao',
       ssr: 'environment-only',
       gi: 'environment-only',
+      contactShadows: 'disabled',
       fog: 'analytic',
       bloom: 'glow',
       dof: 'blur',

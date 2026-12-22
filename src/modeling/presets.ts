@@ -1533,6 +1533,445 @@ const buildPipeRun: PresetBuilder = (builder, options) => {
   ], [-1, 0, 0], 0.013, 0.009);
 };
 
+// ---------------------------------------------------------------------------
+// Windows, vehicles, and electronics
+// ---------------------------------------------------------------------------
+
+const buildWindow: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const sliding = variant === 'sliding';
+  const frame = clamp(Math.min(w, h) * 0.07, 0.05, 0.1);
+  const frameDepth = Math.max(d, 0.06);
+  const innerW = Math.max(0.1, w - frame * 2);
+  const innerH = Math.max(0.1, h - frame * 2);
+  const midY = h / 2;
+  // Outer frame, wall casing, head, bottom rail, and sill ledge.
+  for (const sx of [-1, 1]) {
+    box(k, [frame, h, frameDepth], [sx * (w / 2 - frame / 2), midY, 0], 'wood', 0.012, undefined, 'jamb');
+    box(k, [frame * 0.5, h, 0.024], [sx * (w / 2 + frame * 0.12), midY, frameDepth / 2 - 0.012], 'dark', 0.006, undefined, 'casing');
+  }
+  box(k, [w, frame, frameDepth], [0, h - frame / 2, 0], 'wood', 0.012, undefined, 'head');
+  box(k, [w * 0.94, frame, frameDepth], [0, frame / 2, 0], 'wood', 0.012, undefined, 'bottom-rail');
+  box(k, [w + frame * 0.5, frame * 0.55, frameDepth + 0.08], [0, frame * 0.3, 0.035], 'dark', 0.012, undefined, 'sill');
+  box(k, [w + frame * 0.5, frame * 0.5, 0.024], [0, h - frame * 0.25, frameDepth / 2 - 0.012], 'dark', 0.006, undefined, 'casing-head');
+  if (sliding) {
+    // Twin overlapping sashes on bottom and top tracks.
+    box(k, [innerW, 0.035, frameDepth * 0.72], [0, frame + 0.02, 0], 'dark', 0.006, undefined, 'track');
+    box(k, [innerW, 0.02, frameDepth * 0.2], [0, frame + 0.045, 0], 'metal', 0.005, undefined, 'guide');
+    box(k, [innerW, frame * 0.5, frameDepth * 0.62], [0, h - frame * 1.25, 0], 'dark', 0.008, undefined, 'head-track');
+    for (const sx of [-1, 1]) {
+      const sashW = innerW * 0.54;
+      const sashH = innerH - frame * 0.4;
+      const cx = sx * (innerW * 0.25 + frame * 0.1);
+      const cz = sx * (frameDepth * 0.12);
+      const rail = frame * 0.45;
+      box(k, [sashW, rail, 0.034], [cx, midY + sashH / 2 - rail / 2, cz], 'metal', 0.008, undefined, 'sash-top');
+      box(k, [sashW, rail, 0.034], [cx, midY - sashH / 2 + rail / 2, cz], 'metal', 0.008, undefined, 'sash-bottom');
+      for (const lx of [-1, 1]) {
+        box(k, [rail, sashH, 0.034], [cx + lx * (sashW / 2 - rail / 2), midY, cz], 'metal', 0.008, undefined, 'sash-stile');
+      }
+      box(k, [Math.max(0.02, sashW - rail * 1.6), Math.max(0.02, sashH - rail * 1.6), 0.012], [cx, midY, cz], 'glass', 0.004, undefined, 'sash-glass');
+      box(k, [0.02, clamp(h * 0.07, 0.08, 0.16), 0.024], [cx + sx * (sashW / 2 - rail * 1.4), midY, cz + frameDepth * 0.14], 'dark', 0.007, undefined, 'sash-pull');
+      fasteners(k, 'screw', [
+        [cx - sashW / 2 + 0.05, midY + sashH / 2 - 0.028, cz + 0.02],
+        [cx + sashW / 2 - 0.05, midY + sashH / 2 - 0.028, cz + 0.02],
+      ], [0, 0, 1], 0.008, 0.005, 'metal');
+    }
+    box(k, [0.03, 0.1, 0.02], [innerW * 0.08, midY, frameDepth * 0.26], 'metal', 0.007, undefined, 'latch');
+  } else {
+    // Fixed central mullion, transom, and two casement sashes with hinges and a lever handle.
+    box(k, [frame * 0.8, innerH, frameDepth * 0.82], [0, midY, 0], 'wood', 0.012, undefined, 'mullion');
+    box(k, [innerW, frame * 0.55, frameDepth * 0.62], [0, midY, 0], 'wood', 0.01, undefined, 'transom');
+    for (const sx of [-1, 1]) {
+      const paneW = Math.max(0.05, innerW / 2 - frame * 0.7);
+      const paneH = Math.max(0.05, innerH - frame * 0.7);
+      const cx = sx * (innerW / 4 + frame * 0.2);
+      box(k, [paneW, paneH, 0.012], [cx, midY, 0], 'glass', 0.004, undefined, 'pane');
+      box(k, [0.016, paneH, 0.03], [cx + sx * (paneW / 2 + frame * 0.28), midY, 0], 'wood', 0.008, undefined, 'sash-stile');
+      box(k, [paneW, 0.016, 0.03], [cx, midY + paneH / 2 + frame * 0.28, 0], 'wood', 0.008, undefined, 'sash-rail');
+      box(k, [paneW, 0.016, 0.03], [cx, midY - paneH / 2 - frame * 0.28, 0], 'wood', 0.008, undefined, 'sash-rail');
+      for (const hy of [h * 0.26, h * 0.72]) {
+        k.b.hinge({
+          position: [sx * (w / 2 - frame * 0.15), hy, frameDepth / 2 + 0.008],
+          rotation: [0, sx > 0 ? 0 : 180, 0],
+          length: clamp(h * 0.09, 0.08, 0.18),
+          radius: 0.012,
+          material: 'metal',
+        });
+      }
+      fasteners(k, 'screw', [
+        [cx - paneW / 2 + 0.045, midY + paneH / 2 + frame * 0.28, 0.022],
+        [cx + paneW / 2 - 0.045, midY + paneH / 2 + frame * 0.28, 0.022],
+      ], [0, 0, 1], 0.008, 0.005, 'metal');
+    }
+    box(k, [0.028, 0.11, 0.016], [0.015, midY, frameDepth / 2 + 0.012], 'metal', 0.007, undefined, 'escutcheon');
+    box(k, [0.13, 0.02, 0.026], [0.075, midY + 0.03, frameDepth / 2 + 0.034], 'metal', 0.008, undefined, 'lever');
+    fasteners(k, 'screw', [
+      [-w / 2 + frame * 0.5, frame * 0.75, frameDepth / 2 + 0.004],
+      [w / 2 - frame * 0.5, frame * 0.75, frameDepth / 2 + 0.004],
+      [-w / 2 + frame * 0.5, h - frame * 0.75, frameDepth / 2 + 0.004],
+      [w / 2 - frame * 0.5, h - frame * 0.75, frameDepth / 2 + 0.004],
+    ], [0, 0, 1], 0.011, 0.007, 'metal');
+  }
+};
+
+const buildVehicle: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const pickup = variant === 'pickup';
+  const wheelR = clamp(h * 0.2, 0.24, 0.4);
+  const wheelW = clamp(d * 0.13, 0.14, 0.28);
+  const wheelX = w / 2 - wheelW * 0.6;
+  const axleZ = d * 0.3;
+  const bodyBottom = wheelR * 0.92;
+  const lowerH = pickup ? clamp(h * 0.3, 0.3, 0.6) : clamp(h * 0.36, 0.35, 0.72);
+  const baseTop = bodyBottom + lowerH;
+  const cabH = Math.max(0.2, h - baseTop - 0.045);
+  const cabW = w * 0.92;
+
+  // Chassis, body tub, bumpers, and skid plates.
+  box(k, [w * 0.82, wheelR * 0.42, d * 0.92], [0, wheelR * 0.86, 0], 'dark', 0.02, undefined, 'chassis');
+  box(k, [w * 0.9, lowerH, d * 0.98], [0, bodyBottom + lowerH / 2, 0], 'accent', 0.05, undefined, 'body');
+  for (const sz of [-1, 1]) {
+    const z = sz * (d / 2 + 0.015);
+    box(k, [w * 0.94, Math.max(0.06, lowerH * 0.22), 0.1], [0, bodyBottom + lowerH * 0.2, z], 'plastic', 0.02, undefined, sz > 0 ? 'bumper-front' : 'bumper-rear');
+    box(k, [w * 0.6, Math.max(0.04, lowerH * 0.12), 0.07], [0, bodyBottom + lowerH * 0.08, z + sz * 0.05], 'dark', 0.015, undefined, 'skid-plate');
+  }
+  // Grille, headlights, and taillights.
+  k.b.vent({ position: [0, bodyBottom + lowerH * 0.58, d / 2 + 0.008], width: Math.max(0.1, w * 0.4), height: Math.max(0.06, lowerH * 0.3), slats: 6, material: 'dark' });
+  for (const sx of [-1, 1]) {
+    const lampY = bodyBottom + lowerH * 0.64;
+    box(k, [w * 0.14, Math.max(0.05, lowerH * 0.2), 0.035], [sx * w * 0.34, lampY, d / 2 + 0.004], 'dark', 0.015, undefined, 'lamp-bezel');
+    box(k, [w * 0.1, Math.max(0.035, lowerH * 0.13), 0.024], [sx * w * 0.34, lampY, d / 2 + 0.026], 'emissive', 0.01, undefined, 'headlight');
+    box(k, [w * 0.11, Math.max(0.03, lowerH * 0.1), 0.024], [sx * w * 0.36, lampY + 0.02, -d / 2 - 0.004], 'emissive', 0.008, undefined, 'taillight');
+  }
+
+  if (pickup) {
+    // Pickup cab with roof panel, glass, and interior seats.
+    const cabLen = Math.max(0.5, d * 0.32);
+    const cabZ = d * 0.15;
+    box(k, [cabW, cabH, cabLen], [0, baseTop + cabH / 2, cabZ], 'accent', 0.045, undefined, 'cab');
+    k.b.panel({
+      center: [0, baseTop + cabH + 0.012, cabZ],
+      size: [cabW * 0.86, cabLen * 0.8, 0.03],
+      rotation: [-90, 0, 0],
+      bevel: 0.012,
+      inset: true,
+      fasteners: false,
+      material: 'accent',
+    });
+    box(k, [cabW * 0.78, cabH * 0.42, 0.03], [0, baseTop + cabH * 0.6, cabZ + cabLen / 2 + 0.012], 'glass', 0.012, [-14, 0, 0], 'windshield');
+    box(k, [cabW * 0.7, cabH * 0.36, 0.03], [0, baseTop + cabH * 0.62, cabZ - cabLen / 2 - 0.012], 'glass', 0.01, undefined, 'rear-glass');
+    for (const sx of [-1, 1]) {
+      box(k, [0.025, cabH * 0.38, cabLen * 0.52], [sx * (cabW / 2 + 0.004), baseTop + cabH * 0.6, cabZ], 'glass', 0.012, undefined, 'side-glass');
+      box(k, [0.03, 0.03, cabLen * 0.68], [sx * (cabW / 2 + 0.018), baseTop + cabH * 0.42, cabZ], 'dark', 0.01, undefined, 'belt-trim');
+      box(k, [cabW * 0.28, cabH * 0.34, cabLen * 0.3], [sx * cabW * 0.22, baseTop + cabH * 0.32, cabZ - cabLen * 0.12], 'leather', 0.04, undefined, 'seat');
+      box(k, [cabW * 0.28, cabH * 0.3, cabLen * 0.1], [sx * cabW * 0.22, baseTop + cabH * 0.58, cabZ - cabLen * 0.3], 'leather', 0.035, undefined, 'seat-back');
+      box(k, [0.02, 0.02, cabLen * 0.24], [sx * (cabW / 2 + 0.02), baseTop + cabH * 0.44, cabZ + cabLen * 0.24], 'metal', 0.008, undefined, 'door-handle');
+    }
+    box(k, [cabW * 0.8, cabH * 0.14, 0.08], [0, baseTop + cabH * 0.34, cabZ + cabLen * 0.42], 'dark', 0.02, undefined, 'dashboard');
+    // Open cargo bed with side walls, tailgate panel, handle, and ribs.
+    const bedLen = Math.max(0.5, d * 0.44);
+    const bedZ = -d * 0.25;
+    const bedWallH = Math.max(0.22, cabH * 0.62);
+    box(k, [w * 0.86, 0.06, bedLen], [0, baseTop + 0.035, bedZ], 'dark', 0.012, undefined, 'bed-floor');
+    box(k, [w * 0.86, 0.055, 0.05], [0, baseTop + bedWallH, bedZ + bedLen / 2 + 0.02], 'accent', 0.012, undefined, 'bed-front');
+    for (const sx of [-1, 1]) {
+      box(k, [0.065, bedWallH, bedLen], [sx * (w * 0.43 - 0.033), baseTop + bedWallH / 2, bedZ], 'accent', 0.016, undefined, 'bed-side');
+      box(k, [0.09, 0.035, bedLen], [sx * (w * 0.43 - 0.033), baseTop + bedWallH + 0.012, bedZ], 'dark', 0.01, undefined, 'bed-rail');
+    }
+    k.b.panel({
+      center: [0, baseTop + bedWallH / 2, bedZ - bedLen / 2 - 0.02],
+      size: [w * 0.8, bedWallH * 0.8, 0.025],
+      rotation: [0, 180, 0],
+      bevel: 0.01,
+      inset: true,
+      fasteners: false,
+      material: 'accent',
+    });
+    box(k, [0.16, 0.035, 0.035], [0, baseTop + bedWallH * 0.86, bedZ - bedLen / 2 - 0.045], 'metal', 0.008, undefined, 'tailgate-handle');
+    for (let index = 0; index < 4; index += 1) {
+      box(k, [w * 0.72, 0.016, 0.045], [0, baseTop + 0.075, bedZ - bedLen * 0.3 + index * bedLen * 0.2], 'dark', 0.006, undefined, 'bed-rib');
+    }
+  } else {
+    // Van body with tall cargo box, sliding side panels, roof rack, and rear doors.
+    const bodyLen = Math.max(0.8, d * 0.88);
+    const bodyZ = -d * 0.03;
+    box(k, [cabW, cabH, bodyLen], [0, baseTop + cabH / 2, bodyZ], 'accent', 0.05, undefined, 'van-box');
+    box(k, [cabW * 0.82, cabH * 0.42, 0.035], [0, baseTop + cabH * 0.58, bodyZ + bodyLen / 2 + 0.018], 'glass', 0.014, [-16, 0, 0], 'windshield');
+    for (const sx of [-1, 1]) {
+      box(k, [0.025, cabH * 0.36, bodyLen * 0.22], [sx * (cabW / 2 + 0.004), baseTop + cabH * 0.6, bodyZ + bodyLen * 0.32], 'glass', 0.012, undefined, 'cab-glass');
+      box(k, [0.025, cabH * 0.3, bodyLen * 0.16], [sx * (cabW / 2 + 0.004), baseTop + cabH * 0.6, bodyZ - bodyLen * 0.06], 'glass', 0.012, undefined, 'cargo-glass');
+      k.b.panel({
+        center: [sx * (cabW / 2 + 0.016), baseTop + cabH * 0.46, bodyZ + bodyLen * 0.06],
+        size: [bodyLen * 0.34, cabH * 0.72, 0.022],
+        rotation: [0, sx * 90, 0],
+        bevel: 0.01,
+        inset: true,
+        fasteners: false,
+        material: 'accent',
+      });
+      box(k, [0.025, 0.025, bodyLen * 0.3], [sx * (cabW / 2 + 0.03), baseTop + cabH * 0.46, bodyZ + bodyLen * 0.06], 'metal', 0.008, undefined, 'door-track');
+      box(k, [0.026, 0.04, 0.14], [sx * (cabW / 2 + 0.032), baseTop + cabH * 0.5, bodyZ + bodyLen * 0.16], 'dark', 0.008, undefined, 'door-handle');
+    }
+    const roofY = baseTop + cabH + 0.015;
+    for (const sx of [-1, 1]) {
+      box(k, [0.045, 0.03, bodyLen * 0.7], [sx * cabW * 0.32, roofY, bodyZ - bodyLen * 0.08], 'metal', 0.01, undefined, 'rack-rail');
+      for (const sz of [-1, 1]) {
+        box(k, [0.04, 0.05, 0.04], [sx * cabW * 0.32, baseTop + cabH + 0.005, bodyZ - bodyLen * 0.08 + sz * bodyLen * 0.3], 'dark', 0.01, undefined, 'rack-foot');
+      }
+    }
+    for (let index = 0; index < 4; index += 1) {
+      box(k, [cabW * 0.68, 0.028, 0.04], [0, roofY + 0.004, bodyZ - bodyLen * 0.34 + index * bodyLen * 0.18], 'metal', 0.008, undefined, 'rack-bar');
+    }
+    box(k, [cabW * 0.9, cabH * 0.86, 0.03], [0, baseTop + cabH * 0.5, bodyZ - bodyLen / 2 - 0.016], 'accent', 0.012, undefined, 'rear-door');
+    for (const sx of [-1, 1]) {
+      box(k, [cabW * 0.34, cabH * 0.34, 0.018], [sx * cabW * 0.22, baseTop + cabH * 0.66, bodyZ - bodyLen / 2 - 0.036], 'glass', 0.008, undefined, 'rear-glass');
+      box(k, [0.025, 0.12, 0.026], [sx * cabW * 0.04, baseTop + cabH * 0.46, bodyZ - bodyLen / 2 - 0.038], 'metal', 0.007, undefined, 'rear-handle');
+      k.b.hinge({
+        position: [sx * cabW * 0.45, baseTop + cabH * 0.78, bodyZ - bodyLen / 2 - 0.036],
+        rotation: [0, 180, 0],
+        length: clamp(cabH * 0.16, 0.1, 0.22),
+        radius: 0.013,
+        material: 'metal',
+      });
+      box(k, [cabW * 0.26, cabH * 0.3, bodyLen * 0.1], [sx * cabW * 0.22, baseTop + cabH * 0.32, bodyZ + bodyLen * 0.34], 'leather', 0.04, undefined, 'seat');
+      box(k, [cabW * 0.26, cabH * 0.3, bodyLen * 0.06], [sx * cabW * 0.22, baseTop + cabH * 0.56, bodyZ + bodyLen * 0.28], 'leather', 0.035, undefined, 'seat-back');
+    }
+    box(k, [cabW * 0.8, cabH * 0.12, 0.08], [0, baseTop + cabH * 0.34, bodyZ + bodyLen * 0.42], 'dark', 0.02, undefined, 'dashboard');
+  }
+
+  // Four wheels with rims, hub caps, and lug bolts.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * wheelX;
+      const z = sz * axleZ;
+      cyl(k, wheelR, wheelR, wheelW, [x, wheelR, z], 'dark', [0, 0, 90], 20, false);
+      cyl(k, wheelR * 0.62, wheelR * 0.62, wheelW + 0.018, [x, wheelR, z], 'metal', [0, 0, 90], 18, false);
+      cyl(k, wheelR * 0.26, wheelR * 0.3, wheelW + 0.04, [x, wheelR, z], 'accent', [0, 0, 90], 16, false);
+      const faceX = sx * (wheelX + wheelW / 2 + 0.022);
+      const bolts: Vec3[] = [];
+      for (let bolt = 0; bolt < 5; bolt += 1) {
+        const angle = (bolt / 5) * Math.PI * 2;
+        bolts.push([faceX, wheelR + Math.sin(angle) * wheelR * 0.4, z + Math.cos(angle) * wheelR * 0.4]);
+      }
+      fasteners(k, 'bolt', bolts, [sx, 0, 0], 0.013, 0.008, 'metal');
+    }
+  }
+  // Mirrors, running boards, and fender trims.
+  for (const sx of [-1, 1]) {
+    const mirrorZ = pickup ? d * 0.32 : d * 0.3;
+    box(k, [0.1, 0.07, 0.06], [sx * (w / 2 + 0.07), baseTop + 0.12, mirrorZ], 'plastic', 0.018, undefined, 'mirror');
+    box(k, [0.08, 0.025, 0.025], [sx * (w / 2 + 0.035), baseTop + 0.11, mirrorZ], 'dark', 0.008, undefined, 'mirror-arm');
+    box(k, [0.12, 0.035, d * 0.46], [sx * (w / 2 + 0.025), bodyBottom - 0.01, 0], 'metal', 0.01, undefined, 'running-board');
+    for (const sz of [-1, 1]) {
+      box(k, [0.05, Math.max(0.05, wheelR * 0.34), wheelR * 2.1], [sx * (w / 2 + 0.012), wheelR * 1.32, sz * axleZ], 'dark', 0.014, undefined, 'fender-trim');
+    }
+  }
+  // Exhaust pipe under the rear floor.
+  k.b.pipe({
+    points: [
+      [-w * 0.28, wheelR * 0.55, -d * 0.36],
+      [-w * 0.3, wheelR * 0.42, -d / 2 + 0.08],
+      [-w * 0.3, wheelR * 0.42, -d / 2 - 0.03],
+    ],
+    radius: Math.max(0.02, wheelR * 0.08),
+    material: 'metal',
+    flanges: false,
+  });
+};
+
+const buildElectronics: PresetBuilder = (builder, options) => {
+  const k = kit(builder, options);
+  const { width: w, height: h, depth: d, variant } = options;
+  const towerOnly = variant === 'tower';
+  const footH = clamp(h * 0.02, 0.012, 0.03);
+  if (towerOnly) {
+    // Standalone desktop tower with glass side panel, front vent, fans, and rear panel.
+    const caseW = Math.min(w * 0.94, 0.42);
+    const caseH = Math.max(0.2, Math.min(h * 0.94 - footH * 2, 0.8));
+    const caseD = Math.min(d * 0.94, 0.68);
+    const caseY = footH + caseH / 2;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        box(k, [caseW * 0.12, footH, caseD * 0.14], [sx * (caseW / 2 - caseW * 0.1), footH / 2, sz * (caseD / 2 - caseD * 0.12)], 'dark', footH * 0.25, undefined, 'foot');
+      }
+    }
+    box(k, [caseW, caseH, caseD], [0, caseY, 0], 'dark', 0.02, undefined, 'case');
+    box(k, [0.012, caseH * 0.84, caseD * 0.8], [caseW / 2 + 0.004, caseY, 0], 'glass', 0.005, undefined, 'glass-panel');
+    for (const sz of [-1, 1]) {
+      box(k, [0.02, caseH * 0.9, 0.03], [caseW / 2 + 0.008, caseY, sz * caseD * 0.42], 'metal', 0.007, undefined, 'glass-frame');
+    }
+    k.b.panel({
+      center: [0, caseY, caseD / 2 + 0.012],
+      size: [caseW * 0.9, caseH * 0.92, 0.024],
+      bevel: 0.008,
+      inset: true,
+      fasteners: true,
+      material: 'accent',
+    });
+    k.b.vent({ position: [0, caseY + caseH * 0.06, caseD / 2 + 0.03], width: Math.max(0.06, caseW * 0.58), height: Math.max(0.06, caseH * 0.42), slats: 8, material: 'metal' });
+    cyl(k, Math.max(0.014, caseW * 0.045), Math.max(0.014, caseW * 0.045), 0.018, [caseW * 0.28, caseY + caseH * 0.36, caseD / 2 + 0.032], 'emissive', [90, 0, 0], 16);
+    for (let port = 0; port < 3; port += 1) {
+      box(k, [caseW * 0.07, 0.028, 0.016], [caseW * (0.1 + port * 0.11), caseY + caseH * 0.3, caseD / 2 + 0.03], 'dark', 0.004, undefined, 'port');
+    }
+    for (const sz of [-1, 1]) {
+      const fanR = Math.max(0.04, Math.min(caseD * 0.16, caseH * 0.13));
+      const fanY = caseY + caseH * 0.18;
+      const fanZ = sz * caseD * 0.2;
+      torus(k, fanR, Math.max(0.008, fanR * 0.14), [caseW / 2 - 0.04, fanY, fanZ], 'metal', [0, 90, 0]);
+      cyl(k, Math.max(0.012, fanR * 0.28), Math.max(0.012, fanR * 0.28), 0.014, [caseW / 2 - 0.04, fanY, fanZ], 'emissive', [0, 0, 90], 14);
+      for (let blade = 0; blade < 3; blade += 1) {
+        const angle = (blade / 3) * Math.PI * 2;
+        box(k, [0.008, Math.max(0.02, fanR * 0.9), Math.max(0.01, fanR * 0.2)], [caseW / 2 - 0.04, fanY + Math.sin(angle) * fanR * 0.4, fanZ + Math.cos(angle) * fanR * 0.4], 'dark', 0.003, [(angle * 180) / Math.PI, 0, 0], 'fan-blade');
+      }
+    }
+    box(k, [caseW * 0.86, caseH * 0.86, 0.028], [0, caseY, -caseD / 2 - 0.012], 'metal', 0.008, undefined, 'rear-panel');
+    k.b.vent({ position: [0, caseY + caseH * 0.16, -caseD / 2 - 0.03], rotation: [0, 180, 0], width: Math.max(0.06, caseW * 0.42), height: Math.max(0.06, caseH * 0.3), slats: 6, material: 'dark' });
+    k.b.pipe({
+      points: [
+        [caseW * 0.26, caseY - caseH * 0.32, -caseD / 2 - 0.03],
+        [caseW * 0.3, 0.12, -caseD / 2 - 0.08],
+        [caseW * 0.34, footH, -caseD / 2 - 0.16],
+        [caseW * 0.24, footH * 0.4, -caseD / 2 - 0.26],
+      ],
+      radius: Math.max(0.014, Math.min(caseW, caseD) * 0.03),
+      material: 'dark',
+      flanges: false,
+    });
+    fasteners(k, 'screw', [
+      [-caseW / 2 + 0.035, caseY - caseH / 2 + 0.04, caseD / 2 + 0.026],
+      [caseW / 2 - 0.035, caseY - caseH / 2 + 0.04, caseD / 2 + 0.026],
+    ], [0, 0, 1], 0.01, 0.007, 'metal');
+    return;
+  }
+
+  // Workstation: desk, tower, monitor, keyboard, mouse, and cable runs.
+  const deskH = clamp(h * 0.56, 0.62, 0.78);
+  const topT = 0.035;
+  const legH = deskH - topT;
+  const deskW = w * 0.94;
+  const deskD = d * 0.86;
+  const topY = deskH - topT / 2;
+  box(k, [deskW, topT, deskD], [0, topY, 0], 'wood', 0.012, undefined, 'desk-top');
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      box(k, [0.045, legH, 0.045], [sx * (deskW / 2 - 0.065), legH / 2, sz * (deskD / 2 - 0.06)], 'metal', 0.01, undefined, 'desk-leg');
+      cyl(k, 0.022, 0.026, 0.018, [sx * (deskW / 2 - 0.065), 0.009, sz * (deskD / 2 - 0.06)], 'dark', undefined, 12);
+    }
+    box(k, [0.03, 0.03, deskD * 0.72], [sx * (deskW / 2 - 0.065), legH - 0.06, 0], 'metal', 0.008, undefined, 'apron');
+  }
+  fasteners(k, 'screw', [
+    [-deskW * 0.34, deskH - topT - 0.002, -deskD * 0.28],
+    [deskW * 0.34, deskH - topT - 0.002, -deskD * 0.28],
+    [-deskW * 0.34, deskH - topT - 0.002, deskD * 0.28],
+    [deskW * 0.34, deskH - topT - 0.002, deskD * 0.28],
+  ], [0, -1, 0], 0.011, 0.007, 'metal');
+  const surfaceY = deskH;
+  const towerW = clamp(w * 0.24, 0.17, 0.3);
+  const towerD = Math.max(0.3, deskD * 0.56);
+  const towerH = Math.max(0.3, deskH - topT - 0.06);
+  const towerX = deskW / 2 - towerW / 2 - 0.09;
+  const towerZ = -deskD * 0.06;
+  const towerY = 0.02 + towerH / 2;
+  box(k, [towerW, towerH, towerD], [towerX, towerY, towerZ], 'dark', 0.016, undefined, 'tower-case');
+  k.b.panel({
+    center: [towerX, towerY, towerZ + towerD / 2 + 0.011],
+    size: [towerW * 0.9, towerH * 0.92, 0.022],
+    bevel: 0.007,
+    inset: true,
+    fasteners: true,
+    material: 'accent',
+  });
+  k.b.vent({ position: [towerX, towerY + towerH * 0.06, towerZ + towerD / 2 + 0.026], width: Math.max(0.06, towerW * 0.62), height: Math.max(0.08, towerH * 0.44), slats: 8, material: 'metal' });
+  cyl(k, Math.max(0.012, towerW * 0.06), Math.max(0.012, towerW * 0.06), 0.014, [towerX + towerW * 0.24, towerY + towerH * 0.37, towerZ + towerD / 2 + 0.028], 'emissive', [90, 0, 0], 14);
+  box(k, [0.016, towerH * 0.82, towerD * 0.78], [towerX - towerW / 2 - 0.012, towerY, towerZ], 'glass', 0.004, undefined, 'tower-glass');
+  fasteners(k, 'bolt', [
+    [towerX - towerW / 2 + 0.03, 0.06, towerZ - towerD / 2 - 0.004],
+    [towerX + towerW / 2 - 0.03, 0.06, towerZ - towerD / 2 - 0.004],
+  ], [0, 0, -1], 0.011, 0.007, 'metal');
+
+  const matW = Math.min(deskW * 0.58, 0.72);
+  box(k, [matW, 0.005, deskD * 0.24], [-w * 0.06, surfaceY + 0.004, deskD * 0.27], 'dark', 0.002, undefined, 'desk-mat');
+  const monW = clamp(deskW * 0.48, 0.44, 0.68);
+  const monH = clamp(h * 0.33, 0.28, 0.44);
+  const monX = -deskW * 0.14;
+  const monZ = -deskD * 0.06;
+  box(k, [monW * 0.42, 0.024, monW * 0.28], [monX, surfaceY + 0.012, monZ + 0.01], 'dark', 0.01, undefined, 'monitor-stand');
+  const neckBottom = surfaceY + 0.024;
+  const neckTop = Math.max(neckBottom + 0.06, h - monH - 0.01);
+  const neckH = Math.max(0.05, neckTop - neckBottom);
+  box(k, [monW * 0.12, neckH, 0.035], [monX, neckBottom + neckH / 2, monZ - 0.005], 'metal', 0.01, undefined, 'monitor-neck');
+  const panelCenterY = neckTop + monH / 2;
+  box(k, [monW, monH, 0.04], [monX, panelCenterY, monZ], 'dark', 0.016, undefined, 'monitor-bezel');
+  box(k, [monW * 0.93, monH * 0.87, 0.014], [monX, panelCenterY + monH * 0.015, monZ + 0.024], 'emissive', 0.006, undefined, 'monitor-screen');
+  box(k, [monW * 0.3, monH * 0.42, 0.04], [monX, panelCenterY, monZ - 0.035], 'accent', 0.014, undefined, 'monitor-back');
+  box(k, [0.028, Math.max(0.012, monH * 0.05), 0.01], [monX, panelCenterY + monH * 0.46, monZ + 0.022], 'dark', 0.004, undefined, 'webcam');
+  fasteners(k, 'screw', [
+    [monX - monW * 0.42, panelCenterY - monH * 0.42, monZ + 0.024],
+    [monX + monW * 0.42, panelCenterY - monH * 0.42, monZ + 0.024],
+  ], [0, 0, 1], 0.008, 0.005, 'metal');
+
+  const kbW = Math.min(deskW * 0.42, 0.46);
+  const kbD = Math.min(deskD * 0.17, 0.15);
+  const kbX = monX;
+  const kbZ = deskD * 0.2;
+  const kbY = surfaceY + 0.012;
+  box(k, [kbW, 0.02, kbD], [kbX, kbY, kbZ], 'dark', 0.008, undefined, 'keyboard');
+  const cols = 8;
+  const rows = 3;
+  const keyGap = 0.006;
+  const keyW = (kbW * 0.88 - keyGap * (cols - 1)) / cols;
+  const keyD = (kbD * 0.78 - keyGap * (rows - 1)) / rows;
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const kx = kbX - (kbW * 0.88) / 2 + keyW / 2 + col * (keyW + keyGap);
+      const kz = kbZ - (kbD * 0.78) / 2 + keyD / 2 + row * (keyD + keyGap);
+      box(k, [Math.max(0.006, keyW), 0.007, Math.max(0.006, keyD)], [kx, kbY + 0.013, kz], 'plastic', 0.002, undefined, 'key');
+    }
+  }
+  box(k, [kbW * 0.34, 0.008, Math.max(0.01, keyD * 0.8)], [kbX, kbY + 0.014, kbZ + kbD * 0.42], 'accent', 0.0025, undefined, 'spacebar');
+
+  const mouseX = kbX + kbW * 0.78;
+  const mouseZ = deskD * 0.26;
+  box(k, [0.065, 0.035, 0.105], [mouseX, surfaceY + 0.018, mouseZ], 'dark', 0.03, undefined, 'mouse');
+  cyl(k, 0.011, 0.011, 0.008, [mouseX, surfaceY + 0.038, mouseZ + 0.015], 'accent', [90, 0, 0], 12);
+
+  // Monitor, keyboard, and tower cables.
+  k.b.pipe({
+    points: [
+      [monX, panelCenterY - monH * 0.2, monZ - 0.055],
+      [monX - 0.06, deskH - topT - 0.02, monZ - 0.09],
+      [towerX - towerW * 0.2, towerY + towerH * 0.3, towerZ - towerD / 2 - 0.03],
+      [towerX, towerY + towerH * 0.16, towerZ - towerD / 2 - 0.02],
+    ],
+    radius: 0.012,
+    material: 'dark',
+    flanges: false,
+  });
+  k.b.pipe({
+    points: [
+      [towerX, towerY - towerH * 0.36, towerZ - towerD / 2 - 0.02],
+      [towerX + 0.02, 0.09, towerZ - towerD / 2 - 0.08],
+      [towerX - 0.08, 0.02, towerZ - towerD / 2 - 0.16],
+    ],
+    radius: 0.016,
+    material: 'dark',
+    flanges: false,
+  });
+  k.b.pipe({
+    points: [
+      [kbX + kbW * 0.1, kbY + 0.01, kbZ - kbD * 0.5],
+      [kbX + kbW * 0.22, deskH - topT - 0.025, kbZ - kbD * 0.9],
+      [towerX - towerW * 0.2, towerY + towerH * 0.1, towerZ - towerD * 0.2],
+    ],
+    radius: 0.008,
+    material: 'dark',
+    flanges: false,
+  });
+};
+
 function min3(a: number, b: number, c: number): number {
   return Math.min(a, Math.min(b, c));
 }
@@ -1679,6 +2118,36 @@ export const PRESET_INFO: Record<ModelPreset, ModelPresetInfo> = {
     materialSlots: ['metal', 'dark', 'accent', 'glass', 'plastic', 'emissive'],
     variants: ['manifold', 'single'],
   },
+  window: {
+    preset: 'window',
+    name: 'Architectural window',
+    category: 'architecture',
+    description: 'Framed window with wall casing, sill, insulated glass panes, sashes, track or hinges, and metal hardware.',
+    tags: ['architecture', 'window', 'interior', 'glass'],
+    defaultSize: [1.2, 1.45, 0.16],
+    materialSlots: ['wood', 'dark', 'metal', 'glass'],
+    variants: ['casement', 'sliding'],
+  },
+  vehicle: {
+    preset: 'vehicle',
+    name: 'Utility vehicle',
+    category: 'vehicle',
+    description: 'Road vehicle with sculpted body, cabin or cargo box, four wheels with rims and lug bolts, glazing, lights, grille vent, mirrors, and exhaust.',
+    tags: ['vehicle', 'transport', 'van', 'pickup'],
+    defaultSize: [4.2, 1.9, 1.85],
+    materialSlots: ['accent', 'dark', 'metal', 'glass', 'plastic', 'emissive', 'leather'],
+    variants: ['van', 'pickup'],
+  },
+  electronics: {
+    preset: 'electronics',
+    name: 'Computer workstation',
+    category: 'electronics',
+    description: 'Desktop computer setup with tower case, glass side panel, fans, monitor, keyboard with key grid, mouse, desk, and routed cables.',
+    tags: ['electronics', 'computer', 'workstation', 'tower'],
+    defaultSize: [1.3, 1.35, 0.78],
+    materialSlots: ['wood', 'metal', 'dark', 'plastic', 'glass', 'emissive', 'accent'],
+    variants: ['workstation', 'tower'],
+  },
 };
 
 export const PRESET_BUILDERS: Record<ModelPreset, PresetBuilder> = {
@@ -1696,4 +2165,7 @@ export const PRESET_BUILDERS: Record<ModelPreset, PresetBuilder> = {
   console: buildConsole,
   crate: buildCrate,
   'pipe-run': buildPipeRun,
+  window: buildWindow,
+  vehicle: buildVehicle,
+  electronics: buildElectronics,
 };

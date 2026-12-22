@@ -137,6 +137,8 @@ export interface DirectionalLightOptions extends LightBaseOptions {
   shadowBias?: number;
   /** Shadow normal bias. Range 0 to 1. Default: 0.02. */
   shadowNormalBias?: number;
+  /** Shadow edge blur radius. Range 0 to 16. Default: 1. */
+  shadowRadius?: number;
 }
 
 /** Options for a point light. */
@@ -159,6 +161,8 @@ export interface PointLightOptions extends LightBaseOptions {
   shadowBias?: number;
   /** Shadow normal bias. Range 0 to 1. Default: 0.02. */
   shadowNormalBias?: number;
+  /** Shadow edge blur radius. Range 0 to 16. Default: 1. */
+  shadowRadius?: number;
 }
 
 /** Options for a spot light. */
@@ -191,6 +195,8 @@ export interface SpotLightOptions extends LightBaseOptions {
   shadowBias?: number;
   /** Shadow normal bias. Range 0 to 1. Default: 0.02. */
   shadowNormalBias?: number;
+  /** Shadow edge blur radius. Range 0 to 16. Default: 1. */
+  shadowRadius?: number;
 }
 
 /** Union of options for every supported light type. */

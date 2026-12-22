@@ -25,6 +25,8 @@ export interface LayeredMaterialOptions {
   normalStrength?: number;
   /** Height and normal detail strength from 0 to 4. Default: 1. */
   detail?: number;
+  /** Parallax offset strength for the generated height map. Range 0 to 0.25. Default: 0.02. Use 0 to disable. */
+  parallaxScale?: number;
   /** Surface variant name passed to the surface generator, such as `walnut`, `brushed`, `marble`, or `leather`. */
   variant?: string;
   /** Grain, brush, weave, and board direction in texture space. Default: 'vertical'. */
@@ -41,6 +43,7 @@ export interface ResolvedLayeredMaterialOptions {
   readonly repeat: readonly [number, number];
   readonly normalStrength: number;
   readonly detail: number;
+  readonly parallaxScale: number;
   readonly variant: string | undefined;
   readonly direction: 'vertical' | 'horizontal' | undefined;
   readonly explicitColor: ColorInput | undefined;
@@ -129,6 +132,11 @@ export function resolveLayeredMaterialOptions(
       max: 10,
     }),
     detail: readNumber(record.detail, `${path}.detail`, { fallback: 1, min: 0, max: 4 }),
+    parallaxScale: readNumber(record.parallaxScale, `${path}.parallaxScale`, {
+      fallback: 0.02,
+      min: 0,
+      max: 0.25,
+    }),
     variant:
       record.variant === undefined
         ? undefined

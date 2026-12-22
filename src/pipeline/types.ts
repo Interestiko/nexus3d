@@ -8,6 +8,7 @@ export type EffectName =
   | 'ao'
   | 'ssr'
   | 'gi'
+  | 'contactShadows'
   | 'fog'
   | 'bloom'
   | 'dof'
@@ -104,6 +105,22 @@ export interface GlobalIlluminationOptions {
   fallback?: boolean;
 }
 
+/** Screen-space contact shadow settings. */
+export interface ContactShadowsOptions {
+  /** Enable or disable contact shadows. Defaults to true when an options object is passed. */
+  enabled?: boolean;
+  /** Contact shadow darkness multiplier. Range 0 to 2. Default: 0.65. */
+  intensity?: number;
+  /** Maximum ray distance toward the directional light in world units. Range 0.05 to 10. Default: 0.5. */
+  maxDistance?: number;
+  /** Depth difference allowed as an occluder in world units. Range 0.01 to 2. Default: 0.25. */
+  thickness?: number;
+  /** Ray-march sample count. Integer from 4 to 24. Default: 8. */
+  steps?: number;
+  /** Skip the contact shadow pass and keep the image unchanged. Default: false. */
+  fallback?: boolean;
+}
+
 /** Volumetric fog settings. */
 export interface VolumetricFogOptions {
   /** Enable or disable fog. Defaults to true for an options object. */
@@ -183,6 +200,8 @@ export interface PipelineOptions {
   ssr?: boolean | ScreenSpaceReflectionOptions;
   /** Screen-space GI toggle or settings. */
   gi?: boolean | GlobalIlluminationOptions;
+  /** Contact shadow toggle or settings. */
+  contactShadows?: boolean | ContactShadowsOptions;
   /** Volumetric fog toggle or settings. */
   fog?: boolean | VolumetricFogOptions;
   /** Depth of field toggle or settings. */
@@ -270,6 +289,22 @@ export interface ResolvedGlobalIlluminationOptions {
   fallback: boolean;
 }
 
+/** Fully validated contact shadow settings. */
+export interface ResolvedContactShadowsOptions {
+  /** True when contact shadows are enabled. */
+  enabled: boolean;
+  /** Contact shadow darkness multiplier, 0 to 2. Default: 0.65. */
+  intensity: number;
+  /** Maximum ray distance in world units, 0.05 to 10. Default: 0.5. */
+  maxDistance: number;
+  /** Depth difference allowed as an occluder, 0.01 to 2. Default: 0.25. */
+  thickness: number;
+  /** Ray-march sample count, integer from 4 to 24. Default: 8. */
+  steps: number;
+  /** True when the disabled fallback is requested. */
+  fallback: boolean;
+}
+
 /** Fully validated volumetric fog settings. */
 export interface ResolvedVolumetricFogOptions {
   /** True when fog is enabled. */
@@ -340,6 +375,7 @@ export interface ResolvedPipelineOptions {
   ao: ResolvedAmbientOcclusionOptions;
   ssr: ResolvedScreenSpaceReflectionOptions;
   gi: ResolvedGlobalIlluminationOptions;
+  contactShadows: ResolvedContactShadowsOptions;
   fog: ResolvedVolumetricFogOptions;
   dof: ResolvedDepthOfFieldOptions;
   colorGrading: ResolvedColorGradingOptions;
@@ -371,6 +407,11 @@ export interface ScreenSpaceReflectionState
 /** GI state returned by {@link PipelineApi.snapshot}. */
 export interface GlobalIlluminationState
   extends ResolvedGlobalIlluminationOptions,
+    EffectRuntimeState {}
+
+/** Contact shadow state returned by {@link PipelineApi.snapshot}. */
+export interface ContactShadowsState
+  extends ResolvedContactShadowsOptions,
     EffectRuntimeState {}
 
 /** Volumetric fog state returned by {@link PipelineApi.snapshot}. */
@@ -407,6 +448,8 @@ export interface PipelineState {
   readonly ssr: Readonly<ScreenSpaceReflectionState>;
   /** Current screen-space GI settings. */
   readonly gi: Readonly<GlobalIlluminationState>;
+  /** Current contact shadow settings. */
+  readonly contactShadows: Readonly<ContactShadowsState>;
   /** Current volumetric fog settings. */
   readonly fog: Readonly<VolumetricFogState>;
   /** Current depth-of-field settings. */

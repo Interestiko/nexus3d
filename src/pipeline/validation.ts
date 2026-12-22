@@ -7,6 +7,7 @@ import type {
   ResolvedAntiAliasingOptions,
   ResolvedBloomOptions,
   ResolvedColorGradingOptions,
+  ResolvedContactShadowsOptions,
   ResolvedDepthOfFieldOptions,
   ResolvedGlobalIlluminationOptions,
   ResolvedPipelineOptions,
@@ -62,6 +63,15 @@ export const DEFAULT_GI_OPTIONS: Readonly<ResolvedGlobalIlluminationOptions> = {
   fallback: false,
 };
 
+export const DEFAULT_CONTACT_SHADOWS_OPTIONS: Readonly<ResolvedContactShadowsOptions> = {
+  enabled: false,
+  intensity: 0.65,
+  maxDistance: 0.5,
+  thickness: 0.25,
+  steps: 8,
+  fallback: false,
+};
+
 export const DEFAULT_FOG_OPTIONS: Readonly<ResolvedVolumetricFogOptions> = {
   enabled: false,
   density: 0.08,
@@ -104,6 +114,7 @@ export const DEFAULT_PIPELINE_OPTIONS: Readonly<ResolvedPipelineOptions> = {
   ao: DEFAULT_AO_OPTIONS,
   ssr: DEFAULT_SSR_OPTIONS,
   gi: DEFAULT_GI_OPTIONS,
+  contactShadows: DEFAULT_CONTACT_SHADOWS_OPTIONS,
   fog: DEFAULT_FOG_OPTIONS,
   dof: DEFAULT_DOF_OPTIONS,
   colorGrading: DEFAULT_COLOR_GRADING_OPTIONS,
@@ -118,6 +129,7 @@ function clonePipeline(options: ResolvedPipelineOptions): ResolvedPipelineOption
     ao: { ...options.ao },
     ssr: { ...options.ssr },
     gi: { ...options.gi },
+    contactShadows: { ...options.contactShadows },
     fog: { ...options.fog },
     dof: { ...options.dof },
     colorGrading: { ...options.colorGrading },
@@ -302,6 +314,38 @@ function readGi(
   }));
 }
 
+function readContactShadows(
+  value: unknown,
+  path: string,
+  base: ResolvedContactShadowsOptions,
+): ResolvedContactShadowsOptions {
+  return readEffect(value, path, base, (record, fieldPath, current) => ({
+    enabled: readBoolean(record.enabled, `${fieldPath}.enabled`, true),
+    intensity: readNumber(record.intensity, `${fieldPath}.intensity`, {
+      fallback: current.intensity,
+      min: 0,
+      max: 2,
+    }),
+    maxDistance: readNumber(record.maxDistance, `${fieldPath}.maxDistance`, {
+      fallback: current.maxDistance,
+      min: 0.05,
+      max: 10,
+    }),
+    thickness: readNumber(record.thickness, `${fieldPath}.thickness`, {
+      fallback: current.thickness,
+      min: 0.01,
+      max: 2,
+    }),
+    steps: readNumber(record.steps, `${fieldPath}.steps`, {
+      fallback: current.steps,
+      min: 4,
+      max: 24,
+      integer: true,
+    }),
+    fallback: readBoolean(record.fallback, `${fieldPath}.fallback`, current.fallback),
+  }));
+}
+
 function readFog(
   value: unknown,
   path: string,
@@ -446,6 +490,10 @@ function applyPipelineOptions(
     ssr:
       record.ssr === undefined ? { ...current.ssr } : readSsr(record.ssr, `${path}.ssr`, current.ssr),
     gi: record.gi === undefined ? { ...current.gi } : readGi(record.gi, `${path}.gi`, current.gi),
+    contactShadows:
+      record.contactShadows === undefined
+        ? { ...current.contactShadows }
+        : readContactShadows(record.contactShadows, `${path}.contactShadows`, current.contactShadows),
     fog:
       record.fog === undefined ? { ...current.fog } : readFog(record.fog, `${path}.fog`, current.fog),
     dof:

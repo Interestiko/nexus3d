@@ -1,4 +1,4 @@
-import { createNexus, QUALITY_PROFILES } from 'nexus3d';
+import { applyLightingPreset, createNexus, QUALITY_PROFILES } from 'nexus3d';
 import type {
   AssetImportWarning,
   AssetImportWarningCode,
@@ -11,6 +11,13 @@ import type {
   AssetLibraryValidationIssue,
   AssetLibraryValidationReport,
   AssetMorphTargetInfo,
+  ContactShadowsOptions,
+  ContactShadowsState,
+  ImportedAnimationEvent,
+  ImportedAnimationEventCallback,
+  ImportedBlendTreeEntry,
+  ImportedBlendTreeOptions,
+  ImportedBlendTreeSnapshot,
   ImportedCharacterLayerSnapshot,
   ImportedCharacterOptions,
   ImportedCharacterSnapshot,
@@ -19,6 +26,14 @@ import type {
   ImportedCharacterStats,
   ImportedCharacterTransitionDefinition,
   ImportedClipPlayOptions,
+  ImportedFootPlacementOptions,
+  ImportedFootPlacementSnapshot,
+  ImportedSecondaryMotionChain,
+  ImportedSecondaryMotionChainSnapshot,
+  ImportedSecondaryMotionOptions,
+  ImportedSecondaryMotionSnapshot,
+  LightingPresetApplyOptions,
+  LightingPresetApplyReport,
   NexusImportedCharacter,
   QualityProfileApplyOptions,
   QualityProfileApplyReport,
@@ -41,6 +56,20 @@ export interface ProfessionalTypeCheck {
     ImportedCharacterSnapshot,
     NexusImportedCharacter,
   ];
+  importedCharacterFeatures: [
+    ImportedBlendTreeEntry,
+    ImportedBlendTreeOptions,
+    ImportedBlendTreeSnapshot,
+    ImportedAnimationEvent,
+    ImportedAnimationEventCallback,
+    ImportedFootPlacementOptions,
+    ImportedFootPlacementSnapshot,
+    ImportedSecondaryMotionChain,
+    ImportedSecondaryMotionChainSnapshot,
+    ImportedSecondaryMotionOptions,
+    ImportedSecondaryMotionSnapshot,
+  ];
+  realism: [LightingPresetApplyOptions, LightingPresetApplyReport, ContactShadowsOptions, ContactShadowsState];
   quality: [QualityProfileSpec, QualityProfileApplyOptions, QualityProfileApplyReport];
   library: [
     AssetLibrarySource,
@@ -67,6 +96,11 @@ export async function startProfessionalAssetApp(canvas: HTMLCanvasElement | stri
   });
   scene.cameras.add({ position: [2.6, 1.45, 3.4], lookAt: [0, 1, 0], fov: 40 });
   scene.lights.add({ type: 'directional', position: [3, 5, 4], intensity: 2.6, castShadow: true });
+  const lightingOptions: LightingPresetApplyOptions = { replaceLights: false, environment: true };
+  const lightingReport: LightingPresetApplyReport = applyLightingPreset(scene, 'studio', lightingOptions);
+  const contactOptions: ContactShadowsOptions = { enabled: true, intensity: 0.65, maxDistance: 0.5, thickness: 0.25, steps: 8 };
+  nx.pipeline.configure({ contactShadows: contactOptions });
+  const contactState: ContactShadowsState = nx.pipeline.snapshot().contactShadows;
 
   // Texture settings control UV transform, anisotropic filtering, and mipmap generation.
   const bumpSettings: TextureSettings = {
@@ -92,6 +126,9 @@ export async function startProfessionalAssetApp(canvas: HTMLCanvasElement | stri
     color: '#2f4054',
     bumpMap: bumpTexture,
     bumpScale: 0.2,
+    heightMap: bumpTexture,
+    parallaxScale: 0.015,
+    envMapIntensity: 1.05,
     clearcoat: 0.55,
     clearcoatMap: clearcoatTexture,
     anisotropy: 0.4,
@@ -102,6 +139,7 @@ export async function startProfessionalAssetApp(canvas: HTMLCanvasElement | stri
     variant: 'walnut',
     direction: 'horizontal',
     seed: 4,
+    parallaxScale: 0.02,
     base: { name: 'Walnut panel' },
   });
   scene.objects.add({ name: 'Coated block', geometry: { type: 'box', width: 0.4, height: 0.4, depth: 0.4 }, material: paint, position: [-0.8, 0.2, 0] });
@@ -166,6 +204,29 @@ export async function startProfessionalAssetApp(canvas: HTMLCanvasElement | stri
   const upperLayer: ImportedCharacterLayerSnapshot | undefined = snapshot.layers['breathing'];
   const morphTargets: readonly AssetMorphTargetInfo[] = character.morphTargets;
   console.log(stats.bones, stats.clips, upperLayer?.weight, morphTargets.length, warningCode);
+
+  // Blend tree, animation events, foot placement, and procedural secondary motion on imported characters.
+  const blendEntries: ImportedBlendTreeEntry[] = [
+    { clip: 'Walk', threshold: 0 },
+    { clip: 'Run', threshold: 1 },
+  ];
+  const blendOptions: ImportedBlendTreeOptions = { parameter: 'speed', value: 0.4, entries: blendEntries };
+  character.setBlendTree(blendOptions);
+  character.setBlendParameter(0.25);
+  const blendSnapshot: ImportedBlendTreeSnapshot | null = character.snapshot().blendTree;
+  const footOptions: ImportedFootPlacementOptions = { enabled: true, groundHeight: 0, maxStep: 0.35, weight: 1 };
+  character.setFootPlacement(footOptions);
+  const footSnapshot: ImportedFootPlacementSnapshot | null = character.snapshot().footPlacement;
+  const swayChain: ImportedSecondaryMotionChain = { bone: 'Head', chainLength: 2, stiffness: 0.35, damping: 0.2, maxAngle: 15 };
+  const secondaryOptions: ImportedSecondaryMotionOptions = { chains: [swayChain], intensity: 1, gravity: 6 };
+  character.setSecondaryMotion(secondaryOptions);
+  const secondarySnapshot: ImportedSecondaryMotionSnapshot | null = character.snapshot().secondaryMotion;
+  const chainSnapshot: ImportedSecondaryMotionChainSnapshot | undefined = secondarySnapshot?.chains[0];
+  const stepEvent: ImportedAnimationEvent = { clip: 'Walk', name: 'footstep', normalizedTime: 0.5, payload: 'left' };
+  const eventListener: ImportedAnimationEventCallback = (event) => console.log(event.name, event.clip);
+  character.setAnimationEvents([stepEvent]);
+  character.onAnimationEvent(eventListener);
+  console.log(blendSnapshot?.value, footSnapshot?.feet.length, chainSnapshot?.maxAngle, lightingReport.lightsAdded, contactState.enabled);
 
   // Apply one of the five quality profiles. The profile changes rendering, shadows, LOD distances, and future texture sizes.
   const profiles: readonly QualityProfileSpec[] = nx.quality.profiles();

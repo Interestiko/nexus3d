@@ -48,6 +48,7 @@ const MATERIAL_MAP_FIELDS = [
   'map',
   'normalMap',
   'bumpMap',
+  'heightMap',
   'roughnessMap',
   'metalnessMap',
   'emissiveMap',
@@ -208,6 +209,8 @@ export class MaterialLibrary implements MaterialLibraryApi {
         metalnessMap: surface.metalnessMap,
         aoMap: surface.aoMap,
         aoMapIntensity: 1,
+        heightMap: surface.heightMap,
+        parallaxScale: resolved.parallaxScale,
       });
     } catch (error) {
       surface.dispose();

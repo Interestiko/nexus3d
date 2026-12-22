@@ -1,6 +1,7 @@
-import { invalid } from '../core/readers.js';
+import { NexusError } from '../core/errors.js';
+import { assertRecord, invalid, readBoolean } from '../core/readers.js';
 import type { EnvironmentOptions } from '../environment/types.js';
-import type { LightOptions } from '../scene/types.js';
+import type { LightOptions, NexusScene } from '../scene/types.js';
 
 /** Built-in lighting preset names. */
 export type LightingPresetName = 'studio' | 'daylight' | 'sunset' | 'night';
@@ -48,6 +49,7 @@ const LIGHTING_PRESET_DEFINITIONS: readonly LightingPresetInfo[] = [
         shadowMapSize: 1024,
         shadowCameraSize: 12,
         shadowFar: 40,
+        shadowRadius: 4,
       },
       {
         type: 'directional',
@@ -82,6 +84,7 @@ const LIGHTING_PRESET_DEFINITIONS: readonly LightingPresetInfo[] = [
         shadowMapSize: 2048,
         shadowCameraSize: 20,
         shadowFar: 60,
+        shadowRadius: 2,
       },
       {
         type: 'hemisphere',
@@ -109,6 +112,7 @@ const LIGHTING_PRESET_DEFINITIONS: readonly LightingPresetInfo[] = [
         shadowMapSize: 2048,
         shadowCameraSize: 20,
         shadowFar: 60,
+        shadowRadius: 3,
       },
       {
         type: 'ambient',
@@ -135,6 +139,7 @@ const LIGHTING_PRESET_DEFINITIONS: readonly LightingPresetInfo[] = [
         shadowMapSize: 1024,
         shadowCameraSize: 15,
         shadowFar: 50,
+        shadowRadius: 2,
       },
       {
         type: 'ambient',
@@ -163,4 +168,66 @@ export function getLightingPreset(preset: LightingPresetName): LightingPresetInf
     );
   }
   return found;
+}
+
+/** Options for `applyLightingPreset()`. */
+export interface LightingPresetApplyOptions {
+  /** Remove existing scene lights before adding the preset lights. Default: false. */
+  replaceLights?: boolean;
+  /** Apply the preset environment settings to the scene. Default: true. */
+  environment?: boolean;
+}
+
+/** Result returned by `applyLightingPreset()`. */
+export interface LightingPresetApplyReport {
+  /** Applied preset identifier. */
+  readonly preset: LightingPresetName;
+  /** Number of lights added to the scene. */
+  readonly lightsAdded: number;
+  /** Names of the added lights in creation order. */
+  readonly lightNames: readonly string[];
+  /** True when the preset environment settings were applied. */
+  readonly environmentApplied: boolean;
+}
+
+/**
+ * Applies a lighting preset to a scene handle by adding its lights and optionally setting the environment.
+ * Existing lights stay unless `replaceLights` is true. The scene keeps ownership of every added light.
+ */
+export function applyLightingPreset(
+  scene: NexusScene,
+  preset: LightingPresetName,
+  options: LightingPresetApplyOptions = {},
+): LightingPresetApplyReport {
+  if (scene === null || typeof scene !== 'object' || typeof (scene as { lights?: unknown }).lights !== 'object') {
+    throw invalid(
+      'lighting.scene',
+      'lighting.scene must be a scene handle from nx.scenes.create().',
+      'Pass a live scene handle.',
+    );
+  }
+  if (scene.disposed) {
+    throw new NexusError('SCENE_DISPOSED', 'This scene is disposed.', {
+      path: 'lighting.scene',
+      hint: 'Apply lighting presets to a live scene.',
+    });
+  }
+  const presetInfo = getLightingPreset(preset);
+  const record = assertRecord(options, 'lighting.options');
+  const replaceLights = readBoolean(record.replaceLights, 'lighting.options.replaceLights', false);
+  const applyEnvironment = readBoolean(record.environment, 'lighting.options.environment', true);
+  if (replaceLights) {
+    for (const light of scene.lights.list()) light.dispose();
+  }
+  const lightNames: string[] = [];
+  for (const light of presetInfo.lights) {
+    lightNames.push(scene.lights.add(light).name);
+  }
+  if (applyEnvironment) scene.setEnvironment({ ...presetInfo.environment });
+  return {
+    preset: presetInfo.id,
+    lightsAdded: lightNames.length,
+    lightNames,
+    environmentApplied: applyEnvironment,
+  };
 }

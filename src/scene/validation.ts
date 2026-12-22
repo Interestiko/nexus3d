@@ -109,6 +109,7 @@ export interface ResolvedDirectionalLightOptions extends ResolvedLightBase {
   shadowFar: number;
   shadowBias: number;
   shadowNormalBias: number;
+  shadowRadius: number;
 }
 
 export interface ResolvedPointLightOptions extends ResolvedLightBase {
@@ -121,6 +122,7 @@ export interface ResolvedPointLightOptions extends ResolvedLightBase {
   shadowMapSize: number;
   shadowBias: number;
   shadowNormalBias: number;
+  shadowRadius: number;
 }
 
 export interface ResolvedSpotLightOptions extends ResolvedLightBase {
@@ -138,6 +140,7 @@ export interface ResolvedSpotLightOptions extends ResolvedLightBase {
   shadowFar: number;
   shadowBias: number;
   shadowNormalBias: number;
+  shadowRadius: number;
 }
 
 export type ResolvedLightOptions =
@@ -165,6 +168,10 @@ function readShadowBias(value: unknown, path: string): number {
 
 function readShadowNormalBias(value: unknown, path: string): number {
   return readNumber(value, path, { fallback: 0.02, min: 0, max: 1 });
+}
+
+function readShadowRadius(value: unknown, path: string): number {
+  return readNumber(value, path, { fallback: 1, min: 0, max: 16 });
 }
 
 export function validateSceneOptions(options: SceneOptions = {}): ResolvedSceneOptions {
@@ -361,6 +368,7 @@ export function validateLightOptions(options: LightOptions): ResolvedLightOption
       shadowFar,
       shadowBias: readShadowBias(record.shadowBias, 'light.shadowBias'),
       shadowNormalBias: readShadowNormalBias(record.shadowNormalBias, 'light.shadowNormalBias'),
+      shadowRadius: readShadowRadius(record.shadowRadius, 'light.shadowRadius'),
     };
   }
 
@@ -376,6 +384,7 @@ export function validateLightOptions(options: LightOptions): ResolvedLightOption
       shadowMapSize: readShadowMapSize(record.shadowMapSize, 'light.shadowMapSize'),
       shadowBias: readShadowBias(record.shadowBias, 'light.shadowBias'),
       shadowNormalBias: readShadowNormalBias(record.shadowNormalBias, 'light.shadowNormalBias'),
+      shadowRadius: readShadowRadius(record.shadowRadius, 'light.shadowRadius'),
     };
   }
 
@@ -400,6 +409,7 @@ export function validateLightOptions(options: LightOptions): ResolvedLightOption
     shadowFar,
     shadowBias: readShadowBias(record.shadowBias, 'light.shadowBias'),
     shadowNormalBias: readShadowNormalBias(record.shadowNormalBias, 'light.shadowNormalBias'),
+    shadowRadius: readShadowRadius(record.shadowRadius, 'light.shadowRadius'),
   };
 }
 

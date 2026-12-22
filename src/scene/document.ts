@@ -157,6 +157,8 @@ export interface SceneLightDocument {
   shadowBias?: number;
   /** Shadow normal bias. */
   shadowNormalBias?: number;
+  /** Shadow edge blur radius. */
+  shadowRadius?: number;
 }
 
 /** Geometry object entry of a scene document. */

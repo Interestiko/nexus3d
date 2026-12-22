@@ -61,6 +61,9 @@ export interface ResolvedMaterialOptions {
   normalScale: readonly [number, number];
   bumpMap?: TextureHandle;
   bumpScale: number;
+  heightMap?: TextureHandle;
+  parallaxScale: number;
+  envMapIntensity: number;
   roughnessMap?: TextureHandle;
   metalnessMap?: TextureHandle;
   emissiveMap?: TextureHandle;
@@ -125,6 +128,8 @@ const BASE_MATERIAL: Readonly<ResolvedMaterialOptions> = {
   side: 'front',
   normalScale: [1, 1],
   bumpScale: 1,
+  parallaxScale: 0.02,
+  envMapIntensity: 1,
   displacementScale: 1,
   displacementBias: 0,
   aoMapIntensity: 1,
@@ -283,6 +288,7 @@ const MATERIAL_TEXTURE_KEYS = [
   'map',
   'normalMap',
   'bumpMap',
+  'heightMap',
   'roughnessMap',
   'metalnessMap',
   'emissiveMap',
@@ -498,6 +504,17 @@ export function validateMaterialOptions(
       min: 0,
       max: 10,
     }),
+    heightMap: readTexture(record.heightMap, `${path}.heightMap`),
+    parallaxScale: readNumber(record.parallaxScale, `${path}.parallaxScale`, {
+      fallback: base.parallaxScale,
+      min: 0,
+      max: 0.25,
+    }),
+    envMapIntensity: readNumber(record.envMapIntensity, `${path}.envMapIntensity`, {
+      fallback: base.envMapIntensity,
+      min: 0,
+      max: 20,
+    }),
     roughnessMap: readTexture(record.roughnessMap, `${path}.roughnessMap`),
     metalnessMap: readTexture(record.metalnessMap, `${path}.metalnessMap`),
     emissiveMap: readTexture(record.emissiveMap, `${path}.emissiveMap`),
@@ -631,6 +648,8 @@ export function materialOptionsFromResolved(resolved: ResolvedMaterialOptions): 
     side: resolved.side,
     normalScale: [resolved.normalScale[0], resolved.normalScale[1]],
     bumpScale: resolved.bumpScale,
+    parallaxScale: resolved.parallaxScale,
+    envMapIntensity: resolved.envMapIntensity,
     displacementScale: resolved.displacementScale,
     displacementBias: resolved.displacementBias,
     aoMapIntensity: resolved.aoMapIntensity,
@@ -688,6 +707,9 @@ export function serializeMaterialOptions(options: ResolvedMaterialOptions): stri
     normalScale: options.normalScale,
     bumpMap: textureId(options.bumpMap),
     bumpScale: options.bumpScale,
+    heightMap: textureId(options.heightMap),
+    parallaxScale: options.parallaxScale,
+    envMapIntensity: options.envMapIntensity,
     roughnessMap: textureId(options.roughnessMap),
     metalnessMap: textureId(options.metalnessMap),
     emissiveMap: textureId(options.emissiveMap),

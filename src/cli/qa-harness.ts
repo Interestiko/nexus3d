@@ -942,7 +942,7 @@ const BACKEND_TESTS: Readonly<Record<string, (ctx: TestContext) => Promise<TestO
       assert(snapshot.lighting.environmentPresets.length > 0, 'Environment presets are empty.');
       assert(snapshot.lighting.shadowMapSize.min > 0 && snapshot.lighting.shadowMapSize.max >= snapshot.lighting.shadowMapSize.min, 'Shadow map size range is invalid.');
       const effectNames = snapshot.postProcessing.effects.map((effect) => effect.name);
-      const expectedEffects = ['ao', 'ssr', 'gi', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'];
+      const expectedEffects = ['ao', 'ssr', 'gi', 'contactShadows', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'];
       for (const name of expectedEffects) {
         assert(effectNames.includes(name as (typeof effectNames)[number]), `Effect ${name} is missing from capabilities.`);
       }

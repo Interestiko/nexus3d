@@ -196,7 +196,7 @@ Effects are off by default. Passing an options object enables the effect unless 
 // docs/examples/pipeline.ts excerpt lines 136-140
     frames: 4,
     warmup: 2,
-    effects: ['ao', 'ssr', 'gi', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'],
+    effects: ['ao', 'ssr', 'gi', 'contactShadows', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'],
   };
   const report: EffectCostReport = await pipeline.measureCost(measureOptions);
 ```

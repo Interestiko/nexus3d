@@ -51,7 +51,7 @@
         "webgpu",
         "webgl2"
       ],
-      "exportCount": 434
+      "exportCount": 450
     },
     {
       "name": "nexus3d/physics",
@@ -6902,6 +6902,162 @@
       "type": "string | number"
     },
     {
+      "name": "ContactShadowsOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Screen-space contact shadow settings.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/pipeline/types.ts",
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Enable or disable contact shadows. Defaults to true when an options object is passed.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Contact shadow darkness multiplier. Range 0 to 2. Default: 0.65.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxDistance",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Maximum ray distance toward the directional light in world units. Range 0.05 to 10. Default: 0.5.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "thickness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Depth difference allowed as an occluder in world units. Range 0.01 to 2. Default: 0.25.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "steps",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Ray-march sample count. Integer from 4 to 24. Default: 8.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fallback",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Skip the contact shadow pass and keep the image unchanged. Default: false.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ContactShadowsState",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Contact shadow state returned by PipelineApi.snapshot.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/pipeline/types.ts",
+      "extends": [
+        "ResolvedContactShadowsOptions",
+        "EffectRuntimeState"
+      ],
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True when contact shadows are enabled.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Contact shadow darkness multiplier, 0 to 2. Default: 0.65.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxDistance",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Maximum ray distance in world units, 0.05 to 10. Default: 0.5.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "thickness",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Depth difference allowed as an occluder, 0.01 to 2. Default: 0.25.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "steps",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Ray-march sample count, integer from 4 to 24. Default: 8.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fallback",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": false,
+          "optional": false,
+          "summary": "True when the disabled fallback is requested.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "fallbackActive",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the fallback implementation is active, either by request or automatically.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "CreatureOptions",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -8007,6 +8163,16 @@
           "experimental": false
         },
         {
+          "name": "shadowRadius",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow edge blur radius. Range 0 to 16. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "name",
           "kind": "property",
           "type": "string | undefined",
@@ -8410,7 +8576,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/pipeline/types.ts",
-      "type": "'ao' | 'ssr' | 'gi' | 'fog' | 'bloom' | 'dof' | 'colorGrading' | 'antiAliasing' | 'particles'"
+      "type": "'ao' | 'ssr' | 'gi' | 'contactShadows' | 'fog' | 'bloom' | 'dof' | 'colorGrading' | 'antiAliasing' | 'particles'"
     },
     {
       "name": "EnvironmentBuildOptions",
@@ -9964,6 +10130,200 @@
       ]
     },
     {
+      "name": "ImportedAnimationEvent",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One animation event bound to a normalized clip phase.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "clip",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Clip name from the imported asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Event name delivered to listeners.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "normalizedTime",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Normalized clip phase in the closed range 0 to 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "payload",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": true,
+          "optional": true,
+          "summary": "Optional payload value.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedAnimationEventCallback",
+      "kind": "type",
+      "entryPoint": "nexus3d",
+      "summary": "Listener called when clip playback crosses an animation event phase.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "type": "(event: ImportedAnimationEvent) => void"
+    },
+    {
+      "name": "ImportedBlendTreeEntry",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One threshold entry of a one-dimensional imported character blend tree.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "clip",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Clip name from the imported asset.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "threshold",
+          "kind": "property",
+          "type": "number",
+          "readonly": false,
+          "optional": false,
+          "summary": "Parameter threshold for this clip. Entries must use strictly ascending thresholds.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedBlendTreeOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `setBlendTree()` on an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "parameter",
+          "kind": "property",
+          "type": "string | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Name of the scalar blend parameter. Default: `'speed'`.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "value",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Initial parameter value. Range -1000 to 1000. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "entries",
+          "kind": "property",
+          "type": "readonly ImportedBlendTreeEntry[]",
+          "readonly": false,
+          "optional": false,
+          "summary": "Ordered threshold entries. Clips blend linearly between adjacent thresholds with synchronized normalized time.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "speed",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Playback speed multiplier. Range 0 to 100. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedBlendTreeSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only snapshot of an active imported character blend tree.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "parameter",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Blend parameter name.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "value",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current parameter value.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "entries",
+          "kind": "property",
+          "type": "readonly ImportedBlendTreeEntry[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Configured threshold entries.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weights",
+          "kind": "property",
+          "type": "Readonly<Record<string, number>>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current clip weights keyed by clip name.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
       "name": "ImportedCharacterLayerSnapshot",
       "kind": "interface",
       "entryPoint": "nexus3d",
@@ -10261,6 +10621,46 @@
           "readonly": true,
           "optional": false,
           "summary": "Morph targets and their current weights.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "blendTree",
+          "kind": "property",
+          "type": "ImportedBlendTreeSnapshot | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active blend tree snapshot, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "animationEvents",
+          "kind": "property",
+          "type": "readonly ImportedAnimationEvent[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Configured clip animation events.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "footPlacement",
+          "kind": "property",
+          "type": "ImportedFootPlacementSnapshot | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Foot placement snapshot, or null.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "secondaryMotion",
+          "kind": "property",
+          "type": "ImportedSecondaryMotionSnapshot | null",
+          "readonly": true,
+          "optional": false,
+          "summary": "Secondary motion snapshot, or null.",
           "deprecated": false,
           "experimental": false
         },
@@ -10596,6 +10996,412 @@
           "readonly": false,
           "optional": true,
           "summary": "Play the clip as an additive overlay. Default: false.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedFootPlacementOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for foot placement on an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Enable foot placement. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "feet",
+          "kind": "property",
+          "type": "readonly string[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Explicit foot or ankle bone names. When omitted, bones whose names contain `foot` or `ankle` are used.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "groundHeight",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Ground height in character-local units. Range -1000 to 1000. Default: 0.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxStep",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Maximum lift applied to each foot in character-local units. Range 0 to 5. Default: 0.5.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Blend weight. Range 0 to 1. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedFootPlacementSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only snapshot of imported character foot placement.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when foot placement is active.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "feet",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Foot bone names used for grounding.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "groundHeight",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Ground height in character-local units.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxStep",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Maximum lift in character-local units.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Blend weight.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedSecondaryMotionChain",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "One procedural spring bone chain definition.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "bone",
+          "kind": "property",
+          "type": "string",
+          "readonly": false,
+          "optional": false,
+          "summary": "Bone name at the chain base.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "chainLength",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Number of child bones down the chain to sway. Range 1 to 8. Default: 2.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "stiffness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Spring stiffness from 0 to 1. Default: 0.35.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "damping",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Spring damping from 0 to 1. Default: 0.2.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxAngle",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Maximum sway angle in degrees. Range 0 to 90. Default: 20.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Sway influence scale from 0 to 1. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedSecondaryMotionChainSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only snapshot of one secondary motion chain.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "bone",
+          "kind": "property",
+          "type": "string",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bone name at the chain base.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "bones",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Bone names in the swaying chain, base first.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "angleX",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current sway angle around the local X axis in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "angleZ",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current sway angle around the local Z axis in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "maxAngle",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Maximum sway angle in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "weight",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Sway influence scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "stiffness",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Effective stiffness.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "damping",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Effective damping.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedSecondaryMotionOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `setSecondaryMotion()` on an imported character.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Enable procedural secondary motion. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "chains",
+          "kind": "property",
+          "type": "readonly ImportedSecondaryMotionChain[] | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Explicit bone chains. When omitted, bones whose names contain hair, cape, cloth, tail, skirt, ear, cable, chain, plume, tentacle, feather, or scarf start chains automatically.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "stiffness",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Global stiffness multiplier from 0 to 1. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "damping",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Global damping multiplier from 0 to 1. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Global motion scale from 0 to 5. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "gravity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Gravity droop in degrees at the chain tip. Range 0 to 45. Default: 6.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "ImportedSecondaryMotionSnapshot",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Read-only snapshot of imported character secondary motion.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/characters/types.ts",
+      "members": [
+        {
+          "name": "enabled",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when secondary motion is active.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "intensity",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Global motion scale.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "gravity",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Gravity droop in degrees.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "chains",
+          "kind": "property",
+          "type": "readonly ImportedSecondaryMotionChainSnapshot[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Active sway chains.",
           "deprecated": false,
           "experimental": false
         }
@@ -11048,6 +11854,16 @@
           "experimental": false
         },
         {
+          "name": "parallaxScale",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Parallax offset strength for the generated height map. Range 0 to 0.25. Default: 0.02. Use 0 to disable.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "variant",
           "kind": "property",
           "type": "string | undefined",
@@ -11167,6 +11983,88 @@
       "experimental": false,
       "source": "src/scene/types.ts",
       "type": "LightOptions['type']"
+    },
+    {
+      "name": "LightingPresetApplyOptions",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Options for `applyLightingPreset()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "members": [
+        {
+          "name": "replaceLights",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Remove existing scene lights before adding the preset lights. Default: false.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environment",
+          "kind": "property",
+          "type": "boolean | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Apply the preset environment settings to the scene. Default: true.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
+    },
+    {
+      "name": "LightingPresetApplyReport",
+      "kind": "interface",
+      "entryPoint": "nexus3d",
+      "summary": "Result returned by `applyLightingPreset()`.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "members": [
+        {
+          "name": "preset",
+          "kind": "property",
+          "type": "LightingPresetName",
+          "readonly": true,
+          "optional": false,
+          "summary": "Applied preset identifier.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lightsAdded",
+          "kind": "property",
+          "type": "number",
+          "readonly": true,
+          "optional": false,
+          "summary": "Number of lights added to the scene.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "lightNames",
+          "kind": "property",
+          "type": "readonly string[]",
+          "readonly": true,
+          "optional": false,
+          "summary": "Names of the added lights in creation order.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "environmentApplied",
+          "kind": "property",
+          "type": "boolean",
+          "readonly": true,
+          "optional": false,
+          "summary": "True when the preset environment settings were applied.",
+          "deprecated": false,
+          "experimental": false
+        }
+      ]
     },
     {
       "name": "LightingPresetInfo",
@@ -12033,6 +12931,16 @@
           "experimental": false
         },
         {
+          "name": "envMapIntensity",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Environment lighting intensity multiplier for this material. Range 0 to 20. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "emissive",
           "kind": "property",
           "type": "ColorInput | undefined",
@@ -12149,6 +13057,26 @@
           "readonly": false,
           "optional": true,
           "summary": "Bump map depth multiplier. Range 0 to 10. Default: 1.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "heightMap",
+          "kind": "property",
+          "type": "NexusTexture | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Linear height map used for parallax UV offset. Reads the red channel. Sampled as linear data.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "parallaxScale",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Parallax offset strength when `heightMap` is set. Range 0 to 0.25. Default: 0.02. A value of 0 disables the offset.",
           "deprecated": false,
           "experimental": false
         },
@@ -12989,7 +13917,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/modeling/types.ts",
-      "type": "'table' | 'desk' | 'chair' | 'cabinet' | 'door' | 'shelf' | 'bed' | 'workbench' | 'lab-bench' | 'machine' | 'server-rack' | 'console' | 'crate' | 'pipe-run'"
+      "type": "'table' | 'desk' | 'chair' | 'cabinet' | 'door' | 'shelf' | 'bed' | 'workbench' | 'lab-bench' | 'machine' | 'server-rack' | 'console' | 'crate' | 'pipe-run' | 'window' | 'vehicle' | 'electronics'"
     },
     {
       "name": "ModelPresetCategory",
@@ -12999,7 +13927,7 @@
       "deprecated": false,
       "experimental": false,
       "source": "src/modeling/types.ts",
-      "type": "'furniture' | 'industrial' | 'electronics' | 'laboratory' | 'architecture' | 'storage'"
+      "type": "'furniture' | 'industrial' | 'electronics' | 'laboratory' | 'architecture' | 'storage' | 'vehicle'"
     },
     {
       "name": "ModelPresetInfo",
@@ -16655,6 +17583,138 @@
           ]
         },
         {
+          "name": "setBlendTree",
+          "kind": "method",
+          "summary": "Installs or clears a one-dimensional threshold blend tree driven by a scalar parameter.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "ImportedBlendTreeOptions | null",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setBlendParameter",
+          "kind": "method",
+          "summary": "Sets the scalar blend parameter and updates blend weights and synchronized clip times.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": "number",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setAnimationEvents",
+          "kind": "method",
+          "summary": "Replaces clip animation events. Events fire when playback crosses their normalized phase during update().",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "events",
+                  "type": "readonly ImportedAnimationEvent[]",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "onAnimationEvent",
+          "kind": "method",
+          "summary": "Registers an animation event listener, or clears it with null.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "callback",
+                  "type": "ImportedAnimationEventCallback | null",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setFootPlacement",
+          "kind": "method",
+          "summary": "Enables, updates, or clears foot placement with two-bone leg IK on foot or ankle bones.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "ImportedFootPlacementOptions | null",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
+          "name": "setSecondaryMotion",
+          "kind": "method",
+          "summary": "Enables, updates, or clears procedural spring sway chains.",
+          "deprecated": false,
+          "experimental": false,
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": "ImportedSecondaryMotionOptions | null",
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "returns": {
+                "type": "NexusImportedCharacter"
+              }
+            }
+          ]
+        },
+        {
           "name": "setLookAt",
           "kind": "method",
           "summary": "Aims a bone at a character-local target, or clears look-at with null.",
@@ -19895,6 +20955,16 @@
           "experimental": false
         },
         {
+          "name": "heightMap",
+          "kind": "property",
+          "type": "NexusTexture",
+          "readonly": true,
+          "optional": false,
+          "summary": "Height map, read from the red channel and sampled as linear data.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "layers",
           "kind": "property",
           "type": "readonly SurfaceLayerType[]",
@@ -19917,7 +20987,7 @@
         {
           "name": "dispose",
           "kind": "method",
-          "summary": "Disposes all five map handles owned by this surface. Safe to call more than once.",
+          "summary": "Disposes all six map handles owned by this surface. Safe to call more than once.",
           "deprecated": false,
           "experimental": false,
           "signatures": [
@@ -23167,6 +24237,16 @@
           "experimental": false
         },
         {
+          "name": "contactShadows",
+          "kind": "property",
+          "type": "boolean | ContactShadowsOptions | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Contact shadow toggle or settings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
           "name": "fog",
           "kind": "property",
           "type": "boolean | VolumetricFogOptions | undefined",
@@ -23250,7 +24330,7 @@
         {
           "name": "effects",
           "kind": "property",
-          "type": "readonly (\"antiAliasing\" | \"ao\" | \"bloom\" | \"colorGrading\" | \"dof\" | \"fog\" | \"gi\" | \"ssr\")[]",
+          "type": "readonly (\"antiAliasing\" | \"ao\" | \"bloom\" | \"colorGrading\" | \"contactShadows\" | \"dof\" | \"fog\" | \"gi\" | \"ssr\")[]",
           "readonly": true,
           "optional": false,
           "summary": "Names of enabled pipeline effects in render order.",
@@ -23304,6 +24384,16 @@
           "readonly": true,
           "optional": false,
           "summary": "Current screen-space GI settings.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "contactShadows",
+          "kind": "property",
+          "type": "Readonly<ContactShadowsState>",
+          "readonly": true,
+          "optional": false,
+          "summary": "Current contact shadow settings.",
           "deprecated": false,
           "experimental": false
         },
@@ -23448,6 +24538,16 @@
           "readonly": false,
           "optional": true,
           "summary": "Shadow normal bias. Range 0 to 1. Default: 0.02.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowRadius",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow edge blur radius. Range 0 to 16. Default: 1.",
           "deprecated": false,
           "experimental": false
         },
@@ -26956,6 +28056,16 @@
           "summary": "Shadow normal bias.",
           "deprecated": false,
           "experimental": false
+        },
+        {
+          "name": "shadowRadius",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow edge blur radius.",
+          "deprecated": false,
+          "experimental": false
         }
       ]
     },
@@ -29691,6 +30801,16 @@
           "readonly": false,
           "optional": true,
           "summary": "Shadow normal bias. Range 0 to 1. Default: 0.02.",
+          "deprecated": false,
+          "experimental": false
+        },
+        {
+          "name": "shadowRadius",
+          "kind": "property",
+          "type": "number | undefined",
+          "readonly": false,
+          "optional": true,
+          "summary": "Shadow edge blur radius. Range 0 to 16. Default: 1.",
           "deprecated": false,
           "experimental": false
         },
@@ -32820,6 +33940,42 @@
       "experimental": false,
       "source": "src/world/types.ts",
       "type": "'low' | 'medium' | 'high'"
+    },
+    {
+      "name": "applyLightingPreset",
+      "kind": "function",
+      "entryPoint": "nexus3d",
+      "summary": "Applies a lighting preset to a scene handle by adding its lights and optionally setting the environment. Existing lights stay unless `replaceLights` is true. The scene keeps ownership of every added light.",
+      "deprecated": false,
+      "experimental": false,
+      "source": "src/lighting/presets.ts",
+      "signatures": [
+        {
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "NexusScene",
+              "optional": false,
+              "rest": false
+            },
+            {
+              "name": "preset",
+              "type": "LightingPresetName",
+              "optional": false,
+              "rest": false
+            },
+            {
+              "name": "options",
+              "type": "LightingPresetApplyOptions",
+              "optional": true,
+              "rest": false
+            }
+          ],
+          "returns": {
+            "type": "LightingPresetApplyReport"
+          }
+        }
+      ]
     },
     {
       "name": "createNexus",

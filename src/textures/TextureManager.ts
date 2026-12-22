@@ -89,6 +89,7 @@ export class TextureManager implements TextureManagerApi {
       roughnessMap: make('roughness', data.roughness),
       metalnessMap: make('metalness', data.metalness),
       aoMap: make('ao', data.ao),
+      heightMap: make('height', data.heightData),
     });
     this.surfaces.push(surface);
     return surface;

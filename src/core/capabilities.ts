@@ -196,6 +196,11 @@ const EFFECT_DEFINITIONS: readonly {
       'Screen-space GI; the fallback keeps environment lighting and other effects. On WebGPU the primary path requires the rg11b10ufloat-renderable feature.',
   },
   {
+    name: 'contactShadows',
+    status: 'conditional',
+    detail: 'Screen-space contact shadows along the first directional light; the fallback skips the pass.',
+  },
+  {
     name: 'fog',
     status: 'conditional',
     detail: 'Volumetric fog with a single-tap analytic fog fallback.',
@@ -310,6 +315,11 @@ function effectRuntimeState(
       return { enabled: state.ssr.enabled, fallbackActive: state.ssr.fallbackActive };
     case 'gi':
       return { enabled: state.gi.enabled, fallbackActive: state.gi.fallbackActive };
+    case 'contactShadows':
+      return {
+        enabled: state.contactShadows.enabled,
+        fallbackActive: state.contactShadows.fallbackActive,
+      };
     case 'fog':
       return { enabled: state.fog.enabled, fallbackActive: state.fog.fallbackActive };
     case 'bloom':

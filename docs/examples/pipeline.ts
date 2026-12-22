@@ -8,6 +8,8 @@ import type {
   BloomState,
   ColorGradingOptions,
   ColorGradingState,
+  ContactShadowsOptions,
+  ContactShadowsState,
   DepthOfFieldOptions,
   DepthOfFieldState,
   EffectCost,
@@ -61,6 +63,14 @@ export async function configurePipeline(nx: Nexus): Promise<EffectCostReport> {
     resolutionScale: 0.5,
     fallback: false,
   };
+  const contactShadows: ContactShadowsOptions = {
+    enabled: true,
+    intensity: 0.65,
+    maxDistance: 0.5,
+    thickness: 0.25,
+    steps: 8,
+    fallback: false,
+  };
   const fog: VolumetricFogOptions = {
     enabled: true,
     density: 0.06,
@@ -97,6 +107,7 @@ export async function configurePipeline(nx: Nexus): Promise<EffectCostReport> {
     ao,
     ssr,
     gi,
+    contactShadows,
     fog,
     dof,
     colorGrading,
@@ -111,6 +122,7 @@ export async function configurePipeline(nx: Nexus): Promise<EffectCostReport> {
   const aoState: Readonly<AmbientOcclusionState> = state.ao;
   const ssrState: Readonly<ScreenSpaceReflectionState> = state.ssr;
   const giState: Readonly<GlobalIlluminationState> = state.gi;
+  const contactState: Readonly<ContactShadowsState> = state.contactShadows;
   const fogState: Readonly<VolumetricFogState> = state.fog;
   const dofState: Readonly<DepthOfFieldState> = state.dof;
   const gradingState: Readonly<ColorGradingState> = state.colorGrading;
@@ -126,6 +138,7 @@ export async function configurePipeline(nx: Nexus): Promise<EffectCostReport> {
     aoState.fallbackActive,
     ssrState.fallbackActive,
     giState.fallbackActive,
+    contactState.enabled,
     fogState.fallbackActive,
     dofState.fallbackActive,
     gradingState.fallbackActive,
@@ -135,7 +148,7 @@ export async function configurePipeline(nx: Nexus): Promise<EffectCostReport> {
   const measureOptions: MeasureCostOptions = {
     frames: 4,
     warmup: 2,
-    effects: ['ao', 'ssr', 'gi', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'],
+    effects: ['ao', 'ssr', 'gi', 'contactShadows', 'fog', 'bloom', 'dof', 'colorGrading', 'antiAliasing', 'particles'],
   };
   const report: EffectCostReport = await pipeline.measureCost(measureOptions);
   console.log(report.backend, report.method, report.frames);

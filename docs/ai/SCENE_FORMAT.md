@@ -65,7 +65,7 @@ Tone mapping and pipeline settings belong to the **engine**, not one scene. Dese
 
 - Built-in materials store complete option records in `resources.materials` and are recreated through the material library.
 - Custom materials store only `kind`, `type`, and `name`. Their shader internals, uniforms, and GPU state are not stored. Validation reports `custom-material-external` for each custom material when no handle map is supplied, and `missing-external-material` for an object that references one unless `SceneValidateOptions.materials` or `SceneDeserializeOptions.materials` supplies a live handle keyed by document material id. A disposed handle reports `disposed-resource`.
-- The 21 built-in material texture slots are `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, `thicknessMap`, `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularIntensityMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, and `bumpMap`. Unknown slot names are rejected.
+- The 22 built-in material texture slots are `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `emissiveMap`, `displacementMap`, `aoMap`, `alphaMap`, `transmissionMap`, `thicknessMap`, `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `sheenColorMap`, `sheenRoughnessMap`, `specularIntensityMap`, `specularColorMap`, `iridescenceMap`, `iridescenceThicknessMap`, `anisotropyMap`, `bumpMap`, and `heightMap`. Unknown slot names are rejected. Built-in material options also store `parallaxScale` (`0` to `0.25`, default `0.02`) and `envMapIntensity` (`0` to `20`, default `1`).
 
 ### Assets
 
@@ -83,11 +83,11 @@ Every light entry has the base fields `id`, `name`, `type`, and `intensity`. Add
 | --- | --- |
 | `ambient` | `color` |
 | `hemisphere` | `skyColor`, `groundColor` |
-| `directional` | `color`, `position`, `target`, `castShadow`, `shadowMapSize`, `shadowCameraSize`, `shadowNear`, `shadowFar`, `shadowBias`, `shadowNormalBias` |
-| `point` | `color`, `position`, `distance`, `decay`, `castShadow`, `shadowMapSize`, `shadowBias`, `shadowNormalBias` |
-| `spot` | `color`, `position`, `target`, `angle`, `penumbra`, `distance`, `decay`, `castShadow`, `shadowMapSize`, `shadowNear`, `shadowFar`, `shadowBias`, `shadowNormalBias` |
+| `directional` | `color`, `position`, `target`, `castShadow`, `shadowMapSize`, `shadowCameraSize`, `shadowNear`, `shadowFar`, `shadowBias`, `shadowNormalBias`, `shadowRadius` |
+| `point` | `color`, `position`, `distance`, `decay`, `castShadow`, `shadowMapSize`, `shadowBias`, `shadowNormalBias`, `shadowRadius` |
+| `spot` | `color`, `position`, `target`, `angle`, `penumbra`, `distance`, `decay`, `castShadow`, `shadowMapSize`, `shadowNear`, `shadowFar`, `shadowBias`, `shadowNormalBias`, `shadowRadius` |
 
-`angle` is the spot cone half-angle in degrees; `decay` is the falloff exponent. `shadowCameraSize` applies to directional lights. The default light intensity is `1`.
+`angle` is the spot cone half-angle in degrees; `decay` is the falloff exponent. `shadowCameraSize` applies to directional lights. `shadowRadius` (`0` to `16`, default `1`) is the shadow edge blur radius. The default light intensity is `1`.
 
 ## Objects
 

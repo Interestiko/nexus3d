@@ -102,10 +102,12 @@ export interface NexusSurface {
   readonly metalnessMap: NexusTexture;
   /** Ambient occlusion map, read from the red channel. */
   readonly aoMap: NexusTexture;
+  /** Height map, read from the red channel and sampled as linear data. */
+  readonly heightMap: NexusTexture;
   /** Layer kinds baked into this surface. */
   readonly layers: readonly SurfaceLayerType[];
   /** True after disposal. */
   readonly disposed: boolean;
-  /** Disposes all five map handles owned by this surface. Safe to call more than once. */
+  /** Disposes all six map handles owned by this surface. Safe to call more than once. */
   dispose(): void;
 }

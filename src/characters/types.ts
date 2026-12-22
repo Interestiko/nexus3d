@@ -370,6 +370,145 @@ export interface ImportedClipPlayOptions {
   additive?: boolean;
 }
 
+/** One threshold entry of a one-dimensional imported character blend tree. */
+export interface ImportedBlendTreeEntry {
+  /** Clip name from the imported asset. */
+  clip: string;
+  /** Parameter threshold for this clip. Entries must use strictly ascending thresholds. */
+  threshold: number;
+}
+
+/** Options for `setBlendTree()` on an imported character. */
+export interface ImportedBlendTreeOptions {
+  /** Name of the scalar blend parameter. Default: `'speed'`. */
+  parameter?: string;
+  /** Initial parameter value. Range -1000 to 1000. Default: 0. */
+  value?: number;
+  /** Ordered threshold entries. Clips blend linearly between adjacent thresholds with synchronized normalized time. */
+  entries: readonly ImportedBlendTreeEntry[];
+  /** Playback speed multiplier. Range 0 to 100. Default: 1. */
+  speed?: number;
+}
+
+/** Read-only snapshot of an active imported character blend tree. */
+export interface ImportedBlendTreeSnapshot {
+  /** Blend parameter name. */
+  readonly parameter: string;
+  /** Current parameter value. */
+  readonly value: number;
+  /** Configured threshold entries. */
+  readonly entries: readonly ImportedBlendTreeEntry[];
+  /** Current clip weights keyed by clip name. */
+  readonly weights: Readonly<Record<string, number>>;
+}
+
+/** One animation event bound to a normalized clip phase. */
+export interface ImportedAnimationEvent {
+  /** Clip name from the imported asset. */
+  readonly clip: string;
+  /** Event name delivered to listeners. */
+  readonly name: string;
+  /** Normalized clip phase in the closed range 0 to 1. */
+  readonly normalizedTime: number;
+  /** Optional payload value. */
+  readonly payload?: string;
+}
+
+/** Listener called when clip playback crosses an animation event phase. */
+export type ImportedAnimationEventCallback = (event: ImportedAnimationEvent) => void;
+
+/** Options for foot placement on an imported character. */
+export interface ImportedFootPlacementOptions {
+  /** Enable foot placement. Default: true. */
+  enabled?: boolean;
+  /** Explicit foot or ankle bone names. When omitted, bones whose names contain `foot` or `ankle` are used. */
+  feet?: readonly string[];
+  /** Ground height in character-local units. Range -1000 to 1000. Default: 0. */
+  groundHeight?: number;
+  /** Maximum lift applied to each foot in character-local units. Range 0 to 5. Default: 0.5. */
+  maxStep?: number;
+  /** Blend weight. Range 0 to 1. Default: 1. */
+  weight?: number;
+}
+
+/** Read-only snapshot of imported character foot placement. */
+export interface ImportedFootPlacementSnapshot {
+  /** True when foot placement is active. */
+  readonly enabled: boolean;
+  /** Foot bone names used for grounding. */
+  readonly feet: readonly string[];
+  /** Ground height in character-local units. */
+  readonly groundHeight: number;
+  /** Maximum lift in character-local units. */
+  readonly maxStep: number;
+  /** Blend weight. */
+  readonly weight: number;
+}
+
+/** One procedural spring bone chain definition. */
+export interface ImportedSecondaryMotionChain {
+  /** Bone name at the chain base. */
+  bone: string;
+  /** Number of child bones down the chain to sway. Range 1 to 8. Default: 2. */
+  chainLength?: number;
+  /** Spring stiffness from 0 to 1. Default: 0.35. */
+  stiffness?: number;
+  /** Spring damping from 0 to 1. Default: 0.2. */
+  damping?: number;
+  /** Maximum sway angle in degrees. Range 0 to 90. Default: 20. */
+  maxAngle?: number;
+  /** Sway influence scale from 0 to 1. Default: 1. */
+  weight?: number;
+}
+
+/** Options for `setSecondaryMotion()` on an imported character. */
+export interface ImportedSecondaryMotionOptions {
+  /** Enable procedural secondary motion. Default: true. */
+  enabled?: boolean;
+  /** Explicit bone chains. When omitted, bones whose names contain hair, cape, cloth, tail, skirt, ear, cable, chain, plume, tentacle, feather, or scarf start chains automatically. */
+  chains?: readonly ImportedSecondaryMotionChain[];
+  /** Global stiffness multiplier from 0 to 1. Default: 1. */
+  stiffness?: number;
+  /** Global damping multiplier from 0 to 1. Default: 1. */
+  damping?: number;
+  /** Global motion scale from 0 to 5. Default: 1. */
+  intensity?: number;
+  /** Gravity droop in degrees at the chain tip. Range 0 to 45. Default: 6. */
+  gravity?: number;
+}
+
+/** Read-only snapshot of one secondary motion chain. */
+export interface ImportedSecondaryMotionChainSnapshot {
+  /** Bone name at the chain base. */
+  readonly bone: string;
+  /** Bone names in the swaying chain, base first. */
+  readonly bones: readonly string[];
+  /** Current sway angle around the local X axis in degrees. */
+  readonly angleX: number;
+  /** Current sway angle around the local Z axis in degrees. */
+  readonly angleZ: number;
+  /** Maximum sway angle in degrees. */
+  readonly maxAngle: number;
+  /** Sway influence scale. */
+  readonly weight: number;
+  /** Effective stiffness. */
+  readonly stiffness: number;
+  /** Effective damping. */
+  readonly damping: number;
+}
+
+/** Read-only snapshot of imported character secondary motion. */
+export interface ImportedSecondaryMotionSnapshot {
+  /** True when secondary motion is active. */
+  readonly enabled: boolean;
+  /** Global motion scale. */
+  readonly intensity: number;
+  /** Gravity droop in degrees. */
+  readonly gravity: number;
+  /** Active sway chains. */
+  readonly chains: readonly ImportedSecondaryMotionChainSnapshot[];
+}
+
 /** One state of an imported character animation state machine. */
 export interface ImportedCharacterStateDefinition {
   /** Clip name from the imported asset. */
@@ -474,6 +613,14 @@ export interface ImportedCharacterSnapshot {
   readonly rootMotionBone: string | null;
   /** Morph targets and their current weights. */
   readonly morphTargets: readonly AssetMorphTargetInfo[];
+  /** Active blend tree snapshot, or null. */
+  readonly blendTree: ImportedBlendTreeSnapshot | null;
+  /** Configured clip animation events. */
+  readonly animationEvents: readonly ImportedAnimationEvent[];
+  /** Foot placement snapshot, or null. */
+  readonly footPlacement: ImportedFootPlacementSnapshot | null;
+  /** Secondary motion snapshot, or null. */
+  readonly secondaryMotion: ImportedSecondaryMotionSnapshot | null;
   /** Root position in scene space. */
   readonly position: Vec3;
   /** Root rotation in degrees. */
@@ -522,6 +669,18 @@ export interface NexusImportedCharacter {
   setState(state: string): this;
   /** Fires a named transition trigger and returns the destination state, or null. */
   trigger(trigger: string): string | null;
+  /** Installs or clears a one-dimensional threshold blend tree driven by a scalar parameter. */
+  setBlendTree(options: ImportedBlendTreeOptions | null): this;
+  /** Sets the scalar blend parameter and updates blend weights and synchronized clip times. */
+  setBlendParameter(value: number): this;
+  /** Replaces clip animation events. Events fire when playback crosses their normalized phase during update(). */
+  setAnimationEvents(events: readonly ImportedAnimationEvent[]): this;
+  /** Registers an animation event listener, or clears it with null. */
+  onAnimationEvent(callback: ImportedAnimationEventCallback | null): this;
+  /** Enables, updates, or clears foot placement with two-bone leg IK on foot or ankle bones. */
+  setFootPlacement(options: ImportedFootPlacementOptions | null): this;
+  /** Enables, updates, or clears procedural spring sway chains. */
+  setSecondaryMotion(options: ImportedSecondaryMotionOptions | null): this;
   /** Aims a bone at a character-local target, or clears look-at with null. */
   setLookAt(target: Vec3 | null, options?: CharacterLookAtOptions): this;
   /** Replaces the active two-bone IK target list. */

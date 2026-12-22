@@ -245,7 +245,15 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
     base: { type: 'physical', metalness: 0.85, clearcoat: 0.25 },
   };
   const paletteMaterial = nx.materials.createLayered(layeredOptions);
-  const palette: ModelMaterialPalette = { accent: paletteMaterial };
+  const parallaxMaterial = nx.materials.create({
+    name: 'Parallax surface steel',
+    heightMap: surface.heightMap,
+    parallaxScale: 0.03,
+    envMapIntensity: 1,
+    metalness: 0.8,
+    roughness: 0.35,
+  });
+  const palette: ModelMaterialPalette = { accent: paletteMaterial, metal: parallaxMaterial };
 
   // Detailed custom model with reusable mechanical details.
   const builderOptions: ModelBuilderOptions = { name: 'Service pedestal', quality: 'high', palette };
@@ -304,6 +312,12 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
   };
   const desk: NexusModel = nx.modeling.build('desk', presetOptions);
   const deskInstance: NexusModelInstance = desk.instantiate({ scene, position: [1.5, 0, -1.2], rotation: [0, -18, 0] });
+  const windowModel: NexusModel = nx.modeling.build('window', { variant: 'sliding', quality: 'high', palette });
+  const windowInstance: NexusModelInstance = windowModel.instantiate({ scene, position: [-3.2, 0, -2.4] });
+  const vehicleModel: NexusModel = nx.modeling.build('vehicle', { variant: 'van', quality: 'standard', palette });
+  const electronicsModel: NexusModel = nx.modeling.build('electronics', { variant: 'workstation', quality: 'high', palette });
+  void vehicleModel;
+  void electronicsModel;
 
   // Projected decal: a printed label or procedural stain that clips onto the target surface.
   const decalDesign: DecalDesign = 'label';
@@ -463,6 +477,7 @@ export async function startFidelityApp(canvas: HTMLCanvasElement | string): Prom
   void animatorSnapshot;
   void characterSnapshot;
   void pedestalInstance;
+  void windowInstance;
 
   nx.start();
   return { report, libraryEntry, generated };

@@ -56,6 +56,7 @@ export class LightHandle implements NexusLight {
         light.shadow.camera.updateProjectionMatrix();
         light.shadow.bias = options.shadowBias;
         light.shadow.normalBias = options.shadowNormalBias;
+        light.shadow.radius = options.shadowRadius;
         this.light = light;
         this.target = new Object3D();
         this.target.position.set(...options.target);
@@ -73,6 +74,7 @@ export class LightHandle implements NexusLight {
         light.shadow.mapSize.set(options.shadowMapSize, options.shadowMapSize);
         light.shadow.bias = options.shadowBias;
         light.shadow.normalBias = options.shadowNormalBias;
+        light.shadow.radius = options.shadowRadius;
         this.light = light;
         this.target = null;
         break;
@@ -94,6 +96,7 @@ export class LightHandle implements NexusLight {
         light.shadow.camera.updateProjectionMatrix();
         light.shadow.bias = options.shadowBias;
         light.shadow.normalBias = options.shadowNormalBias;
+        light.shadow.radius = options.shadowRadius;
         this.light = light;
         this.target = new Object3D();
         this.target.position.set(...options.target);

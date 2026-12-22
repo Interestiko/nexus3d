@@ -3,6 +3,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshPhysicalMaterial,
+  Vector3,
   type Texture,
 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,9 @@ import type { ResolvedNexusOptions } from '../../src/core/types.js';
 import { MaterialHandle } from '../../src/materials/MaterialHandle.js';
 import { resolvePerformanceOptions } from '../../src/performance/validation.js';
 import { resolvePipelineOptions } from '../../src/pipeline/validation.js';
+import { applyLightingPreset } from '../../src/lighting/presets.js';
+import { PRESET_INFO } from '../../src/modeling/presets.js';
+import type { ModelPreset } from '../../src/modeling/types.js';
 import type { SceneDocument } from '../../src/scene/document.js';
 import { TextureHandle } from '../../src/textures/TextureHandle.js';
 
@@ -20,6 +24,35 @@ const BENCHMARK_GLB = new URL('../../demo/showcase-assets/models/generated/bench
 
 function benchmarkBytes(): Uint8Array {
   return new Uint8Array(readFileSync(BENCHMARK_GLB));
+}
+
+/** Renames glTF nodes in a GLB without touching its binary chunk. */
+function renameGlbNodes(bytes: Uint8Array, renames: Record<string, string>): Uint8Array {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const jsonLength = view.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as {
+    nodes?: { name?: string }[];
+  };
+  for (const node of json.nodes ?? []) {
+    if (node.name !== undefined && renames[node.name] !== undefined) {
+      node.name = renames[node.name];
+    }
+  }
+  const rest = bytes.subarray(20 + jsonLength);
+  const jsonRaw = new TextEncoder().encode(JSON.stringify(json));
+  const jsonPad = (4 - (jsonRaw.byteLength % 4)) % 4;
+  const jsonBytes = new Uint8Array(jsonRaw.byteLength + jsonPad).fill(0x20);
+  jsonBytes.set(jsonRaw);
+  const out = new Uint8Array(20 + jsonBytes.byteLength + rest.byteLength);
+  const outView = new DataView(out.buffer);
+  outView.setUint32(0, 0x46546c67, true);
+  outView.setUint32(4, 2, true);
+  outView.setUint32(8, out.byteLength, true);
+  outView.setUint32(12, jsonBytes.byteLength, true);
+  outView.setUint32(16, 0x4e4f534a, true);
+  out.set(jsonBytes, 20);
+  out.set(rest, 20 + jsonBytes.byteLength);
+  return out;
 }
 
 function makeGlb(json: object, bin = new Uint8Array(4)): Uint8Array {
@@ -283,6 +316,172 @@ describe('professional PBR material pipeline', () => {
   });
 });
 
+describe('height maps, parallax, lighting presets, and contact shadows', () => {
+  it('generates a height map that drives parallax materials and envMapIntensity', async () => {
+    const nx = makeNexus();
+    const surface = nx.textures.createSurface({ type: 'wood', variant: 'oak', width: 32, height: 32, seed: 3 });
+    const heightBytes = textureBytes(surface.heightMap, 'data');
+    expect(heightBytes.length).toBe(32 * 32 * 4);
+    expect(new Set([...heightBytes]).size).toBeGreaterThan(1);
+    expect([...heightBytes].some((value) => value > 0)).toBe(true);
+    const heightNative = (surface.heightMap as TextureHandle).getNativeTexture('data') as Texture;
+    expect(heightNative.image).toBeTruthy();
+
+    const material = nx.materials.create({
+      name: 'Parallax oak',
+      color: '#8a5a32',
+      heightMap: surface.heightMap,
+      parallaxScale: 0.06,
+      envMapIntensity: 0.75,
+      roughness: 0.6,
+    });
+    const native = (material as unknown as MaterialHandle).nativeMaterial as MeshPhysicalMaterial & {
+      isNodeMaterial?: boolean;
+      contextNode?: unknown;
+    };
+    expect(native.isNodeMaterial).toBe(true);
+    expect(native.contextNode).toBeTruthy();
+    expect(native.envMapIntensity).toBeCloseTo(0.75, 5);
+    const layered = nx.materials.createLayered({ surface: 'wood', size: 32, parallaxScale: 0.04, name: 'Layered parallax' });
+    const layeredNative = (layered as unknown as MaterialHandle).nativeMaterial as MeshPhysicalMaterial & {
+      contextNode?: unknown;
+    };
+    expect(layeredNative.contextNode).toBeTruthy();
+    expect(nativeMaterial(layered).map).toBeTruthy();
+    expect(nativeMaterial(layered).envMapIntensity).toBeCloseTo(1, 5);
+    expectCode(
+      () => nx.materials.create({ name: 'Bad parallax', heightMap: surface.heightMap, parallaxScale: 0.9 }),
+      'INVALID_OPTION',
+    );
+    expectCode(
+      () => nx.materials.createLayered({ surface: 'wood', parallaxScale: -1 }),
+      'INVALID_OPTION',
+    );
+    // Procedural height textures survive scene document serialization.
+    const proceduralHeight = nx.textures.create({ type: 'noise', name: 'Serialized height', width: 16, height: 16 });
+    const documentMaterial = nx.materials.create({
+      name: 'Serialized parallax oak',
+      color: '#8a5a32',
+      heightMap: proceduralHeight,
+      parallaxScale: 0.06,
+      envMapIntensity: 0.75,
+    });
+    const scene = nx.scenes.create({ name: 'Height document' });
+    scene.objects.add({ name: 'Oak block', geometry: { type: 'box', width: 1, height: 1, depth: 1 }, material: documentMaterial, position: [0, 0.5, 0] });
+    const document = scene.serialize();
+    const materialDoc = document.resources.materials.find((entry) => entry.name === 'Serialized parallax oak');
+    expect(materialDoc?.textures['heightMap']).toBeDefined();
+    expect(materialDoc?.options?.envMapIntensity).toBeCloseTo(0.75, 5);
+    expect(materialDoc?.options?.parallaxScale).toBeCloseTo(0.06, 5);
+    expect(nx.scenes.validate(document).valid).toBe(true);
+    const restored = await nx.scenes.deserialize(document);
+    expect(
+      restored.serialize().resources.materials.find((entry) => entry.name === 'Serialized parallax oak')?.textures['heightMap'],
+    ).toBeDefined();
+    nx.dispose();
+  });
+
+  it('applies lighting presets with shadow softness and reports results', async () => {
+    const nx = makeNexus();
+    const scene = nx.scenes.create({ name: 'Lighting preset test' });
+    const report = applyLightingPreset(scene, 'studio');
+    expect(report.preset).toBe('studio');
+    expect(report.lightsAdded).toBe(3);
+    expect(report.lightNames).toContain('Key light');
+    expect(report.environmentApplied).toBe(true);
+    expect(scene.lights.list().length).toBe(3);
+    const serialized = scene.serialize();
+    expect(serialized.lights.find((light) => light.name === 'Key light')?.shadowRadius).toBe(4);
+    expect(serialized.environment?.preset).toBe('studio');
+
+    const added = scene.lights.add({ type: 'point', name: 'Soft bulb', position: [0, 2, 0], intensity: 2, shadowRadius: 5 });
+    expect(added.name).toBe('Soft bulb');
+    expect(scene.serialize().lights.find((light) => light.name === 'Soft bulb')?.shadowRadius).toBe(5);
+    expectCode(() => scene.lights.add({ type: 'spot', name: 'Bad soft', shadowRadius: 99 }), 'INVALID_OPTION');
+
+    const replaced = applyLightingPreset(scene, 'night', { replaceLights: true, environment: false });
+    expect(replaced.lightsAdded).toBe(2);
+    expect(replaced.environmentApplied).toBe(false);
+    expect(scene.lights.list().length).toBe(2);
+    expectCode(() => applyLightingPreset(scene, 'unknown' as never), 'INVALID_OPTION');
+    scene.dispose();
+    expectCode(() => applyLightingPreset(scene, 'studio'), 'SCENE_DISPOSED');
+    await nx.dispose();
+  });
+
+  it('configures contact shadows with defaults, fallback state, and validation', async () => {
+    const nx = makeNexus();
+    expect(nx.pipeline.snapshot().contactShadows).toEqual({
+      enabled: false,
+      intensity: 0.65,
+      maxDistance: 0.5,
+      thickness: 0.25,
+      steps: 8,
+      fallback: false,
+      fallbackActive: false,
+    });
+    nx.pipeline.configure({
+      contactShadows: { enabled: true, intensity: 0.9, maxDistance: 0.7, thickness: 0.3, steps: 10 },
+    });
+    const state = nx.pipeline.snapshot();
+    expect(state.contactShadows).toMatchObject({
+      enabled: true,
+      intensity: 0.9,
+      maxDistance: 0.7,
+      thickness: 0.3,
+      steps: 10,
+      fallbackActive: false,
+    });
+    expect(state.effects).toContain('contactShadows');
+    nx.pipeline.configure({ contactShadows: { fallback: true } });
+    expect(nx.pipeline.snapshot().contactShadows.fallbackActive).toBe(true);
+    expect(nx.pipeline.snapshot().contactShadows.intensity).toBeCloseTo(0.9, 5);
+    nx.pipeline.configure({ contactShadows: false });
+    expect(nx.pipeline.snapshot().contactShadows.enabled).toBe(false);
+    expect(nx.pipeline.snapshot().contactShadows.fallbackActive).toBe(false);
+    expectCode(() => nx.pipeline.configure({ contactShadows: { steps: 99 } }), 'INVALID_OPTION');
+    expectCode(() => nx.pipeline.configure({ contactShadows: { intensity: 9 } }), 'INVALID_OPTION');
+    await nx.dispose();
+  });
+});
+
+describe('modeling workflows for windows, vehicles, and electronics', () => {
+  it('builds window, vehicle, and electronics variants with real detail', () => {
+    const nx = makeNexus();
+    expect(PRESET_INFO.window.category).toBe('architecture');
+    expect(PRESET_INFO.window.variants).toEqual(['casement', 'sliding']);
+    expect(PRESET_INFO.vehicle.category).toBe('vehicle');
+    expect(PRESET_INFO.vehicle.variants).toEqual(['van', 'pickup']);
+    expect(PRESET_INFO.electronics.category).toBe('electronics');
+    expect(PRESET_INFO.electronics.variants).toEqual(['workstation', 'tower']);
+    const cases: readonly { preset: ModelPreset; variant: string; minTriangles: number }[] = [
+      { preset: 'window', variant: 'casement', minTriangles: 800 },
+      { preset: 'window', variant: 'sliding', minTriangles: 800 },
+      { preset: 'vehicle', variant: 'van', minTriangles: 3000 },
+      { preset: 'vehicle', variant: 'pickup', minTriangles: 3000 },
+      { preset: 'electronics', variant: 'workstation', minTriangles: 2000 },
+      { preset: 'electronics', variant: 'tower', minTriangles: 1500 },
+    ];
+    for (const entry of cases) {
+      const model = nx.modeling.build(entry.preset, { variant: entry.variant, quality: 'standard' });
+      expect(model.preset).toBe(entry.preset);
+      expect(model.stats.meshes).toBeGreaterThanOrEqual(2);
+      expect(model.stats.materials).toBeGreaterThanOrEqual(2);
+      expect(model.stats.triangles).toBeGreaterThan(entry.minTriangles);
+      expect(model.stats.bevelParts).toBeGreaterThan(0);
+      expect(model.stats.fastenerCount).toBeGreaterThan(0);
+      expect(model.stats.detailKinds.length).toBeGreaterThan(0);
+      expect(model.stats.bounds.size[1]).toBeGreaterThan(0.2);
+      expect(model.stats.meshes).toBeLessThan(model.stats.parts);
+      model.dispose();
+    }
+    expectCode(() => nx.modeling.build('window', { variant: 'futuristic' }), 'INVALID_OPTION');
+    expectCode(() => nx.modeling.build('vehicle', { variant: 'boat' }), 'INVALID_OPTION');
+    expectCode(() => nx.modeling.build('electronics', { variant: 'toaster' }), 'INVALID_OPTION');
+    nx.dispose();
+  });
+});
+
 describe('asset inspection, warnings, and imported character workflow', () => {
   it('loads the skinned benchmark GLB with morph targets, tangents, colors, and clips', async () => {
     const nx = makeNexus();
@@ -479,6 +678,196 @@ describe('asset inspection, warnings, and imported character workflow', () => {
     scene.dispose();
     expect(second.disposed).toBe(true);
     expect(nx.characters.listImported().length).toBe(0);
+    asset.dispose();
+    await nx.dispose();
+  });
+
+  it('runs blend trees, animation events, foot placement, and procedural secondary motion', async () => {
+    const nx = makeNexus();
+    const scene = nx.scenes.create({ name: 'Imported feature test' });
+    const asset = await withFetchBytes(benchmarkBytes(), () => nx.assets.load('/feature-tech.glb'));
+    const character = nx.characters.importAsset({
+      scene,
+      asset,
+      placement: { position: [0, 0, 0] },
+      animation: 'Idle',
+    });
+    let snapshot = character.snapshot();
+    expect(snapshot.blendTree).toBeNull();
+    expect(snapshot.animationEvents).toEqual([]);
+    expect(snapshot.footPlacement).toBeNull();
+    expect(snapshot.secondaryMotion).toBeNull();
+
+    character.setBlendTree({
+      parameter: 'speed',
+      value: 0,
+      entries: [
+        { clip: 'Idle', threshold: 0 },
+        { clip: 'Walk', threshold: 1 },
+        { clip: 'Run', threshold: 2 },
+      ],
+    });
+    snapshot = character.snapshot();
+    expect(snapshot.blendTree).toMatchObject({ parameter: 'speed', value: 0 });
+    expect(snapshot.blendTree?.weights['Idle']).toBeCloseTo(1, 5);
+    expect(snapshot.blendTree?.entries.map((entry) => entry.clip)).toEqual(['Idle', 'Walk', 'Run']);
+    character.setBlendParameter(0.5);
+    snapshot = character.snapshot();
+    expect(snapshot.blendTree?.weights['Idle']).toBeCloseTo(0.5, 5);
+    expect(snapshot.blendTree?.weights['Walk']).toBeCloseTo(0.5, 5);
+    expect(snapshot.blendTree?.weights['Run']).toBeCloseTo(0, 5);
+    character.update(0.2);
+    character.setBlendParameter(1.5);
+    snapshot = character.snapshot();
+    expect(snapshot.blendTree?.weights['Walk']).toBeCloseTo(0.5, 5);
+    expect(snapshot.blendTree?.weights['Run']).toBeCloseTo(0.5, 5);
+    character.setBlendParameter(5);
+    expect(character.snapshot().blendTree?.weights['Run']).toBeCloseTo(1, 5);
+    expectCode(
+      () => character.setBlendTree({ entries: [{ clip: 'Idle', threshold: 1 }, { clip: 'Walk', threshold: 1 }] }),
+      'INVALID_OPTION',
+    );
+    expectCode(() => character.setBlendTree({ entries: [{ clip: 'Missing', threshold: 0 }] }), 'INVALID_OPTION');
+    expectCode(
+      () => character.setBlendTree({ entries: [{ clip: 'Idle', threshold: 0 }, { clip: 'Idle', threshold: 1 }] }),
+      'INVALID_OPTION',
+    );
+    character.setBlendTree(null);
+    expect(character.snapshot().blendTree).toBeNull();
+    expectCode(() => character.setBlendParameter(1), 'INVALID_OPTION');
+
+    character.play('Walk', { fadeSeconds: 0 });
+    const received: { name: string; clip: string; payload?: string }[] = [];
+    character.setAnimationEvents([
+      { clip: 'Walk', name: 'footstep', normalizedTime: 0.5, payload: 'L' },
+      { clip: 'Walk', name: 'stride', normalizedTime: 0.8 },
+    ]);
+    expect(character.snapshot().animationEvents.length).toBe(2);
+    character.onAnimationEvent((event) => {
+      received.push({
+        name: event.name,
+        clip: event.clip,
+        ...(event.payload !== undefined ? { payload: event.payload } : {}),
+      });
+    });
+    character.setTime(0.1);
+    expect(received).toEqual([]);
+    for (let step = 0; step < 60 && received.length === 0; step += 1) character.update(0.05);
+    expect(received.length).toBeGreaterThan(0);
+    expect(received[0]).toMatchObject({ name: 'footstep', clip: 'Walk', payload: 'L' });
+    const countAfterEvent = received.length;
+    character.setTime(0.1);
+    expect(received.length).toBe(countAfterEvent);
+    expectCode(
+      () => character.setAnimationEvents([{ clip: 'Walk', name: 'bad', normalizedTime: 2 }]),
+      'INVALID_OPTION',
+    );
+    expectCode(
+      () => character.setAnimationEvents([{ clip: 'Missing', name: 'bad', normalizedTime: 0.5 }]),
+      'INVALID_OPTION',
+    );
+    character.onAnimationEvent(null);
+    character.setAnimationEvents([]);
+
+    character.play('Idle', { fadeSeconds: 0 });
+    character.setFootPlacement(null);
+    character.update(0.05);
+    const footHeights = (): number[] => {
+      character.object.updateMatrixWorld(true);
+      const heights: number[] = [];
+      character.object.traverse((object) => {
+        const bone = object as { isBone?: boolean; name?: string; getWorldPosition?: (target: Vector3) => Vector3 };
+        if (bone.isBone === true && typeof bone.name === 'string' && bone.name.toLowerCase().includes('foot') && bone.getWorldPosition !== undefined) {
+          heights.push(bone.getWorldPosition(new Vector3()).y);
+        }
+      });
+      return heights;
+    };
+    const beforeFeet = footHeights();
+    expect(beforeFeet.length).toBe(2);
+    const averageBefore = beforeFeet.reduce((sum, value) => sum + value, 0) / beforeFeet.length;
+    character.setFootPlacement({ groundHeight: 0.35, maxStep: 0.3 });
+    snapshot = character.snapshot();
+    expect(snapshot.footPlacement).toMatchObject({
+      enabled: true,
+      feet: ['FootL', 'FootR'],
+      groundHeight: 0.35,
+      maxStep: 0.3,
+      weight: 1,
+    });
+    character.update(0.01);
+    const groundedFeet = footHeights();
+    const averageGrounded = groundedFeet.reduce((sum, value) => sum + value, 0) / groundedFeet.length;
+    expect(averageGrounded).toBeGreaterThan(averageBefore + 0.1);
+    expect(Math.max(...groundedFeet)).toBeLessThanOrEqual(0.36);
+    expectCode(() => character.setFootPlacement({ feet: ['NoSuchBone'] }), 'INVALID_OPTION');
+    expectCode(() => character.setFootPlacement({ groundHeight: Number.NaN }), 'INVALID_OPTION');
+    character.setFootPlacement(null);
+    expect(character.snapshot().footPlacement).toBeNull();
+
+    character.play('Walk', { fadeSeconds: 0 });
+    character.setSecondaryMotion({});
+    expect(character.snapshot().secondaryMotion?.chains).toEqual([]);
+    character.setSecondaryMotion({
+      intensity: 2,
+      gravity: 4,
+      chains: [{ bone: 'Head', chainLength: 2, stiffness: 0.4, damping: 0.2, maxAngle: 25 }],
+    });
+    snapshot = character.snapshot();
+    expect(snapshot.secondaryMotion?.enabled).toBe(true);
+    expect(snapshot.secondaryMotion?.chains[0]).toMatchObject({
+      bone: 'Head',
+      maxAngle: 25,
+      stiffness: 0.4,
+      damping: 0.2,
+    });
+    expect(snapshot.secondaryMotion?.chains[0]?.bones[0]).toBe('Head');
+    expectCode(() => character.setSecondaryMotion({ chains: [{ bone: 'Missing' }] }), 'INVALID_OPTION');
+    expectCode(
+      () => character.setSecondaryMotion({ chains: [{ bone: 'Head', maxAngle: 200 }] }),
+      'INVALID_OPTION',
+    );
+    for (let step = 0; step < 8; step += 1) {
+      character.setPosition(step * 0.15, 0, 0);
+      character.update(0.05);
+    }
+    snapshot = character.snapshot();
+    const chain = snapshot.secondaryMotion?.chains[0];
+    expect(Math.abs(chain?.angleX ?? 0) + Math.abs(chain?.angleZ ?? 0)).toBeGreaterThan(0.05);
+    character.pause();
+    const pausedAngleX = chain?.angleX ?? 0;
+    const pausedAngleZ = chain?.angleZ ?? 0;
+    character.update(0.2);
+    expect(character.snapshot().secondaryMotion?.chains[0]?.angleX).toBeCloseTo(pausedAngleX, 5);
+    expect(character.snapshot().secondaryMotion?.chains[0]?.angleZ).toBeCloseTo(pausedAngleZ, 5);
+    character.resume();
+    character.setSecondaryMotion(null);
+    expect(character.snapshot().secondaryMotion).toBeNull();
+    character.dispose();
+    expectCode(() => character.setBlendTree(null), 'DISPOSED');
+    asset.dispose();
+    await nx.dispose();
+  });
+
+  it('auto-detects secondary motion on whole bone-name tokens only', async () => {
+    const nx = makeNexus();
+    const scene = nx.scenes.create({ name: 'Secondary motion detection test' });
+    const bytes = renameGlbNodes(benchmarkBytes(), {
+      'LowerArm.L': 'LeftForearm',
+      'LowerArm.R': 'Hair.R',
+    });
+    const asset = await withFetchBytes(bytes, () => nx.assets.load('/auto-sway-tech.glb'));
+    const character = nx.characters.importAsset({
+      scene,
+      asset,
+      placement: { position: [0, 0, 0] },
+      animation: 'Idle',
+    });
+    character.setSecondaryMotion({});
+    const snapshot = character.snapshot();
+    expect(snapshot.secondaryMotion?.chains.map((chain) => chain.bone)).toEqual(['HairR']);
+    expect(snapshot.secondaryMotion?.chains[0]?.bones).toEqual(['HairR', 'HandR']);
+    character.dispose();
     asset.dispose();
     await nx.dispose();
   });

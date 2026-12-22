@@ -101,6 +101,14 @@ function pipelineOptionsFromState(state: PipelineState): ResolvedPipelineOptions
       resolutionScale: state.gi.resolutionScale,
       fallback: state.gi.fallback,
     },
+    contactShadows: {
+      enabled: state.contactShadows.enabled,
+      intensity: state.contactShadows.intensity,
+      maxDistance: state.contactShadows.maxDistance,
+      thickness: state.contactShadows.thickness,
+      steps: state.contactShadows.steps,
+      fallback: state.contactShadows.fallback,
+    },
     fog: {
       enabled: state.fog.enabled,
       density: state.fog.density,

@@ -95,6 +95,15 @@ describe('Pipeline state', () => {
         fallback: false,
         fallbackActive: false,
       },
+      contactShadows: {
+        enabled: false,
+        intensity: 0.65,
+        maxDistance: 0.5,
+        thickness: 0.25,
+        steps: 8,
+        fallback: false,
+        fallbackActive: false,
+      },
       fog: {
         enabled: false,
         density: 0.08,

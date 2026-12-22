@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import type { DirectionalLight, Scene as ThreeScene } from 'three';
+import type { Camera, DirectionalLight, Scene as ThreeScene } from 'three';
 import type { Node, TextureNode } from 'three/webgpu';
 import {
   abs,
@@ -12,6 +12,7 @@ import {
   dot,
   exp,
   float,
+  getScreenPosition,
   getViewPosition,
   max,
   min,
@@ -31,6 +32,7 @@ import {
 import type {
   ResolvedBloomOptions,
   ResolvedColorGradingOptions,
+  ResolvedContactShadowsOptions,
   ResolvedDepthOfFieldOptions,
   ResolvedVolumetricFogOptions,
 } from './types.js';
@@ -77,6 +79,102 @@ export interface FogNode {
   readonly node: Node<'vec4'>;
   /** Updates the sun scattering uniforms from the scene's first directional light. */
   update(scene: ThreeScene): void;
+}
+
+export interface ContactShadowsNode {
+  readonly node: Node<'vec4'>;
+  /** Updates the light direction uniform from the scene's first directional light. */
+  update(scene: ThreeScene): void;
+}
+
+/**
+ * Screen-space contact shadows. Each pixel marches from its view position toward the first
+ * directional light and samples the depth buffer. Samples that land in front of the ray
+ * darken the image, which adds local contact shading where shadow maps are coarse.
+ */
+export function createContactShadowsNode(
+  input: Node<'vec4'>,
+  depthNode: TextureNode,
+  camera: Camera,
+  options: ResolvedContactShadowsOptions,
+): ContactShadowsNode {
+  const lightDirection = uniform(new Vector3(0, 1, 0));
+  const active = uniform(1);
+  // The node runs in the post-processing pass. Global camera uniforms there belong to the
+  // fullscreen quad, so keep the scene camera matrices in dedicated uniforms.
+  const projectionMatrix = uniform(camera.projectionMatrix.clone());
+  const projectionInverse = uniform(camera.projectionMatrixInverse.clone());
+  const asFloat = (value: unknown) => value as unknown as Node<'float'>;
+  const asVec3 = (value: unknown) => value as unknown as Node<'vec3'>;
+  const depth = asFloat(depthNode.sample(screenUV).r);
+  const viewPosition = asVec3(getViewPosition(screenUV, depth, projectionInverse));
+  const lightVector = asVec3(lightDirection);
+  const steps = Math.max(1, Math.round(options.steps));
+  const thickness = float(options.thickness);
+  let occlusion = asFloat(float(0));
+  for (let step = 1; step <= steps; step += 1) {
+    const distance = float((step / steps) * options.maxDistance).add(float(0.015));
+    const rayPosition = asVec3(viewPosition.add(asVec3(lightVector.mul(distance))));
+    const sampleUv = asVec3(getScreenPosition(rayPosition, projectionMatrix));
+    const clipW = asFloat(projectionMatrix.mul(vec4(rayPosition, float(1))).w);
+    const sampleUv2 = asVec3(sampleUv.xy) as unknown as Node<'vec2'>;
+    const sampleDepth = asFloat(depthNode.sample(sampleUv2).r);
+    const scenePosition = asVec3(getViewPosition(sampleUv2, sampleDepth, projectionInverse));
+    const deltaZ = asFloat(scenePosition.z.sub(rayPosition.z));
+    const occluder = asFloat(
+      smoothstep(float(0.01), float(0.03), deltaZ).mul(
+        float(1).sub(smoothstep(asFloat(thickness.mul(0.5)), thickness, deltaZ)),
+      ),
+    );
+    const insideX = asFloat(
+      smoothstep(float(0), float(0.02), asFloat(sampleUv2.x)).mul(
+        smoothstep(float(0), float(0.02), asFloat(float(1).sub(asFloat(sampleUv2.x)))),
+      ),
+    );
+    const insideY = asFloat(
+      smoothstep(float(0), float(0.02), asFloat(sampleUv2.y)).mul(
+        smoothstep(float(0), float(0.02), asFloat(float(1).sub(asFloat(sampleUv2.y)))),
+      ),
+    );
+    const inFront = asFloat(smoothstep(float(0.0005), float(0.002), clipW));
+    const foreground = asFloat(
+      float(1).sub(smoothstep(float(0.998), float(0.9999), sampleDepth)),
+    );
+    const weight = float(1 - (step - 1) / (steps * 1.6));
+    const hit = asFloat(occluder.mul(insideX).mul(insideY).mul(inFront).mul(foreground));
+    occlusion = asFloat(occlusion.add(asFloat(hit.mul(weight))));
+  }
+  const strength = asFloat(
+    min(asFloat(occlusion.div(float(steps * 0.45))), float(1)).mul(float(options.intensity)),
+  ).mul(asFloat(active));
+  const shade = asFloat(float(1).sub(strength));
+  const node = vec4(input.rgb.mul(shade), input.a) as Node<'vec4'>;
+  return {
+    node,
+    update(scene: ThreeScene): void {
+      projectionMatrix.value.copy(camera.projectionMatrix);
+      projectionInverse.value.copy(camera.projectionMatrixInverse);
+      let directional: DirectionalLight | null = null;
+      scene.traverse((object) => {
+        if (directional === null && (object as { isDirectionalLight?: boolean }).isDirectionalLight === true) {
+          directional = object as DirectionalLight;
+        }
+      });
+      if (directional === null) {
+        active.value = 0;
+        lightDirection.value.set(0, 1, 0);
+        return;
+      }
+      active.value = 1;
+      const light = directional as DirectionalLight;
+      const worldDirection = new Vector3().copy(light.position).sub(light.target.position);
+      if (worldDirection.lengthSq() < 1e-8) worldDirection.set(0, 1, 0);
+      worldDirection.normalize();
+      // The ray march runs in view space, so rotate the world-space light direction.
+      worldDirection.applyQuaternion(camera.quaternion.clone().invert());
+      lightDirection.value.copy(worldDirection);
+    },
+  };
 }
 
 /**

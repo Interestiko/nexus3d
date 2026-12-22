@@ -4,9 +4,14 @@ export { isNexusError, NexusError } from './core/errors.js';
 export type { NexusErrorCode, NexusErrorOptions } from './core/errors.js';
 export { diagnoseError } from './core/diagnostics.js';
 export { validateSceneDocument } from './scene/serialization.js';
-export { LIGHTING_PRESETS, getLightingPreset } from './lighting/presets.js';
+export { LIGHTING_PRESETS, getLightingPreset, applyLightingPreset } from './lighting/presets.js';
 export { QUALITY_PROFILES } from './quality/profiles.js';
-export type { LightingPresetInfo, LightingPresetName } from './lighting/presets.js';
+export type {
+  LightingPresetApplyOptions,
+  LightingPresetApplyReport,
+  LightingPresetInfo,
+  LightingPresetName,
+} from './lighting/presets.js';
 export type {
   SceneAssetDocument,
   SceneCameraChanges,
@@ -118,6 +123,8 @@ export type {
   BloomState,
   ColorGradingOptions,
   ColorGradingState,
+  ContactShadowsOptions,
+  ContactShadowsState,
   DepthOfFieldOptions,
   DepthOfFieldState,
   EffectCost,
@@ -373,6 +380,11 @@ export type {
   CharacterTransitionDefinition,
   CreatureOptions,
   CreaturePreset,
+  ImportedAnimationEvent,
+  ImportedAnimationEventCallback,
+  ImportedBlendTreeEntry,
+  ImportedBlendTreeOptions,
+  ImportedBlendTreeSnapshot,
   ImportedCharacterLayerSnapshot,
   ImportedCharacterOptions,
   ImportedCharacterSnapshot,
@@ -381,6 +393,12 @@ export type {
   ImportedCharacterStats,
   ImportedCharacterTransitionDefinition,
   ImportedClipPlayOptions,
+  ImportedFootPlacementOptions,
+  ImportedFootPlacementSnapshot,
+  ImportedSecondaryMotionChain,
+  ImportedSecondaryMotionChainSnapshot,
+  ImportedSecondaryMotionOptions,
+  ImportedSecondaryMotionSnapshot,
   NexusCharacter,
   NexusImportedCharacter,
   NexusRig,

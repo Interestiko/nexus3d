@@ -110,6 +110,7 @@ const MATERIAL_TEXTURE_SLOTS = [
   'iridescenceThicknessMap',
   'anisotropyMap',
   'bumpMap',
+  'heightMap',
 ] as const;
 
 const PHYSICAL_TEXTURE_SLOTS = [
@@ -151,6 +152,7 @@ const LIGHT_DOCUMENT_TYPE_FIELDS: Readonly<Record<LightType, readonly string[]>>
     'shadowFar',
     'shadowBias',
     'shadowNormalBias',
+    'shadowRadius',
   ],
   point: [
     'color',
@@ -161,6 +163,7 @@ const LIGHT_DOCUMENT_TYPE_FIELDS: Readonly<Record<LightType, readonly string[]>>
     'shadowMapSize',
     'shadowBias',
     'shadowNormalBias',
+    'shadowRadius',
   ],
   spot: [
     'color',
@@ -176,6 +179,7 @@ const LIGHT_DOCUMENT_TYPE_FIELDS: Readonly<Record<LightType, readonly string[]>>
     'shadowFar',
     'shadowBias',
     'shadowNormalBias',
+    'shadowRadius',
   ],
 };
 
@@ -1679,6 +1683,7 @@ export function buildSceneDocument(scene: Scene): BuildResult {
           shadowFar: light.shadow.camera.far,
           shadowBias: light.shadow.bias,
           shadowNormalBias: light.shadow.normalBias,
+          shadowRadius: light.shadow.radius,
         });
         break;
       }
@@ -1694,6 +1699,7 @@ export function buildSceneDocument(scene: Scene): BuildResult {
           shadowMapSize: light.shadow.mapSize.x,
           shadowBias: light.shadow.bias,
           shadowNormalBias: light.shadow.normalBias,
+          shadowRadius: light.shadow.radius,
         });
         break;
       }
@@ -1714,6 +1720,7 @@ export function buildSceneDocument(scene: Scene): BuildResult {
           shadowFar: light.shadow.camera.far,
           shadowBias: light.shadow.bias,
           shadowNormalBias: light.shadow.normalBias,
+          shadowRadius: light.shadow.radius,
         });
         break;
       }

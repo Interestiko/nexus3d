@@ -116,6 +116,7 @@ describe('nx.capabilities', () => {
       'ao',
       'ssr',
       'gi',
+      'contactShadows',
       'fog',
       'bloom',
       'dof',

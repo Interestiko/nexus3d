@@ -3,7 +3,7 @@ import { NexusError } from '../core/errors.js';
 import type { NexusSurface, SurfaceLayerType, SurfaceType } from './surfaceTypes.js';
 import type { TextureHandle } from './TextureHandle.js';
 
-/** Owns the five texture handles of one generated surface set. */
+/** Owns the six texture handles of one generated surface set. */
 export class SurfaceHandle implements NexusSurface {
   readonly id: string;
   readonly name: string;
@@ -16,6 +16,7 @@ export class SurfaceHandle implements NexusSurface {
   readonly roughnessMap: TextureHandle;
   readonly metalnessMap: TextureHandle;
   readonly aoMap: TextureHandle;
+  readonly heightMap: TextureHandle;
   readonly layers: readonly SurfaceLayerType[];
   private readonly handles: readonly TextureHandle[];
   private disposedFlag = false;
@@ -32,6 +33,7 @@ export class SurfaceHandle implements NexusSurface {
     roughnessMap: TextureHandle;
     metalnessMap: TextureHandle;
     aoMap: TextureHandle;
+    heightMap: TextureHandle;
   }) {
     this.id = createId('surface');
     this.name = options.name ?? this.id;
@@ -45,7 +47,15 @@ export class SurfaceHandle implements NexusSurface {
     this.roughnessMap = options.roughnessMap;
     this.metalnessMap = options.metalnessMap;
     this.aoMap = options.aoMap;
-    this.handles = [options.map, options.normalMap, options.roughnessMap, options.metalnessMap, options.aoMap];
+    this.heightMap = options.heightMap;
+    this.handles = [
+      options.map,
+      options.normalMap,
+      options.roughnessMap,
+      options.metalnessMap,
+      options.aoMap,
+      options.heightMap,
+    ];
   }
 
   get disposed(): boolean {
